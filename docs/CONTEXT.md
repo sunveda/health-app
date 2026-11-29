@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [Android portal accessibility](https://github.com/sunveda/health-app/pull/51) addresses the two native issues identified in the [S14 accessibility draft](https://github.com/sunveda/health-app/pull/41). Existing tab content can scroll at large text sizes, and each navigation item uses its visible label as its accessible name.
+
 - [PR #50](https://github.com/sunveda/health-app/pull/50) aligns iOS Home and the MVP release stages with [ADR-0012](adr/0012-ai-deferred.md). The Home simulator test covers the three unavailable services and navigation to Health and back.
 
 ## Prior status (2026-09-29)
