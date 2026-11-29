@@ -35,6 +35,8 @@ Choose **補填額が支払額を超える例** to correct an over-reimbursement
 
 Choose **区分を確認する例** and change **サンプルの区分** on line **SYNTH-LINE-007** from **未分類（要確認）** to **診察**. The synthetic subtotal becomes ¥2,500. Selecting **市販のサプリメント** excludes that line under the sample rules. Each category change requires a fresh acknowledgement, including changes that keep the same total. Reopening the sample restores its original category.
 
+To enter a new line, select the empty sample and choose **サンプル明細を追加**. Enter a synthetic payment of ¥4,000, a reimbursement of ¥500, the **診察** category and **サンプルの記録あり**. Choose **明細を追加** to review the ¥3,500 contribution. You can add more lines to the same sample. Cancelling the form discards that entry, and reloading discards all additions.
+
 ### Native debug walkthrough
 
 Open **Expenses** in an iOS or Android debug build, select one of the ten Japanese samples and inspect its line amounts and reasons. Ready samples offer **注意事項を理解しました**, followed by **出力プレビューを表示**. The device preview lists the included lines. Closing it or returning to the case list clears acknowledgement. Review-required cases label the amount as a provisional subtotal. Empty cases explain why there are no details.

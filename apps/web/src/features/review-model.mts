@@ -9,13 +9,21 @@ import labels from "@health-app/expense-domain/synthetic-labels-ja.json" with { 
 export interface ReviewState {
   readonly scenario: SyntheticExpenseCase;
   readonly step: "review" | "acknowledged" | "preview";
-  readonly editingId?: string;
-  readonly error?: "amount" | "subtotal";
+  readonly editor?: { kind: "add" } | { kind: "amounts"; id: string };
+  readonly error?: "amount" | "subtotal" | "category";
 }
 export type ReviewAction =
   | { type: "document"; id: string; documented: boolean }
   | { type: "category"; id: string; category: string }
   | { type: "editAmounts"; id: string }
+  | { type: "addLine" }
+  | {
+      type: "createLine";
+      paid: string;
+      reimbursed: string;
+      category: string;
+      documented: boolean;
+    }
   | { type: "applyAmounts"; paid: string; reimbursed: string }
   | { type: "acknowledge" | "open" | "cancel" };
 
@@ -36,34 +44,63 @@ export function updateReview(
   state: ReviewState,
   action: ReviewAction,
 ): ReviewState {
-  const { scenario, step, editingId } = state;
+  const { scenario, step, editor } = state;
   if (action.type === "cancel") return { scenario, step: "review" };
+  if (action.type === "addLine") {
+    if (editor || step === "preview") return state;
+    return { scenario, step: "review", editor: { kind: "add" } };
+  }
   if (action.type === "editAmounts") {
     if (
       step === "preview" ||
-      editingId ||
+      editor ||
       !scenario.lines.some((line) => line.id === action.id)
     )
       return state;
-    return { scenario, step: "review", editingId: action.id };
+    return {
+      scenario,
+      step: "review",
+      editor: { kind: "amounts", id: action.id },
+    };
   }
   if (
+    action.type === "createLine" ||
     action.type === "applyAmounts" ||
     action.type === "document" ||
     action.type === "category"
   ) {
     let lines: SyntheticExpenseCase["lines"];
-    if (action.type === "applyAmounts") {
-      if (!editingId) return state;
+    if (action.type === "applyAmounts" || action.type === "createLine") {
+      const editId = editor?.kind === "amounts" ? editor.id : undefined;
+      if (action.type === "createLine" && editor?.kind !== "add") return state;
+      if (action.type === "applyAmounts" && !editId) return state;
       const amountJpy = wholeYen(action.paid);
       const reimbursedJpy = wholeYen(action.reimbursed);
       if (amountJpy === null || reimbursedJpy === null)
         return { ...state, error: "amount" };
-      lines = scenario.lines.map((line) =>
-        line.id === editingId ? { ...line, amountJpy, reimbursedJpy } : line,
-      );
+      if (action.type === "createLine") {
+        if (!Object.hasOwn(labels.category, action.category))
+          return { ...state, error: "category" };
+        const ids = new Set(scenario.lines.map((line) => line.id));
+        let number = scenario.lines.length + 1;
+        while (ids.has(`SYNTH-LINE-WEB-${number}`)) number++;
+        lines = [
+          ...scenario.lines,
+          {
+            id: `SYNTH-LINE-WEB-${number}`,
+            category: action.category,
+            documented: action.documented,
+            amountJpy,
+            reimbursedJpy,
+          },
+        ];
+      } else {
+        lines = scenario.lines.map((line) =>
+          line.id === editId ? { ...line, amountJpy, reimbursedJpy } : line,
+        );
+      }
     } else {
-      if (editingId || step === "preview") return state;
+      if (editor || step === "preview") return state;
       const line = scenario.lines.find((item) => item.id === action.id);
       if (!line) return state;
       let updated: SyntheticExpenseLine;
@@ -90,7 +127,7 @@ export function updateReview(
     return { scenario: updated, step: "review" };
   }
   if (
-    editingId ||
+    editor ||
     evaluateSyntheticPreview(scenario).calculationStatus !== "ready_for_export"
   )
     return state;

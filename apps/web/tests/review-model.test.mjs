@@ -85,7 +85,7 @@ test("fixture amount edits are atomic and revoke acknowledgement even on cancell
     });
     assert.equal(invalid.error, "amount");
     assert.equal(invalid.scenario, scenario);
-    assert.equal(invalid.editingId, scenario.lines[0].id);
+    assert.equal(invalid.editor.id, scenario.lines[0].id);
   }
   assert.deepEqual(updateReview(edit, { type: "cancel" }), {
     scenario,
@@ -163,7 +163,7 @@ test("category changes preserve other evidence and reject unknown choices or uns
     assert.equal(updateReview(state, change(invalid)), state);
   for (const blocked of [
     { ...state, step: "preview" },
-    { ...state, editingId: line.id },
+    { ...state, editor: { kind: "amounts", id: line.id } },
   ])
     assert.equal(updateReview(blocked, change("inpatient")), blocked);
   const next = updateReview(state, change("inpatient"));
@@ -191,4 +191,55 @@ test("category changes preserve other evidence and reject unknown choices or uns
   assert.equal(rejected.error, "subtotal");
   assert.equal(rejected.step, "review");
   assert.equal(rejected.scenario, atLimit.scenario);
+});
+
+test("creates lines atomically in a fresh review and keeps prior evidence on rejection", () => {
+  const empty = expenseCases.find((item) => item.id === "SYNTH-CASE-empty");
+  const original = { scenario: empty, step: "review" };
+  const add = { type: "addLine" };
+  const entry = {
+    type: "createLine",
+    paid: "４０００",
+    reimbursed: "５００",
+    category: "consultation",
+    documented: true,
+  };
+  const draft = updateReview(original, add);
+  assert.equal(updateReview(original, entry), original);
+  assert.equal(updateReview(draft, add), draft);
+  assert.deepEqual(updateReview(draft, { type: "cancel" }), original);
+  for (const [bad, error] of [
+    [{ paid: "3.5" }, "amount"],
+    [{ category: "constructor" }, "category"],
+  ]) {
+    const failed = updateReview(draft, { ...entry, ...bad });
+    assert.equal(failed.scenario, empty);
+    assert.equal(failed.error, error);
+  }
+  const first = updateReview(draft, entry);
+  const ack = updateReview(first, { type: "acknowledge" });
+  assert.equal(ack.step, "acknowledged");
+  assert.equal(
+    updateReview(updateReview(ack, { type: "open" }), add).step,
+    "preview",
+  );
+  const next = updateReview(ack, add);
+  assert.equal(next.step, "review");
+  const overflow = updateReview(next, {
+    ...entry,
+    paid: String(Number.MAX_SAFE_INTEGER),
+    reimbursed: "0",
+  });
+  assert.equal(overflow.error, "subtotal");
+  assert.equal(overflow.scenario, first.scenario);
+  const second = updateReview(overflow, { ...entry, documented: false });
+  assert.deepEqual(
+    second.scenario.lines.map((line) => line.id),
+    ["SYNTH-LINE-WEB-1", "SYNTH-LINE-WEB-2"],
+  );
+  const result = evaluateSyntheticPreview(second.scenario);
+  assert.equal(result.calculationStatus, "review_required");
+  assert.equal(result.eligibleAmountJpy, 3500);
+  assert.equal(result.lines[1].reviewReason, "undocumented");
+  assert.deepEqual(empty.lines, []);
 });

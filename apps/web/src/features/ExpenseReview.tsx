@@ -7,7 +7,7 @@ import {
 } from "@health-app/expense-domain/synthetic-expense-preview";
 import type { NamedExpenseCase } from "@health-app/expense-domain/synthetic-expense-cases";
 import labels from "@health-app/expense-domain/synthetic-labels-ja.json";
-import { updateReview } from "./review-model.mts";
+import { updateReview, type ReviewAction } from "./review-model.mts";
 
 const yen = new Intl.NumberFormat("ja-JP", {
   style: "currency",
@@ -18,21 +18,24 @@ const notice =
   "架空の明細と仮の判定ルールを使った操作例です。税務申告には使用できません。";
 
 const errors = {
+  category: "一覧から区分を選んでください。",
   amount:
     "支払額と補填額は、−9,007,199,254,740,991円から9,007,199,254,740,991円までの整数を区切り記号なしで入力してください。",
   subtotal:
     "合計が計算できる範囲を超えています。明細の金額を確認してください。",
 };
 
-function AmountEditor({
+function ExpenseLineEditor({
   line,
   error,
   onApply,
   onCancel,
 }: {
-  line: NamedExpenseCase["lines"][number];
+  line?: NamedExpenseCase["lines"][number];
   error?: keyof typeof errors;
-  onApply: (paid: string, reimbursed: string) => void;
+  onApply: (
+    action: Extract<ReviewAction, { type: "applyAmounts" | "createLine" }>,
+  ) => void;
   onCancel: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,13 +54,26 @@ function AmountEditor({
         onCancel();
       }}
     >
-      <h2 id={title}>サンプルの金額を編集</h2>
-      <p>{line.id}</p>
+      <h2 id={title}>{line ? "サンプルの金額を編集" : "サンプル明細を追加"}</h2>
+      {line ? <p>{line.id}</p> : <p>架空の金額を入力してください。</p>}
       <form
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
-          onApply(String(data.get("paid")), String(data.get("reimbursed")));
+          const amounts = {
+            paid: String(data.get("paid")),
+            reimbursed: String(data.get("reimbursed")),
+          };
+          onApply(
+            line
+              ? { type: "applyAmounts", ...amounts }
+              : {
+                  type: "createLine",
+                  ...amounts,
+                  category: String(data.get("category")),
+                  documented: data.has("documented"),
+                },
+          );
         }}
       >
         <label className="amount-input">
@@ -66,7 +82,7 @@ function AmountEditor({
             name="paid"
             autoComplete="off"
             inputMode="numeric"
-            defaultValue={line.amountJpy}
+            defaultValue={line?.amountJpy ?? ""}
           />
         </label>
         <label className="amount-input">
@@ -75,12 +91,26 @@ function AmountEditor({
             name="reimbursed"
             autoComplete="off"
             inputMode="numeric"
-            defaultValue={line.reimbursedJpy}
+            defaultValue={line?.reimbursedJpy ?? 0}
           />
         </label>
+        {!line && (
+          <>
+            <label className="case-select">
+              サンプルの区分
+              <select name="category" defaultValue="unspecified_fixture_bucket">
+                <CategoryOptions />
+              </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" name="documented" />
+              サンプルの記録あり
+            </label>
+          </>
+        )}
         {error && <p role="alert">{errors[error]}</p>}
         <button type="submit" className="primary">
-          金額を反映
+          {line ? "金額を反映" : "明細を追加"}
         </button>{" "}
         <button type="button" className="secondary" onClick={onCancel}>
           キャンセル
@@ -88,6 +118,14 @@ function AmountEditor({
       </form>
     </dialog>
   );
+}
+
+function CategoryOptions() {
+  return Object.entries(labels.category).map(([value, label]) => (
+    <option key={value} value={value}>
+      {label}
+    </option>
+  ));
 }
 
 export function ExpenseReview({
@@ -144,19 +182,21 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
       dialog.current.showModal();
   }, [state.step]);
   useEffect(() => {
-    if (!state.editingId && editTrigger.current) {
+    if (!state.editor && editTrigger.current) {
       editTrigger.current.focus();
       editTrigger.current = null;
     }
-  }, [state.editingId]);
+  }, [state.editor]);
   function closePreview() {
     dialog.current?.close();
     dispatch({ type: "cancel" });
     acknowledgement.current?.focus();
   }
-  const editing = state.scenario.lines.find(
-    (line) => line.id === state.editingId,
-  );
+  const editor = state.editor;
+  const editing =
+    editor?.kind === "amounts"
+      ? state.scenario.lines.find((line) => line.id === editor.id)
+      : undefined;
   const included = preview.lines.filter(
     (line) => line.disposition === "included",
   );
@@ -224,11 +264,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
                   })
                 }
               >
-                {Object.entries(labels.category).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
+                <CategoryOptions />
               </select>
             </label>
             <button
@@ -260,15 +296,23 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
             </label>
           </article>
         ))}
+        <button
+          type="button"
+          className="secondary"
+          onClick={(event) => {
+            editTrigger.current = event.currentTarget;
+            dispatch({ type: "addLine" });
+          }}
+        >
+          サンプル明細を追加
+        </button>
       </section>
-      {!editing && state.error && <p role="alert">{errors[state.error]}</p>}
-      {editing && (
-        <AmountEditor
+      {!editor && state.error && <p role="alert">{errors[state.error]}</p>}
+      {editor && (
+        <ExpenseLineEditor
           line={editing}
           error={state.error}
-          onApply={(paid, reimbursed) =>
-            dispatch({ type: "applyAmounts", paid, reimbursed })
-          }
+          onApply={dispatch}
           onCancel={() => dispatch({ type: "cancel" })}
         />
       )}

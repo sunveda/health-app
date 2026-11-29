@@ -256,3 +256,61 @@ test("reviews an unclassified line and expires acknowledgement when the category
   await expect(category).toHaveValue("unspecified_fixture_bucket");
   await expect(page.getByText(/区分を確認してください/)).toBeVisible();
 });
+
+test("enters synthetic expense lines from an empty case and previews their contributions", async ({
+  page,
+}) => {
+  await page.goto("/expenses");
+  const choose = page.getByRole("combobox", {
+    name: "サンプルを選択",
+    exact: true,
+  });
+  await choose.selectOption("SYNTH-CASE-empty");
+  const add = page.getByRole("button", {
+    name: "サンプル明細を追加",
+    exact: true,
+  });
+  const editor = page.getByRole("dialog", { name: "サンプル明細を追加" });
+  const save = editor.getByRole("button", { name: "明細を追加", exact: true });
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  await add.click();
+  await save.click();
+  await expect(editor.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await editor.getByLabel("支払額（円）").fill("４０００");
+  await editor.getByLabel("補填額（円）").fill("５００");
+  await editor.getByLabel("サンプルの区分").selectOption("consultation");
+  await editor.getByLabel("サンプルの記録あり").check();
+  await save.click();
+  await expect(add).toBeFocused();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "集計結果" })).toContainText(
+    "3,500",
+  );
+  await ack.check();
+  await add.click();
+  await page.keyboard.press("Escape");
+  await expect(ack).not.toBeChecked();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await add.click();
+  await editor.getByLabel("支払額（円）").fill("1500");
+  await editor.getByLabel("サンプルの区分").selectOption("prescription");
+  await save.click();
+  await expect(page.getByRole("article").last()).toContainText(
+    "必要な記録がありません",
+  );
+  await expect(ack).toHaveCount(0);
+  await page.getByLabel("サンプルの記録あり（SYNTH-LINE-WEB-2）").check();
+  await ack.check();
+  await page.getByRole("button", { name: "出力プレビューを表示" }).click();
+  const preview = page.getByRole("dialog", { name: "出力プレビュー（見本）" });
+  await expect(preview).toContainText("5,000");
+  await expect(preview.getByRole("listitem")).toHaveCount(2);
+  await preview.getByRole("button", { name: "プレビューを閉じる" }).click();
+  expect(requests).toEqual([]);
+  await page.reload();
+  await choose.selectOption("SYNTH-CASE-empty");
+  await expect(page.getByRole("article")).toHaveCount(0);
+});
