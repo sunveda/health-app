@@ -82,6 +82,12 @@ jobs:
       - name: Build and test Android app
         run: ./gradlew --no-daemon test assembleDebug
 
+      - name: Verify packaged debug expense samples
+        run: |
+          set -euo pipefail
+          unzip -p app/build/outputs/apk/debug/app-debug.apk assets/expense-review-samples.json |
+            cmp - ../../packages/domain/native-samples/expense-review-samples.json
+
   ios:
     name: iOS build and test
     runs-on: macos-15

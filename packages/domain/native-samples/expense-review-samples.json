@@ -1,0 +1,224 @@
+{
+  "rulesVersion": "synthetic-expenses-v1",
+  "cases": [
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-documented-consultation",
+      "taxYear": 2024,
+      "calculationStatus": "ready_for_export",
+      "eligibleAmountJpy": 12000,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-001",
+          "amountJpy": 15000,
+          "reimbursedJpy": 3000,
+          "eligibleAmountJpy": 12000,
+          "disposition": "included",
+          "reviewReason": null,
+          "dispositionJa": "集計対象",
+          "reasonJa": null
+        }
+      ],
+      "titleJa": "記録のある診察費",
+      "statusJa": "プレビューを確認できます"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-otc-ineligible",
+      "taxYear": 2024,
+      "calculationStatus": "not_available",
+      "eligibleAmountJpy": 0,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-002",
+          "amountJpy": 4800,
+          "reimbursedJpy": 0,
+          "eligibleAmountJpy": 0,
+          "disposition": "excluded_category",
+          "reviewReason": null,
+          "dispositionJa": "対象外の区分",
+          "reasonJa": null
+        }
+      ],
+      "titleJa": "対象外の区分だけの例",
+      "statusJa": "対象となる金額がありません"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-undocumented-consultation",
+      "taxYear": 2024,
+      "calculationStatus": "review_required",
+      "eligibleAmountJpy": 0,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-003",
+          "amountJpy": 8000,
+          "reimbursedJpy": 0,
+          "eligibleAmountJpy": 0,
+          "disposition": "review_required",
+          "reviewReason": "undocumented",
+          "dispositionJa": "要確認",
+          "reasonJa": "必要な記録がありません"
+        }
+      ],
+      "titleJa": "記録が不足している診察費",
+      "statusJa": "明細の確認が必要です"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-mixed-documented-and-review",
+      "taxYear": 2024,
+      "calculationStatus": "review_required",
+      "eligibleAmountJpy": 6000,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-004",
+          "amountJpy": 6200,
+          "reimbursedJpy": 200,
+          "eligibleAmountJpy": 6000,
+          "disposition": "included",
+          "reviewReason": null,
+          "dispositionJa": "集計対象",
+          "reasonJa": null
+        },
+        {
+          "lineId": "SYNTH-LINE-005",
+          "amountJpy": 9000,
+          "reimbursedJpy": 0,
+          "eligibleAmountJpy": 0,
+          "disposition": "review_required",
+          "reviewReason": "undocumented",
+          "dispositionJa": "要確認",
+          "reasonJa": "必要な記録がありません"
+        }
+      ],
+      "titleJa": "集計できる明細と要確認の明細",
+      "statusJa": "明細の確認が必要です"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-over-reimbursed",
+      "taxYear": 2024,
+      "calculationStatus": "review_required",
+      "eligibleAmountJpy": 0,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-006",
+          "amountJpy": 10000,
+          "reimbursedJpy": 15000,
+          "eligibleAmountJpy": 0,
+          "disposition": "review_required",
+          "reviewReason": "over_reimbursed",
+          "dispositionJa": "要確認",
+          "reasonJa": "補填額が支払額を超えています"
+        }
+      ],
+      "titleJa": "補填額が支払額を超える例",
+      "statusJa": "明細の確認が必要です"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-unknown-category",
+      "taxYear": 2024,
+      "calculationStatus": "review_required",
+      "eligibleAmountJpy": 0,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-007",
+          "amountJpy": 2500,
+          "reimbursedJpy": 0,
+          "eligibleAmountJpy": 0,
+          "disposition": "review_required",
+          "reviewReason": "unknown_category",
+          "dispositionJa": "要確認",
+          "reasonJa": "区分を確認してください"
+        }
+      ],
+      "titleJa": "区分を確認する例",
+      "statusJa": "明細の確認が必要です"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-negative-amount",
+      "taxYear": 2024,
+      "calculationStatus": "review_required",
+      "eligibleAmountJpy": 0,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-008",
+          "amountJpy": -100,
+          "reimbursedJpy": 0,
+          "eligibleAmountJpy": 0,
+          "disposition": "review_required",
+          "reviewReason": "negative_amount",
+          "dispositionJa": "要確認",
+          "reasonJa": "負の金額を確認してください"
+        }
+      ],
+      "titleJa": "負の金額が含まれる例",
+      "statusJa": "明細の確認が必要です"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-ineligible-does-not-block",
+      "taxYear": 2024,
+      "calculationStatus": "ready_for_export",
+      "eligibleAmountJpy": 20000,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-009",
+          "amountJpy": 40000,
+          "reimbursedJpy": 0,
+          "eligibleAmountJpy": 0,
+          "disposition": "excluded_category",
+          "reviewReason": null,
+          "dispositionJa": "対象外の区分",
+          "reasonJa": null
+        },
+        {
+          "lineId": "SYNTH-LINE-010",
+          "amountJpy": 22000,
+          "reimbursedJpy": 2000,
+          "eligibleAmountJpy": 20000,
+          "disposition": "included",
+          "reviewReason": null,
+          "dispositionJa": "集計対象",
+          "reasonJa": null
+        }
+      ],
+      "titleJa": "集計対象と対象外が混在する例",
+      "statusJa": "プレビューを確認できます"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-empty",
+      "taxYear": 2024,
+      "calculationStatus": "not_available",
+      "eligibleAmountJpy": 0,
+      "lines": [],
+      "titleJa": "明細がない例",
+      "statusJa": "対象となる金額がありません"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-fully-reimbursed",
+      "taxYear": 2024,
+      "calculationStatus": "not_available",
+      "eligibleAmountJpy": 0,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-011",
+          "amountJpy": 1800,
+          "reimbursedJpy": 1800,
+          "eligibleAmountJpy": 0,
+          "disposition": "zero_net",
+          "reviewReason": null,
+          "dispositionJa": "補填後の金額が0円",
+          "reasonJa": null
+        }
+      ],
+      "titleJa": "全額が補填された例",
+      "statusJa": "対象となる金額がありません"
+    }
+  ]
+}

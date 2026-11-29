@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #54](https://github.com/sunveda/health-app/pull/54): the native debug Expenses tabs now offer the [Japanese S9 fixture walkthrough](expense-preview.md#native-debug-walkthrough). Both clients share the ten generated synthetic cases. Real export and tax-rule approval remain pending.
+
 - [PR #53](https://github.com/sunveda/health-app/pull/53) adds a Japanese [offline S9 walkthrough](expense-preview.md#exercise-the-local-preview) for all ten synthetic expense cases. It exercises acknowledgement, cancellation, and display of a ready sample in the console. The export destination decision remains open.
 
 - [PR #52](https://github.com/sunveda/health-app/pull/52) extends the [S9 fixture preview](expense-preview.md) to identify each contributing, excluded, zero-net or unresolved synthetic expense line. The offline command and draft detail schema share executable cases.

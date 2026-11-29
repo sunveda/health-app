@@ -22,6 +22,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    sourceSets.getByName("debug").assets.srcDir("../../../packages/domain/native-samples")
+
     buildFeatures {
         compose = true
     }

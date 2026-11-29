@@ -113,12 +113,16 @@ struct HealthView: View {
 struct ExpensesView: View {
     var body: some View {
         NavigationStack {
+            #if DEBUG
+            ExpenseSampleList()
+            #else
             ContentUnavailableView(
                 "No medical expenses imported",
                 systemImage: "yensign.circle",
                 description: Text("Connect an approved source to review eligible expenses and prepare an export.")
             )
             .navigationTitle("Expenses")
+            #endif
         }
     }
 }
