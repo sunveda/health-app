@@ -59,8 +59,6 @@ gradle --no-daemon test assembleDebug
 ```bash
 cd apps/ios
 xcodegen generate --spec project.yml
-# CI rewrites objectVersion 77 -> 56 on macos-14 / Xcode 15:
-#   sed -i '' 's/objectVersion = 77;/objectVersion = 56;/' HealthApp.xcodeproj/project.pbxproj
 DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py)"
 xcodebuild -project HealthApp.xcodeproj -scheme HealthApp -sdk iphonesimulator \
   -destination "${DESTINATION}" CODE_SIGNING_ALLOWED=NO test
