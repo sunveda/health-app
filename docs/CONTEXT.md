@@ -33,7 +33,12 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-09-29)
+## Current status (2026-11-29)
+
+- Added synthetic iOS and Android examples and executable checks for the current portal schema in [PR #40](https://github.com/sunveda/health-app/pull/40).
+- Drafted the [S3 contract expansion plan](contract-expansion-plan.md). The first review decision is how to represent partially available capabilities without fabricating a verified identity.
+
+## Earlier direction (2026-09-29)
 
 ### Direction change — docs & specification first
 

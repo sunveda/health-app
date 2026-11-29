@@ -25,7 +25,7 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S1 | Product vision & non-goals | Who it is for, what we refuse to build | **Draft** | [product-spec.md](product-spec.md) |
 | S2 | Information architecture | Screens, tabs, empty/error/blocked states | **Draft** | [mvp-screens.md](mvp-screens.md) |
 | S2b | Technical specification | Layout, adapters, built-vs-stub, staging, CI gates | **Draft** | [technical-spec.md](technical-spec.md) |
-| S3 | Shared contracts | JSON Schema for portal payloads | **Scaffold** | `packages/contracts/schemas/portal.json` |
+| S3 | Shared contracts | JSON Schema for portal payloads | **Schema scaffold, expansion plan drafted** | [Expansion plan](contract-expansion-plan.md), [current schema](../packages/contracts/schemas/portal.json) |
 | S4 | Security & threat model | Controls, checklist, fail-closed rules | **Baseline draft** | [security.md](security.md) |
 | S5 | Privacy & data classification | Categories, device boundary, logging | **Baseline draft** | [privacy-baseline.md](privacy-baseline.md) |
 | S6 | Identity (My Number IdP) | OIDC/PKCE, storage, pairwise sub | **Blocked** | architecture + security notes; no official wiring |

@@ -8,7 +8,7 @@ Docs-first mode applies ([ADR-0005](adr/0005-docs-first.md)): no feature coding 
 
 | Area | Requirement |
 |---|---|
-| Python | Python 3 (CI uses `python3` on ubuntu-latest); stdlib only, no installs |
+| Python | Python 3 (CI uses `python3` on ubuntu-latest). Portal schema tests use the isolated dependencies in `packages/contracts/requirements.txt`. Other Python checks use the standard library. |
 | iOS | macOS, Xcode 15+, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); iOS 17.0 deployment target, Swift 5.9 |
 | Android | JDK 17 (Temurin in CI), Android SDK (compile/target 35, min 26), Gradle 8.10, AGP 8.7.3, Kotlin 2.0.21 |
 | Workspace | pnpm 10.12.1 (`packageManager`), Node for workspace tooling (Prettier ^3.6, TypeScript ^5.9 dev deps) |
@@ -45,6 +45,17 @@ python3 -m unittest discover -s scripts -t scripts -p 'test_check_web_patterns.p
 python3 scripts/check-web-patterns.py
 ```
 
+### Portal schema and fixtures
+
+Run the same contract tests as Native CI with an isolated Python environment. Installing the test dependencies requires a package index or a local wheel cache. The tests then run offline.
+
+```bash
+portal_env=$(mktemp -d)
+python3 -m venv "$portal_env"
+"$portal_env/bin/python" -m pip install -r packages/contracts/requirements.txt
+"$portal_env/bin/python" packages/contracts/test_portal_contract.py -v
+```
+
 ### Android
 
 ```bash
@@ -59,8 +70,6 @@ gradle --no-daemon test assembleDebug
 ```bash
 cd apps/ios
 xcodegen generate --spec project.yml
-# CI rewrites objectVersion 77 -> 56 on macos-14 / Xcode 15:
-#   sed -i '' 's/objectVersion = 77;/objectVersion = 56;/' HealthApp.xcodeproj/project.pbxproj
 DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py)"
 xcodebuild -project HealthApp.xcodeproj -scheme HealthApp -sdk iphonesimulator \
   -destination "${DESTINATION}" CODE_SIGNING_ALLOWED=NO test
@@ -80,7 +89,7 @@ Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storag
 
 ## 3. CI jobs
 
-`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) that is green when `apps/web` is absent. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON validate, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
+`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) that is green when `apps/web` is absent. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
 
 ## 4. Forbidden-pattern gates
 

@@ -1,0 +1,16 @@
+{
+  "identity": {
+    "pairwiseSub": "synthetic-android-subject",
+    "verifiedAt": "2026-01-05T00:00:00Z"
+  },
+  "wellnessSync": {
+    "platform": "android_health_connect",
+    "status": "permission_denied",
+    "lastSyncedAt": null
+  },
+  "medicalExpenses": {
+    "taxYear": 2026,
+    "eligibleAmountJpy": 0,
+    "calculationStatus": "review_required"
+  }
+}

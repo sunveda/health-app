@@ -36,6 +36,13 @@ jobs:
           PY
           git diff --check
 
+      - name: Test portal payloads against the shared schema
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/portal-contracts"
+          "$RUNNER_TEMP/portal-contracts/bin/python" -m pip install -r packages/contracts/requirements.txt
+          "$RUNNER_TEMP/portal-contracts/bin/python" packages/contracts/test_portal_contract.py -v
+
       - name: Reject forbidden patterns
         shell: bash
         run: python3 scripts/check-forbidden-patterns.py
@@ -77,7 +84,7 @@ jobs:
 
   ios:
     name: iOS build and test
-    runs-on: macos-14
+    runs-on: macos-15
     needs: contracts
     defaults:
       run:
@@ -92,11 +99,7 @@ jobs:
 
       - name: Generate Xcode project
         shell: bash
-        run: |
-          set -euo pipefail
-          xcodegen generate --spec project.yml
-          # XcodeGen currently emits project format 77; macos-14 ships Xcode 15.
-          sed -i '' 's/objectVersion = 77;/objectVersion = 56;/' HealthApp.xcodeproj/project.pbxproj
+        run: xcodegen generate --spec project.yml
 
       - name: Build and test iOS app
         shell: bash

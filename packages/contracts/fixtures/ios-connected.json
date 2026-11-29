@@ -1,0 +1,17 @@
+{
+  "identity": {
+    "pairwiseSub": "synthetic-ios-subject",
+    "displayName": "Synthetic Example",
+    "verifiedAt": "2026-01-05T09:00:00+09:00"
+  },
+  "wellnessSync": {
+    "platform": "ios_healthkit",
+    "status": "connected",
+    "lastSyncedAt": "2026-01-05T00:10:00Z"
+  },
+  "medicalExpenses": {
+    "taxYear": 2026,
+    "eligibleAmountJpy": 1500,
+    "calculationStatus": "ready_for_export"
+  }
+}
