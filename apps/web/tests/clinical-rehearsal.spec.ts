@@ -2,7 +2,13 @@ import { test, expect } from "@playwright/test";
 
 test("a reviewer can inspect a clean sample and retry interrupted deletion on a phone", async ({
   page,
+  browserName,
 }) => {
+  // macOS WebKit uses Option-Tab to include buttons and links.
+  const nextControl =
+    browserName === "webkit" && process.platform === "darwin"
+      ? "Alt+Tab"
+      : "Tab";
   const unexpected: string[] = [];
   page.on("filechooser", () => unexpected.push("file chooser"));
   page.on("request", (request) => {
@@ -30,7 +36,7 @@ test("a reviewer can inspect a clean sample and retry interrupted deletion on a 
   await expect(status).toContainText("隔離中");
   const nextActions = page.getByRole("group", { name: "次の操作" });
   await expect(nextActions).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextControl);
   await expect(
     page.getByRole("button", { name: "検査成功を試す" }),
   ).toBeFocused();
@@ -76,7 +82,7 @@ test("a reviewer can inspect a clean sample and retry interrupted deletion on a 
     ),
   ).toBe(true);
   await expect(nextActions).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextControl);
   await expect(
     page.getByRole("link", { name: "新しいサンプルでやり直す" }),
   ).toBeFocused();
