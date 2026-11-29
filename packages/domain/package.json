@@ -1,0 +1,11 @@
+{
+  "name": "@health-app/expense-domain",
+  "private": true,
+  "exports": {
+    "./synthetic-expense-preview": "./typescript/expense-preview.mts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project typescript/tsconfig.json",
+    "test": "node --test typescript/expense-preview.test.mjs"
+  }
+}

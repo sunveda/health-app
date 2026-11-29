@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #57](https://github.com/sunveda/health-app/pull/57) adds the [TypeScript synthetic expense preview](../packages/domain/README.md#preview-a-synthetic-documentation-change-with-typescript) for the planned web client. The offline reviewer can mark a sample line documented and compare its recalculated subtotal. Web CI compares its detailed results with Python.
+
 - [PR #56](https://github.com/sunveda/health-app/pull/56) adds a [Japanese terminal rehearsal](expense-preview.md#rehearse-a-lost-response-across-restarts) for recovering a synthetic expense receipt after restart. Q7 still leaves the real destination open.
 
 - [PR #55](https://github.com/sunveda/health-app/pull/55) adds six [offline S9 confirmation examples](expense-preview.md#run-the-confirmation-acceptance-examples) covering stale previews, account changes and recovery from lost responses with synthetic receipts.

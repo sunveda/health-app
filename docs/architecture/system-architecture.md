@@ -179,7 +179,7 @@ flowchart LR
   rev -->|"review_required"| fix["Fix or document lines"]
 ```
 
-Today the engine is `packages/domain/eligibility.py` (Python, synthetic, **not tax-law guidance**). Native/web ports are PLANNED; the web port is TypeScript.
+The Python reference and [TypeScript expense preview](../../packages/domain/README.md#preview-a-synthetic-documentation-change-with-typescript) evaluate synthetic fixture inputs against the same category lists. Web CI compares their detailed results. Native clients currently display the generated sample catalog.
 
 ### 4.5 AI insights (DEFERRED to post-MVP, [ADR-0012](../adr/0012-ai-deferred.md))
 

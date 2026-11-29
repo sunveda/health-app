@@ -1,8 +1,8 @@
 name: Web CI
 
 # Gates for the planned web client (apps/web; ADR-0008..0011).
-# apps/web does not exist yet: every web-specific step is conditional and the
-# workflow passes. The pattern-checker tests always run.
+# The shared TypeScript preview is checked on every PR. App audit and build begin
+# when the web workspace exists.
 
 on:
   pull_request:
@@ -33,6 +33,22 @@ jobs:
         shell: bash
         run: python3 scripts/check-web-patterns.py
 
+      - name: Set up Node for the synthetic expense preview
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
+      - name: Enable pnpm via corepack (version from packageManager)
+        shell: bash
+        run: corepack enable
+
+      - name: Install with frozen lockfile and no lifecycle scripts
+        shell: bash
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Typecheck and compare expense previews with Python
+        run: pnpm test:expense-preview
+
       - name: Detect web app
         id: detect
         shell: bash
@@ -42,18 +58,8 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "apps/web/package.json not found; skipping install, audit and build."
+            echo "apps/web/package.json not found; skipping app audit and build."
           fi
-
-      - name: Enable pnpm via corepack (version from packageManager)
-        if: steps.detect.outputs.present == 'true'
-        shell: bash
-        run: corepack enable
-
-      - name: Install with frozen lockfile and no lifecycle scripts
-        if: steps.detect.outputs.present == 'true'
-        shell: bash
-        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Dependency audit (production, high and above)
         if: steps.detect.outputs.present == 'true'
