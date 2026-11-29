@@ -10,6 +10,15 @@ import {
 
 const stages = {
   empty: "サンプルは未開始です。",
+  transferring: "架空の文書を転送中です。",
+  transferInterrupted:
+    "転送が中断されました。転送の許可が有効な間は、同じ文書で再開できます。",
+  transferExpired:
+    "転送の許可期限が過ぎました。この転送は再開も完了もできません。残ったサンプルを削除できます。",
+  receiptLost:
+    "転送完了の応答を受け取れませんでした。同じ文書で完了を再試行できます。",
+  receiptExpired:
+    "転送完了の応答を受け取れないまま、転送の許可期限が過ぎました。文書の現在の状態を確認できます。",
   quarantined: "隔離中です。検査が完了するまで開けません。",
   ready: "検査が完了しました。所有者が確認できます。",
   reviewing: "サンプル文書を確認中です。",
@@ -28,6 +37,15 @@ const stages = {
 
 const labels = {
   start: "架空の文書を隔離する",
+  beginTransfer: "架空の文書の転送を試す",
+  dropConnection: "転送の中断を試す",
+  resumeTransfer: "同じ文書の転送を再開する",
+  finishTransfer: "転送を完了する",
+  loseReceipt: "完了時に応答が途切れる場合を試す",
+  retryFinalize: "同じ文書で完了を再試行する",
+  expireGrant: "転送の許可期限を過ぎた場合を試す",
+  checkStatus: "文書の現在の状態を確認する",
+  sizeMismatch: "文書のサイズが一致しない場合を試す",
   clean: "検査成功を試す",
   reject: "検査による拒否を試す",
   scanError: "検査エラーを試す",
@@ -49,7 +67,7 @@ export function ClinicalRehearsal({
   const [state, dispatch] = useReducer(
     updateClinicalRehearsal,
     entry === "deletion"
-      ? { ...initialClinicalState, stage: "reviewed" }
+      ? { ...initialClinicalState, stage: "reviewed", quarantineWrites: 1 }
       : initialClinicalState,
   );
   const nextActions = useRef<HTMLFieldSetElement>(null);
@@ -86,6 +104,9 @@ export function ClinicalRehearsal({
           : state.viewer === "other"
             ? "この利用者が確認できる文書はありません。"
             : "ログアウト中です。"}
+        {owner &&
+          state.stage === "quarantined" &&
+          ` 隔離した回数：${state.quarantineWrites}回。`}
       </p>
       {owner &&
         (state.stage === "reviewing" || state.stage === "readingReviewed") && (

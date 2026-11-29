@@ -143,3 +143,68 @@ test("retention expiry hides the revision and a late scan cannot reopen it", asy
     await expect(status).toContainText("削除が完了");
   }
 });
+
+test("the owner can recover one quarantined revision after a lost transfer response", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const viewer = page.getByLabel("サンプルの利用者");
+  const status = page.getByRole("status");
+  await page.goto("/health/clinical-sample");
+  await page.setViewportSize({ width: 320, height: 640 });
+  const unexpected: string[] = [];
+  page.on("request", (request) => unexpected.push(request.url()));
+  page.on("filechooser", () => unexpected.push("file chooser"));
+
+  for (const afterExpiry of [false, true]) {
+    await button("架空の文書の転送を試す").click();
+    await button("転送の中断を試す").click();
+    await expect(status).toContainText("転送が中断");
+    await button("同じ文書の転送を再開する").click();
+    await button("完了時に応答が途切れる場合を試す").click();
+    await expect(status).toContainText("応答を受け取れません");
+    await expect(status).not.toContainText("隔離した回数");
+    await viewer.selectOption("other");
+    await expect(page.getByRole("button")).toHaveCount(0);
+    await expect(status).toHaveText("この利用者が確認できる文書はありません。");
+    await viewer.selectOption("owner");
+    if (afterExpiry) {
+      await button("転送の許可期限を過ぎた場合を試す").click();
+      await expect(button("同じ文書で完了を再試行する")).toHaveCount(0);
+      await button("文書の現在の状態を確認する").click();
+    } else {
+      await button("同じ文書で完了を再試行する").click();
+    }
+    await expect(status).toContainText("隔離した回数：1回");
+    await expect(button("サンプル文書を開く")).toHaveCount(0);
+    expect(unexpected).toEqual([]);
+    if (!afterExpiry) {
+      await page.reload();
+      unexpected.length = 0;
+    }
+  }
+});
+
+test("expired and mismatched transfers only allow cleanup", async ({
+  page,
+}) => {
+  for (const failure of [
+    "転送の許可期限を過ぎた場合を試す",
+    "文書のサイズが一致しない場合を試す",
+  ]) {
+    await page.goto("/health/clinical-sample");
+    await page.getByRole("button", { name: "架空の文書の転送を試す" }).click();
+    await page.getByRole("button", { name: failure }).click();
+    await expect(
+      page.getByRole("button", { name: "転送を完了する" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "検査成功を試す" }),
+    ).toHaveCount(0);
+    if (failure.startsWith("転送"))
+      await page.getByRole("button", { name: "サンプルを削除する" }).click();
+    await page.getByRole("button", { name: "削除処理を完了する" }).click();
+    await expect(page.getByRole("status")).toContainText("削除が完了");
+  }
+});

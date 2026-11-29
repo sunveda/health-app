@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-30)
 
+- The S8 web sample covers interrupted transfers, lost completion responses, expired transfer authorizations and size mismatches. A retry recovers the original quarantine result. [Draft PR #80](https://github.com/sunveda/health-app/pull/80)
+
 - The web document rehearsal can expire a sample during scanning or review, ignore a delayed clean scan and retry interrupted removal. Retention periods await product and legal review. [Draft PR #79](https://github.com/sunveda/health-app/pull/79)
 
 - The Japanese expense recovery rehearsal supports two synthetic residents in one directory. Switching residents requires a fresh review before looking up a receipt. [Draft PR #76](https://github.com/sunveda/health-app/pull/76)
