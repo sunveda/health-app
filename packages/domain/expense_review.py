@@ -1,5 +1,7 @@
 """Japanese, terminal-only walkthrough of the bundled synthetic expense previews."""
 
+from __future__ import annotations
+
 from typing import Any
 
 from eligibility import SYNTHETIC_RULES_VERSION
