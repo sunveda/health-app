@@ -179,7 +179,7 @@ Pull requests should include: data-classification note for new fields; statement
 
 Per [ADR-0011](adr/0011-hosting-vercel-neon.md): Next.js BFF/API on Vercel Functions (`hnd1`), Vercel-managed Postgres (Neon), private object storage for clinical files, application-level envelope encryption for sensitive fields; no AI in MVP ([ADR-0012](adr/0012-ai-deferred.md)). The Cloud Run / Firestore / KMS plan ([ADR-0006](adr/0006-backend-target-gcp.md)) is superseded. Logical modules for identity, health data, clinical documents, expenses and exports stay independently authorized. Clients receive minimum data per screen. Residency, cost and legal gates: [hosting-and-compliance](architecture/hosting-and-compliance.md).
 
-These are **targets**, not current implementations. Clients must not hardcode service URLs.
+The [S11 backend service draft](architecture/backend-services.md) assigns record ownership and describes how to test session changes, consent withdrawal, cleanup retries and export confirmation. Service URLs remain unconfigured.
 
 ## 9b. Web client (PLANNED)
 

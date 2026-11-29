@@ -33,7 +33,7 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S8 | Clinical documents | Upload → validate → quarantine → review | **Draft for review** | [Document lifecycle and synthetic acceptance scenarios](clinical-baseline.md) |
 | S9 | Medical expenses | Eligibility rules, export confirmation | **Draft for review** | [Synthetic expense preview and confirmation cases](expense-preview.md) |
 | S10 | AI insights | Grounding, provenance, disclaimers | **Deferred** to post-MVP; revisit only if free ([ADR-0012](adr/0012-ai-deferred.md)) | architecture AI boundary |
-| S11 | Backend services | Vercel Functions BFF/API, Neon Postgres, private storage, field encryption | **Target sketch** (GCP plan superseded) | [ADR-0011](adr/0011-hosting-vercel-neon.md), [hosting-and-compliance](architecture/hosting-and-compliance.md) |
+| S11 | Backend services | Vercel Functions BFF/API, Neon Postgres, private storage, field encryption | **Draft for review** | [Service boundaries and synthetic acceptance cases](architecture/backend-services.md), [hosting decision](adr/0011-hosting-vercel-neon.md) |
 | S12 | Release & stores | Signing, TestFlight, Play internal | **Checklist** | [release-checklist.md](release-checklist.md) |
 | S13 | Observability & IR | Crash/telemetry policy, incident response | **Draft for review** | [Privacy and crash policy](privacy-baseline.md), [incident response and tabletop](security/incident-response.md) |
 | S14 | Accessibility & i18n | JP-first copy, a11y acceptance | **Draft for review** | [Japanese localization and accessibility checks](accessibility-localization.md) |
