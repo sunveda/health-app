@@ -104,3 +104,9 @@ Stubs therefore map to `not_configured`. No backend upload client is implied.
 ## UI
 
 Health and Settings shells (and a Home status line) read adapter status and show “Not configured”. Tab structure is unchanged: Home / Health / Expenses / Settings. There is no Clinical tab. Do not infer upload readiness from device APIs.
+
+## Try the synthetic document in the web portal
+
+Under **健康 → 架空の文書で確認と削除を試す**, start with a single quarantined sample. Try a successful scan, open revision 1 as the sample owner, then switch to the other viewer. Returning to the owner requires reopening the revision before confirming review. A rejected scan or scanner error offers cleanup with the same generic message. Requesting deletion closes review immediately. Interrupt cleanup to see the pending status, then retry to complete removal.
+
+The exercise holds a stage and a sample viewer in page memory. Reloading starts a fresh exercise. It uses no file bytes, credentials or delivery service. The Health tab continues to show the configured adapter status. Transfer authorization, retention expiry, restored backups and provider integration require separate acceptance checks.

@@ -16,7 +16,13 @@ export function Navigation() {
           href={href}
           key={href}
           prefetch={false}
-          aria-current={path === href ? "page" : undefined}
+          aria-current={
+            path === href
+              ? "page"
+              : href !== "/" && path.startsWith(href + "/")
+                ? "location"
+                : undefined
+          }
         >
           {label}
         </Link>

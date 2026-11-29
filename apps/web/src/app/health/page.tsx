@@ -44,6 +44,9 @@ export default function Health() {
         <StatusList
           rows={[["文書の取り込み", adapters.clinicalPipeline.status]]}
         />
+        <p>
+          <a href="/health/clinical-sample">架空の文書で確認と削除を試す</a>
+        </p>
         <a href={purposeUrl("purpose.clinical.document-review")}>
           臨床文書の利用目的を確認
         </a>

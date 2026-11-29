@@ -1,0 +1,112 @@
+"use client";
+
+import { useEffect, useReducer, useRef } from "react";
+import {
+  clinicalActions,
+  initialClinicalState,
+  updateClinicalRehearsal,
+  type Viewer,
+} from "./clinical-rehearsal.mts";
+
+const stages = {
+  empty: "サンプルは未開始です。",
+  quarantined: "隔離中です。検査が完了するまで開けません。",
+  ready: "検査が完了しました。所有者が確認できます。",
+  reviewing: "サンプル文書を確認中です。",
+  reviewed: "この版を確認済みにしました。",
+  rejected:
+    "文書を受け付けられませんでした。閲覧はできません。削除処理を待っています。",
+  deleting: "閲覧を停止しました。削除処理中です。",
+  cleanupFailed:
+    "削除は完了していません。閲覧を停止したまま、削除を再試行できます。",
+  removed: "サンプルの削除が完了しました。",
+};
+
+const labels = {
+  start: "架空の文書を隔離する",
+  clean: "検査成功を試す",
+  reject: "検査による拒否を試す",
+  scanError: "検査エラーを試す",
+  open: "サンプル文書を開く",
+  close: "確認せずに閉じる",
+  confirm: "この版を確認済みにする",
+  delete: "サンプルを削除する",
+  interrupt: "削除の中断を試す",
+  cleanup: "削除処理を完了する",
+};
+
+export function ClinicalRehearsal() {
+  const [state, dispatch] = useReducer(
+    updateClinicalRehearsal,
+    initialClinicalState,
+  );
+  const status = useRef<HTMLParagraphElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    // Keep keyboard focus in the exercise when the action button disappears.
+    if (moveFocus.current) {
+      status.current?.focus();
+      moveFocus.current = false;
+    }
+  });
+
+  const owner = state.viewer === "owner";
+  return (
+    <section className="card" aria-labelledby="sample-heading">
+      <h2 id="sample-heading">文書の確認と削除を試す</h2>
+      <label className="case-select">
+        サンプルの利用者
+        <select
+          autoComplete="off"
+          value={state.viewer}
+          onChange={(event) =>
+            dispatch({ switchTo: event.target.value as Viewer })
+          }
+        >
+          <option value="owner">架空の所有者 A</option>
+          <option value="other">別の架空の利用者 B</option>
+          <option value="signedOut">ログアウト状態</option>
+        </select>
+      </label>
+      <p ref={status} tabIndex={-1} role="status">
+        {owner
+          ? stages[state.stage]
+          : state.viewer === "other"
+            ? "この利用者が確認できる文書はありません。"
+            : "ログアウト中です。"}
+      </p>
+      {owner && state.stage === "reviewing" && (
+        <dl className="status-list">
+          <div>
+            <dt>サンプル文書</dt>
+            <dd>見本 A</dd>
+          </div>
+          <div>
+            <dt>確認する版</dt>
+            <dd>第1版</dd>
+          </div>
+        </dl>
+      )}
+      <div className="clinical-actions">
+        {clinicalActions(state).map((action) => (
+          <button
+            type="button"
+            className="secondary"
+            key={action}
+            onClick={() => {
+              moveFocus.current = true;
+              dispatch(action);
+            }}
+          >
+            {action === "cleanup" && state.stage === "cleanupFailed"
+              ? "削除を再試行する"
+              : labels[action]}
+          </button>
+        ))}
+      </div>
+      {owner && state.stage === "removed" && (
+        <a href="/health/clinical-sample">新しいサンプルでやり直す</a>
+      )}
+    </section>
+  );
+}

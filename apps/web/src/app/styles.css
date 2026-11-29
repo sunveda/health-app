@@ -42,7 +42,7 @@ nav a {
   font-weight: 650;
   border-bottom: 3px solid transparent;
 }
-nav [aria-current="page"] {
+nav [aria-current] {
   color: var(--teal);
   border-color: var(--teal);
 }
@@ -252,4 +252,10 @@ dialog::backdrop {
 }
 .secondary {
   cursor: pointer;
+}
+
+.clinical-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
