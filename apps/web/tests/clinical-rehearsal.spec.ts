@@ -28,7 +28,12 @@ test("a reviewer can inspect a clean sample and retry interrupted deletion on a 
   const viewer = page.getByLabel("サンプルの利用者");
   await page.getByRole("button", { name: "架空の文書を隔離する" }).click();
   await expect(status).toContainText("隔離中");
-  await expect(status).toBeFocused();
+  const nextActions = page.getByRole("group", { name: "次の操作" });
+  await expect(nextActions).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "検査成功を試す" }),
+  ).toBeFocused();
   await expect(
     page.getByRole("button", { name: "サンプル文書を開く" }),
   ).toHaveCount(0);
@@ -70,7 +75,12 @@ test("a reviewer can inspect a clean sample and retry interrupted deletion on a 
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("link", { name: "新しいサンプルでやり直す" }).click();
+  await expect(nextActions).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "新しいサンプルでやり直す" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(status).toContainText("未開始");
   expect(unexpected).toEqual([]);
 });

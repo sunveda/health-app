@@ -41,12 +41,12 @@ export function ClinicalRehearsal() {
     updateClinicalRehearsal,
     initialClinicalState,
   );
-  const status = useRef<HTMLParagraphElement>(null);
+  const nextActions = useRef<HTMLFieldSetElement>(null);
   const moveFocus = useRef(false);
   useEffect(() => {
     // Keep keyboard focus in the exercise when the action button disappears.
     if (moveFocus.current) {
-      status.current?.focus();
+      nextActions.current?.focus();
       moveFocus.current = false;
     }
   });
@@ -69,7 +69,7 @@ export function ClinicalRehearsal() {
           <option value="signedOut">ログアウト状態</option>
         </select>
       </label>
-      <p ref={status} tabIndex={-1} role="status">
+      <p role="status">
         {owner
           ? stages[state.stage]
           : state.viewer === "other"
@@ -89,25 +89,32 @@ export function ClinicalRehearsal() {
             </div>
           </dl>
         )}
-      <div className="clinical-actions">
-        {clinicalActions(state).map((action) => (
-          <button
-            type="button"
-            className="secondary"
-            key={action}
-            onClick={() => {
-              moveFocus.current = true;
-              dispatch(action);
-            }}
-          >
-            {action === "cleanup" && state.stage === "cleanupFailed"
-              ? "削除を再試行する"
-              : labels[action]}
-          </button>
-        ))}
-      </div>
-      {owner && state.stage === "removed" && (
-        <a href="/health/clinical-sample">新しいサンプルでやり直す</a>
+      {owner && (
+        <fieldset
+          className="clinical-actions"
+          ref={nextActions}
+          tabIndex={-1}
+          aria-label="次の操作"
+        >
+          {clinicalActions(state).map((action) => (
+            <button
+              type="button"
+              className="secondary"
+              key={action}
+              onClick={() => {
+                moveFocus.current = true;
+                dispatch(action);
+              }}
+            >
+              {action === "cleanup" && state.stage === "cleanupFailed"
+                ? "削除を再試行する"
+                : labels[action]}
+            </button>
+          ))}
+          {state.stage === "removed" && (
+            <a href="/health/clinical-sample">新しいサンプルでやり直す</a>
+          )}
+        </fieldset>
       )}
     </section>
   );
