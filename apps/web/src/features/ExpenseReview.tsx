@@ -38,6 +38,7 @@ export function ExpenseReview({
       <label className="case-select">
         サンプルを選択
         <select
+          autoComplete="off"
           value={selected.id}
           onChange={(event) => setCaseId(event.target.value)}
         >
@@ -117,6 +118,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
             <label className="check">
               <input
                 type="checkbox"
+                autoComplete="off"
                 aria-label={`サンプルの記録あり（${line.lineId}）`}
                 checked={state.scenario.lines[i].documented}
                 onChange={(e) =>
@@ -151,6 +153,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
               <input
                 ref={acknowledgement}
                 type="checkbox"
+                autoComplete="off"
                 checked={state.step !== "review"}
                 onChange={(e) =>
                   dispatch({

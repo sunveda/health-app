@@ -102,3 +102,18 @@ test("uses a fresh document nonce and keeps mobile content within the viewport",
   ).not.toBeChecked();
   expect(failures).toEqual([]);
 });
+
+test("a full-document Back resets both the visible controls and the preview gate", async ({
+  page,
+}) => {
+  await page.goto("/expenses");
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  await ack.check();
+  await page.goto("/settings");
+  await page.goBack();
+  await expect(ack).not.toBeChecked();
+  const open = page.getByRole("button", { name: "出力プレビューを表示" });
+  await expect(open).toBeDisabled();
+  await ack.check();
+  await expect(open).toBeEnabled();
+});
