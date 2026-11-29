@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #69](https://github.com/sunveda/health-app/pull/69) adds an [offline Japanese S7 copy prototype](prototypes/wellness-purpose.html) for reviewing each measurement purpose and its dismissal before native integration.
+
 - [PR #68](https://github.com/sunveda/health-app/pull/68) adds a [Japanese synthetic clinical rehearsal](clinical-baseline.md#try-the-synthetic-document-in-the-web-portal) for quarantine, owner review, switching viewers, and interrupted deletion. The shipping document adapter stays unconfigured.
 
 - [PR #66](https://github.com/sunveda/health-app/pull/66) updates the Japanese web Health tab to show the adapter’s read permission, granted metrics and sync state. Health and Expenses link to the relevant Japanese explanation in the [Settings purpose list](privacy-baseline.md#web-purpose-list). The list mirrors the six native purpose IDs.
