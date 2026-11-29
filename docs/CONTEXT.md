@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #49](https://github.com/sunveda/health-app/pull/49) drafts [S12 internal build acceptance](release-checklist.md#s12-internal-build-acceptance). Each candidate links its source commit, store build and physical-device result. Store accounts, signing and installation evidence are pending.
+
 - [PR #48](https://github.com/sunveda/health-app/pull/48) drafts [S11 backend responsibilities and synthetic recovery cases](architecture/backend-services.md). Job persistence, key custody, private storage and retention remain open decisions.
 
 - [PR #47](https://github.com/sunveda/health-app/pull/47) drafts [S15 testing evidence](development.md#3-s15-testing-evidence-by-stage), requires all four web scripts once a client manifest exists, and aligns the Android build instructions with the checked-in wrapper.
