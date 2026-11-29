@@ -19,6 +19,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sunveda.healthapp.platform.PlatformDependencies
 
@@ -44,13 +49,14 @@ private fun WellnessSampleScreen(modifier: Modifier, close: () -> Unit) {
     val back = { if (result == null) close() else sample = sample.copy(result = null) }
     BackHandler(enabled = prompt == null, onBack = back)
 
+    val title = result?.let { it.metric.label + "（架空の記録）" } ?: "健康データの読み取り（見本）"
     key(result?.metric, result?.outcome) {
         Column(
-            modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            modifier.fillMaxSize().semantics { paneTitle = title }.verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             if (result == null) {
-                Text("健康データの読み取り（見本）", style = MaterialTheme.typography.headlineSmall)
                 Text("この見本では端末の健康データにアクセスしません。すべての記録は架空です。")
                 Text("開始時のシナリオ：" + sample.scenario.label)
                 for (scenario in SampleScenario.entries) {
@@ -61,7 +67,6 @@ private fun WellnessSampleScreen(modifier: Modifier, close: () -> Unit) {
                 }
             } else {
                 val metric = result.metric
-                Text(metric.label + "（架空の記録）", style = MaterialTheme.typography.headlineSmall)
                 Text("対象期間：2026年11月1日〜3日")
                 when (result.outcome) {
                     ReadOutcome.RECORDS -> {
@@ -69,14 +74,19 @@ private fun WellnessSampleScreen(modifier: Modifier, close: () -> Unit) {
                         Button(onClick = { sample = sample.interrupt(metric) }) { Text("読み取り中の権限取り消しを試す") }
                     }
                     ReadOutcome.NEEDS_ACCESS, ReadOutcome.INTERRUPTED -> {
-                        Text(if (result.outcome == ReadOutcome.INTERRUPTED) "読み取り中に権限が変更されました。"
-                             else metric.label + "を読み取るには、この項目の読み取り権限が必要です。")
+                        val message = if (result.outcome == ReadOutcome.INTERRUPTED) {
+                            "読み取り中に権限が変更されました。"
+                        } else {
+                            metric.label + "を読み取るには、この項目の読み取り権限が必要です。"
+                        }
+                        Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         Button(onClick = { prompt = SamplePrompt(metric, requestGrant = true) }) {
                             Text(metric.label + "の読み取り許可を試す")
                         }
                     }
                     ReadOutcome.GRANTED -> {
-                        Text("見本で" + metric.label + "の読み取りを許可しました。")
+                        Text("見本で" + metric.label + "の読み取りを許可しました。",
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         Button(onClick = { sample = sample.read(metric) }) { Text("架空の" + metric.label + "を表示") }
                     }
                 }

@@ -34,6 +34,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -53,4 +54,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    add("testDebugImplementation", "org.robolectric:robolectric:4.16.1")
+    add("testDebugImplementation", "androidx.compose.ui:ui-test-junit4")
 }
