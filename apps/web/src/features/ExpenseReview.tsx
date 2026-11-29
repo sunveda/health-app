@@ -117,7 +117,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
             <label className="check">
               <input
                 type="checkbox"
-                aria-label={`${line.lineId} の記録あり`}
+                aria-label={`サンプルの記録あり（${line.lineId}）`}
                 checked={state.scenario.lines[i].documented}
                 onChange={(e) =>
                   dispatch({

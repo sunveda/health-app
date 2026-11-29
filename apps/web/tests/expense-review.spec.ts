@@ -28,7 +28,7 @@ test("recalculates an edited case and requires a fresh acknowledgement for each 
   await expect(result).toContainText("暫定小計");
   await expect(page.getByText(/必要な記録がありません/)).toBeVisible();
   const edit = page.getByRole("checkbox", {
-    name: "SYNTH-LINE-005 の記録あり",
+    name: "サンプルの記録あり（SYNTH-LINE-005）",
   });
   const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
   const open = page.getByRole("button", { name: "出力プレビューを表示" });
