@@ -168,6 +168,43 @@ test("Home explains blocked identity and leads keyboard users to both purposes",
   expect(externalOrAuth).toEqual([]);
 });
 
+test("Settings explains the guest session and account-only sign-in methods", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/settings");
+  const session = page.getByRole("region", {
+    name: "アカウントのログイン状況",
+  });
+  await expect(
+    session.getByText("このブラウザのログイン方法").locator("+ dd"),
+  ).toHaveText("ログインしていません");
+  await expect(
+    session.getByText("ログイン中の端末").locator("+ dd"),
+  ).toHaveText("アカウントに接続していないため確認できません");
+  await expect(
+    session.getByText("このブラウザではログアウトの操作は不要です。"),
+  ).toBeVisible();
+  await expect(session.locator("input, button, form")).toHaveCount(0);
+  const explanation = session.getByText(/パスキーやメールのワンタイムコード/);
+  await expect(explanation).toBeHidden();
+  await session.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(explanation).toBeVisible();
+  await expect(explanation).toContainText(
+    "マイナンバーカードによる本人確認は別の手続きです",
+  );
+  const reason = session.getByRole("link", {
+    name: "本人確認の準備状況を確認する",
+  });
+  await reason.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "本人確認がまだ利用できない理由" }),
+  ).toBeFocused();
+  expect(await context.cookies()).toEqual([]);
+});
+
 test("returning from the expense purpose starts a fresh review", async ({
   page,
 }) => {
