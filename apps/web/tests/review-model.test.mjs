@@ -36,7 +36,11 @@ test("documenting a mixed case recalculates and any subsequent edit expires ackn
 });
 
 test("all bundled scenarios expose only review inputs and require a ready case before acknowledgement", () => {
-  assert.equal(expenseCases.length, 10);
+  assert.equal(expenseCases.length, 11);
+  assert.deepEqual(
+    new Set(expenseCases.map((item) => item.taxYear)),
+    new Set([2024, 2025]),
+  );
   for (const scenario of expenseCases) {
     assert.deepEqual(Object.keys(scenario).sort(), [
       "id",

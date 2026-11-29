@@ -20,7 +20,7 @@ struct ExpenseSampleList: View {
                     } label: {
                         VStack(alignment: .leading) {
                             Text(sample.titleJa)
-                            Text(sample.statusJa).font(.subheadline).foregroundStyle(.secondary)
+                            Text("\(String(sample.taxYear))年 ｜ \(sample.statusJa)").font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
                     .accessibilityIdentifier(sample.caseId)
