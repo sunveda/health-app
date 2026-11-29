@@ -16,6 +16,17 @@ Fixtures live in `fixtures/medical-expenses.json`:
 - Payees are labeled `Fixture …`
 - No patient names, emails, individual numbers, diagnoses, or clinic names that could be mistaken for real records
 
+## Inspect a synthetic preview
+
+From the repository root, list the bundled scenarios, then print one as JSON.
+
+```bash
+python3 packages/domain/fixtures.py
+python3 packages/domain/fixtures.py SYNTH-CASE-mixed-documented-and-review
+```
+
+In the mixed case, line `SYNTH-LINE-004` contributes ¥6,000 after reimbursement. Line `SYNTH-LINE-005` contributes ¥0 and carries the `undocumented` reason. The whole case remains `review_required`. Callers of `evaluate_case` can read these decisions in `line_assessments`. Existing summary fields retain their meanings. The JSON is a local fixture view for reviewing the draft S9 contract. [Expense preview spec](../../docs/expense-preview.md)
+
 ## Tests
 
 From the repository root (no network):

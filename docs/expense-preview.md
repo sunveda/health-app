@@ -4,17 +4,17 @@ S9 draft for product review, 2026-11-29. The current Expenses stage uses synthet
 
 ## What a preview shows
 
-Show the selected year, the result status, the contributing lines and their net amounts in integer yen. When a line requires review, show the reason next to that line if the information is available. The current engine returns case-wide reasons and contributing line IDs. A client with only that result must show reasons at the case level until a reviewed detail contract identifies the affected lines. Never guess which line produced a reason.
+Show the selected year, the result status, the contributing lines and their net amounts in integer yen. When a line requires review, show the reason next to that line if the information is available. The offline fixture preview returns one assessment per input line in source order. A client displaying the older aggregate has only the case status and amount. Line-specific explanations require the detail record.
 
 | Synthetic 2024 case | Preview | Available action |
 | --- | --- | --- |
 | `SYNTH-CASE-documented-consultation` | ¥15,000 paid less ¥3,000 reimbursed gives ¥12,000 on line `SYNTH-LINE-001`. Status is `ready_for_export`. | Review the calculation. After the explanatory notice is acknowledged, the shell may show its export-preview placeholder. |
-| `SYNTH-CASE-mixed-documented-and-review` | ¥6,000 from `SYNTH-LINE-004` contributes to the subtotal. Status is `review_required` because documentation is missing elsewhere in the case. | Explain why the subtotal is provisional and keep export confirmation unavailable. |
+| `SYNTH-CASE-mixed-documented-and-review` | ¥6,000 from `SYNTH-LINE-004` contributes to the subtotal. Status is `review_required` because line `SYNTH-LINE-005` is undocumented. | Explain why the subtotal is provisional and keep export confirmation unavailable. |
 | `SYNTH-CASE-over-reimbursed` | ¥0 with `review_required`. The reimbursement exceeds the amount paid. | Ask the user to review the figures. In the fixture demo they can select another case. |
 | `SYNTH-CASE-empty` | ¥0 with `not_available`. The case contains no lines. | Show the empty state. |
 | `SYNTH-CASE-ineligible-does-not-block` | ¥20,000 from `SYNTH-LINE-010` contributes. The excluded line creates no review reason under the fixture rules. | Show the included line and distinguish the excluded line in the details. |
 
-The portal summary carries only the year, an integer amount and a status. For example, zero can mean either an empty case or an unresolved one. Preserve the status when displaying the amount. Detailed evidence requires its own resource before web, iOS or Android can promise a line-level explanation. [Executable cases](../packages/domain/fixtures/medical-expenses.json) · [Portal schema](../packages/contracts/schemas/portal.json) · [Contract expansion plan](contract-expansion-plan.md)
+The portal summary carries only the year, an integer amount and a status. For example, zero can mean either an empty case or an unresolved one. Preserve the status when displaying the amount. The separate [synthetic detail schema](../packages/contracts/schemas/synthetic-expense-preview.json) adds the amounts paid and reimbursed, the contribution, and a disposition for each fixture line. `zero_net` covers a documented eligible category whose paid amount equals its reimbursement. `excluded_category` identifies a category excluded by the placeholder rules. Only `review_required` lines carry a review reason. Run the [offline preview command](../packages/domain/README.md#inspect-a-synthetic-preview) to inspect a case. [Executable cases](../packages/domain/fixtures/medical-expenses.json) · [Portal schema](../packages/contracts/schemas/portal.json) · [Contract expansion plan](contract-expansion-plan.md)
 
 ## Proposed confirmation flow
 

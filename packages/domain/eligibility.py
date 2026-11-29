@@ -59,6 +59,23 @@ class ExpenseLine:
     payee_label: str
 
 
+class LineDisposition(str, Enum):
+    INCLUDED = "included"
+    EXCLUDED_CATEGORY = "excluded_category"
+    ZERO_NET = "zero_net"
+    REVIEW_REQUIRED = "review_required"
+
+
+@dataclass(frozen=True)
+class LineAssessment:
+    line_id: str
+    amount_jpy: int
+    reimbursed_jpy: int
+    eligible_amount_jpy: int
+    disposition: LineDisposition
+    review_reason: ReviewReason | None
+
+
 @dataclass(frozen=True)
 class EligibilityResult:
     tax_year: int
@@ -66,21 +83,15 @@ class EligibilityResult:
     calculation_status: CalculationStatus
     review_reasons: tuple[ReviewReason, ...]
     contributing_line_ids: tuple[str, ...]
+    line_assessments: tuple[LineAssessment, ...] = ()
 
 
 def evaluate_case(tax_year: int, lines: Iterable[ExpenseLine]) -> EligibilityResult:
-    contributing_ids: list[str] = []
-    reasons: list[ReviewReason] = []
-    eligible_total = 0
-
-    for line in lines:
-        amount, line_reasons = _line_eligible_amount(line)
-        for reason in line_reasons:
-            if reason not in reasons:
-                reasons.append(reason)
-        if amount > 0:
-            eligible_total += amount
-            contributing_ids.append(line.id)
+    assessments = tuple(_assess_line(line) for line in lines)
+    reasons = tuple(dict.fromkeys(
+        a.review_reason for a in assessments if a.review_reason is not None
+    ))
+    eligible_total = sum(a.eligible_amount_jpy for a in assessments)
 
     if reasons:
         status = CalculationStatus.REVIEW_REQUIRED
@@ -93,31 +104,37 @@ def evaluate_case(tax_year: int, lines: Iterable[ExpenseLine]) -> EligibilityRes
         tax_year=tax_year,
         eligible_amount_jpy=eligible_total,
         calculation_status=status,
-        review_reasons=tuple(reasons),
-        contributing_line_ids=tuple(contributing_ids),
+        review_reasons=reasons,
+        contributing_line_ids=tuple(a.line_id for a in assessments if a.eligible_amount_jpy > 0),
+        line_assessments=assessments,
     )
 
 
-def _line_eligible_amount(line: ExpenseLine) -> tuple[int, list[ReviewReason]]:
-    reasons: list[ReviewReason] = []
-
+def _assess_line(line: ExpenseLine) -> LineAssessment:
+    reason = None
     if line.amount_jpy < 0 or line.reimbursed_jpy < 0:
-        reasons.append(ReviewReason.NEGATIVE_AMOUNT)
-        return 0, reasons
+        reason = ReviewReason.NEGATIVE_AMOUNT
+    elif line.reimbursed_jpy > line.amount_jpy:
+        reason = ReviewReason.OVER_REIMBURSED
+    elif line.category not in KNOWN_CATEGORIES:
+        reason = ReviewReason.UNKNOWN_CATEGORY
+    elif line.category in ELIGIBLE_CATEGORIES and not line.documented:
+        reason = ReviewReason.UNDOCUMENTED
 
-    if line.reimbursed_jpy > line.amount_jpy:
-        reasons.append(ReviewReason.OVER_REIMBURSED)
-        return 0, reasons
+    contribution = 0
+    if reason is not None:
+        disposition = LineDisposition.REVIEW_REQUIRED
+    elif line.category in INELIGIBLE_CATEGORIES:
+        disposition = LineDisposition.EXCLUDED_CATEGORY
+    else:
+        contribution = line.amount_jpy - line.reimbursed_jpy
+        disposition = LineDisposition.INCLUDED if contribution else LineDisposition.ZERO_NET
 
-    if line.category not in KNOWN_CATEGORIES:
-        reasons.append(ReviewReason.UNKNOWN_CATEGORY)
-        return 0, reasons
-
-    if line.category in INELIGIBLE_CATEGORIES:
-        return 0, reasons
-
-    if not line.documented:
-        reasons.append(ReviewReason.UNDOCUMENTED)
-        return 0, reasons
-
-    return line.amount_jpy - line.reimbursed_jpy, reasons
+    return LineAssessment(
+        line_id=line.id,
+        amount_jpy=line.amount_jpy,
+        reimbursed_jpy=line.reimbursed_jpy,
+        eligible_amount_jpy=contribution,
+        disposition=disposition,
+        review_reason=reason,
+    )

@@ -116,6 +116,19 @@ class FixtureDocumentTests(unittest.TestCase):
                 case_id,
             )
             self.assertEqual(list(result.contributing_line_ids), expected["contributingLineIds"], case_id)
+            evidence = [
+                {
+                    "lineId": line.line_id,
+                    "disposition": line.disposition.value,
+                    "eligibleAmountJpy": line.eligible_amount_jpy,
+                    "reviewReason": line.review_reason.value if line.review_reason else None,
+                }
+                for line in result.line_assessments
+            ]
+            self.assertEqual(evidence, expected["lineAssessments"], case_id)
+            ids = [line["id"] for line in case["lines"]]
+            self.assertEqual(len(set(ids)), len(ids), case_id)
+            self.assertEqual([line.line_id for line in result.line_assessments], ids, case_id)
             statuses.add(result.calculation_status.value)
 
         self.assertEqual(

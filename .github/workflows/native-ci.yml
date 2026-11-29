@@ -41,7 +41,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/portal-contracts"
           "$RUNNER_TEMP/portal-contracts/bin/python" -m pip install -r packages/contracts/requirements.txt
-          "$RUNNER_TEMP/portal-contracts/bin/python" packages/contracts/test_portal_contract.py -v
+          "$RUNNER_TEMP/portal-contracts/bin/python" -m unittest discover -s packages/contracts -p 'test_*.py' -v
 
       - name: Reject forbidden patterns
         shell: bash
