@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>健康データの利用目的（見本）</title>
+<style>
+  :root { font: 100%/1.65 system-ui, sans-serif; color: #19362e; background: #f3f6f2; }
+  * { box-sizing: border-box; }
+  main, dialog { padding: clamp(1.25rem, 5vw, 2.5rem); background: white; border: 1px solid #b7c9bc; border-radius: 0.75rem; }
+  main { max-width: 38rem; margin: clamp(1rem, 6vw, 4rem) auto; }
+  h1, h2 { margin: 0 0 0.75rem; line-height: 1.35; }
+  h1 { font-size: 1.75rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  button { padding: 0.65rem 1rem; min-height: 2.75rem; font: inherit; font-weight: 600; color: white; background: #245c47; border: 0; border-radius: 0.4rem; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #874800; outline-offset: 3px; }
+  dialog { width: min(32rem, calc(100% - 2rem)); color: inherit; max-height: 90vh; }
+  dialog::backdrop { background: rgb(13 38 29 / 55%); }
+</style>
+<main>
+  <h1>健康データの利用目的（見本）</h1>
+  <p>この見本では端末の健康データにアクセスしません。確認したい項目を選んでください。</p>
+  <div class="actions">
+    <button type="button" data-dialog="steps" aria-haspopup="dialog">歩数の利用目的</button>
+    <button type="button" data-dialog="heart-rate" aria-haspopup="dialog">心拍数の利用目的</button>
+  </div>
+</main>
+<dialog id="steps" aria-labelledby="steps-title" aria-describedby="steps-purpose">
+  <h2 id="steps-title">歩数の利用目的</h2>
+  <p id="steps-purpose">選んだ期間の歩数を、この端末で確認するために使います。歩数をサーバーに送信することはありません。</p>
+  <form method="dialog"><button autofocus>閉じる</button></form>
+</dialog>
+<dialog id="heart-rate" aria-labelledby="heart-rate-title" aria-describedby="heart-rate-purpose">
+  <h2 id="heart-rate-title">心拍数の利用目的</h2>
+  <p id="heart-rate-purpose">選んだ期間に記録された心拍数を、この端末で確認するために使います。心拍数をサーバーに送信することはありません。</p>
+  <form method="dialog"><button autofocus>閉じる</button></form>
+</dialog>
+<script>
+  for (const button of document.querySelectorAll('button[data-dialog]')) {
+    button.addEventListener('click', () => {
+      document.getElementById(button.dataset.dialog).showModal();
+    });
+  }
+</script>
+</html>
