@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #66](https://github.com/sunveda/health-app/pull/66) updates the Japanese web Health tab to show the adapter’s read permission, granted metrics and sync state. Health and Expenses link to the relevant Japanese explanation in the [Settings purpose list](privacy-baseline.md#web-purpose-list). The list mirrors the six native purpose IDs.
+
 - [PR #65](https://github.com/sunveda/health-app/pull/65) adds year selection to the [web expense review](expense-preview.md#web-walkthrough) with separate 2024 and 2025 synthetic cases. Changing year resets the reviewed lines and acknowledgement. The native debug catalogs show the year before a sample is opened.
 
 - [PR #64](https://github.com/sunveda/health-app/pull/64) updates the [Japanese expense walkthrough](expense-preview.md#web-walkthrough) to link each unresolved synthetic line in the summary to the field that needs attention.
