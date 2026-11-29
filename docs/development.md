@@ -83,7 +83,7 @@ Never use `generic/platform=iOS Simulator` for tests; it cannot run them.
 
 ### Web (PLANNED)
 
-The app does not exist, so there are no app commands yet. **The web CI gates do exist** and are conditional: `.github/workflows/web-ci.yml` always runs the checker tests and `scripts/check-web-patterns.py`; once `apps/web/package.json` exists it also runs `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm audit --prod --audit-level=high`, and the app's `typecheck`, `lint`, `test`, `build` scripts (missing scripts are skipped, so the app must define them). Playwright E2E is a later addition. Do not scaffold `apps/web` before the owner approves the matching SPEC rows and Identity/clinical stages stay behind `NotConfigured`.
+Web CI runs the pattern checks, installs the locked workspace dependencies with `pnpm install --frozen-lockfile --ignore-scripts`, and runs `pnpm test:expense-preview` to typecheck the synthetic calculator and compare its results with Python. Once `apps/web/package.json` exists, the workflow also runs the production dependency audit and the app's `typecheck`, `lint`, `test` and `build` scripts. Playwright E2E is a later addition. Do not scaffold `apps/web` before the owner approves the matching SPEC rows and Identity/clinical stages stay behind `NotConfigured`.
 
 Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storage may be imported **only** under `apps/web/src/core/`; stub adapters are constructed **only** in `apps/web/src/core/composition-root.ts`; Preview and local environments use synthetic data and separate credentials; never commit `.env*` files except `.env.example`.
 

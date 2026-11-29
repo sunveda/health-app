@@ -1,0 +1,10 @@
+{
+  "version": "synthetic-expenses-v1",
+  "eligibleCategories": [
+    "consultation",
+    "prescription",
+    "inpatient",
+    "dental_treatment"
+  ],
+  "ineligibleCategories": ["otc_supplement", "cosmetic"]
+}

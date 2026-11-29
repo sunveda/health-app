@@ -42,10 +42,26 @@ The walkthrough uses bundled synthetic records and keeps the selection in proces
 
 See the [restart rehearsal](../../docs/expense-preview.md#rehearse-a-lost-response-across-restarts) to simulate a lost delivery response and recover its receipt in a new terminal session.
 
+## Preview a synthetic documentation change with TypeScript
+
+The planned web client can import `evaluateSyntheticPreview` from `typescript/expense-preview.mts`. It takes a synthetic case, applies the same versioned category lists as the Python engine, and returns a [synthetic detail record](../contracts/schemas/synthetic-expense-preview.json). Input and subtotal amounts must fit JavaScript's exact integer range.
+
+With Node 22.18 or later, run the offline preview from the repository root. Omit the case ID to list available samples.
+
+```sh
+node packages/domain/typescript/preview-fixture.mjs SYNTH-CASE-mixed-documented-and-review
+node packages/domain/typescript/preview-fixture.mjs SYNTH-CASE-mixed-documented-and-review --documented SYNTH-LINE-005
+```
+
+The first command shows a provisional ¥6,000 subtotal. In the second, supplying documentation for the ¥9,000 sample line brings the subtotal to ¥15,000. Its status becomes `ready_for_export` under the synthetic rules. Both commands print a preview to the terminal. The next run starts from the original fixture.
+
 ## Tests
 
 From the repository root (no network):
 
 ```bash
 python3 -m unittest discover -s packages/domain -t packages/domain -p 'test_*.py'
+node --test packages/domain/typescript/expense-preview.test.mjs
 ```
+
+With workspace dependencies installed, `pnpm test:expense-preview` also checks the TypeScript module in strict mode.

@@ -11,28 +11,16 @@ No network. No device APIs. Fixtures must stay synthetic.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
 from typing import Iterable
 
-SYNTHETIC_RULES_VERSION = "synthetic-expenses-v1"
-
-ELIGIBLE_CATEGORIES = frozenset(
-    {
-        "consultation",
-        "prescription",
-        "inpatient",
-        "dental_treatment",
-    }
-)
-
-INELIGIBLE_CATEGORIES = frozenset(
-    {
-        "otc_supplement",
-        "cosmetic",
-    }
-)
-
+_RULES = json.loads(Path(__file__).with_name("synthetic-expense-rules.json").read_text(encoding="utf-8"))
+SYNTHETIC_RULES_VERSION = _RULES["version"]
+ELIGIBLE_CATEGORIES = frozenset(_RULES["eligibleCategories"])
+INELIGIBLE_CATEGORIES = frozenset(_RULES["ineligibleCategories"])
 KNOWN_CATEGORIES = ELIGIBLE_CATEGORIES | INELIGIBLE_CATEGORIES
 
 
