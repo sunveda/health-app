@@ -10,12 +10,14 @@ export interface ReviewState {
   readonly scenario: SyntheticExpenseCase;
   readonly step: "review" | "acknowledged" | "preview";
   readonly editor?: { kind: "add" } | { kind: "amounts"; id: string };
+  readonly removed?: { line: SyntheticExpenseLine; index: number };
   readonly error?: "amount" | "subtotal" | "category";
 }
 export type ReviewAction =
   | { type: "document"; id: string; documented: boolean }
   | { type: "category"; id: string; category: string }
-  | { type: "editAmounts"; id: string }
+  | { type: "removeLine" | "editAmounts"; id: string }
+  | { type: "undoRemove" }
   | { type: "addLine" }
   | {
       type: "createLine";
@@ -45,10 +47,32 @@ export function updateReview(
   action: ReviewAction,
 ): ReviewState {
   const { scenario, step, editor } = state;
-  if (action.type === "cancel") return { scenario, step: "review" };
+  const review = {
+    scenario,
+    step: "review" as const,
+    ...(state.removed && { removed: state.removed }),
+  };
+  if (action.type === "cancel") return review;
+  if (action.type === "removeLine" || action.type === "undoRemove") {
+    if (editor || step === "preview") return state;
+    const lines = [...scenario.lines];
+    if (action.type === "removeLine") {
+      const index = lines.findIndex((line) => line.id === action.id);
+      if (index === -1) return state;
+      const [line] = lines.splice(index, 1);
+      return {
+        scenario: { ...scenario, lines },
+        step: "review",
+        removed: { line, index },
+      };
+    }
+    if (!state.removed) return state;
+    lines.splice(state.removed.index, 0, state.removed.line);
+    return { scenario: { ...scenario, lines }, step: "review" };
+  }
   if (action.type === "addLine") {
     if (editor || step === "preview") return state;
-    return { scenario, step: "review", editor: { kind: "add" } };
+    return { ...review, editor: { kind: "add" } };
   }
   if (action.type === "editAmounts") {
     if (
@@ -58,8 +82,7 @@ export function updateReview(
     )
       return state;
     return {
-      scenario,
-      step: "review",
+      ...review,
       editor: { kind: "amounts", id: action.id },
     };
   }
@@ -132,8 +155,8 @@ export function updateReview(
   )
     return state;
   if (action.type === "acknowledge" && step === "review")
-    return { scenario, step: "acknowledged" };
+    return { ...review, step: "acknowledged" };
   if (action.type === "open" && step === "acknowledged")
-    return { scenario, step: "preview" };
+    return { ...review, step: "preview" };
   return state;
 }
