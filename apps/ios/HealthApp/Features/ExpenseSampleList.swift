@@ -37,43 +37,62 @@ private struct ExpenseSampleDetail: View {
     let sample: ExpenseSample
     let rulesVersion: String
     @State private var step = ExpenseReviewStep.review
+    private enum FocusTarget: Hashable { case title, acknowledgement }
+    @AccessibilityFocusState private var focus: FocusTarget?
 
     var body: some View {
-        List {
-            Section {
-                Text(sample.titleJa).font(.headline)
-                Text("\(String(sample.taxYear))年 ｜ \(sample.statusJa)")
-                Text("\(sample.subtotalLabel)　\(yen(sample.eligibleAmountJpy))")
-                Text("判定ルール　\(rulesVersion)")
-                Text("表示先　この端末の画面")
-                Text(sampleNotice)
-            }
-            Section(step == .preview ? "出力対象の明細" : "明細") {
-                if sample.lines.isEmpty { Text("このサンプルには明細がありません。") }
-                ForEach(step == .preview ? sample.included : sample.lines) { line in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(line.lineId).font(.headline)
-                        if step != .preview {
-                            Text(line.dispositionJa)
-                            if let reason = line.reasonJa { Text(reason) }
-                            Text("支払額　\(yen(line.amountJpy))")
-                            Text("補填額　\(yen(line.reimbursedJpy))")
+        ScrollViewReader { proxy in
+            List {
+                Section {
+                    Text(sample.titleJa).font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($focus, equals: .title)
+                        .id(FocusTarget.title)
+                    Text("\(String(sample.taxYear))年 ｜ \(sample.statusJa)")
+                    Text("\(sample.subtotalLabel)　\(yen(sample.eligibleAmountJpy))")
+                    Text("判定ルール　\(rulesVersion)")
+                    Text("表示先　この端末の画面")
+                    Text(sampleNotice)
+                }
+                Section(step == .preview ? "出力対象の明細" : "明細") {
+                    if sample.lines.isEmpty { Text("このサンプルには明細がありません。") }
+                    ForEach(step == .preview ? sample.included : sample.lines) { line in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(line.lineId).font(.headline)
+                            if step != .preview {
+                                Text(line.dispositionJa)
+                                if let reason = line.reasonJa { Text(reason) }
+                                Text("支払額　\(yen(line.amountJpy))")
+                                Text("補填額　\(yen(line.reimbursedJpy))")
+                            }
+                            Text("集計対象額　\(yen(line.eligibleAmountJpy))")
                         }
-                        Text("集計対象額　\(yen(line.eligibleAmountJpy))")
+                    }
+                }
+                if sample.ready {
+                    Section {
+                        if step == .preview {
+                            Button("プレビューを閉じる") { step = .review }
+                        } else {
+                            Button(step == .review ? "注意事項を理解しました" : "確認を取り消す") {
+                                if step == .review { step.acknowledge(sample) } else { step = .review }
+                            }
+                            .accessibilityFocused($focus, equals: .acknowledgement)
+                            .id(FocusTarget.acknowledgement)
+                            if step == .acknowledged {
+                                Button("出力プレビューを表示") { step.openPreview(sample) }
+                            }
+                        }
                     }
                 }
             }
-            if sample.ready {
-                Section {
-                    switch step {
-                    case .review:
-                        Button("注意事項を理解しました") { step.acknowledge(sample) }
-                    case .acknowledged:
-                        Button("出力プレビューを表示") { step.openPreview(sample) }
-                        Button("確認を取り消す") { step = .review }
-                    case .preview:
-                        Button("プレビューを閉じる") { step = .review }
-                    }
+            .onChange(of: step) { _, next in
+                if next == .preview {
+                    proxy.scrollTo(FocusTarget.title, anchor: .top)
+                    focus = .title
+                } else if next == .review {
+                    proxy.scrollTo(FocusTarget.acknowledgement, anchor: .center)
+                    focus = .acknowledgement
                 }
             }
         }
