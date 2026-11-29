@@ -77,6 +77,8 @@ Download and open the [standalone Japanese prototype](prototypes/wellness-purpos
 
 To rehearse a read, choose a scenario from 確認用のシナリオ, open a metric’s explanation, and select 架空の歩数を表示 or 架空の心拍数を表示. The first two iOS scenarios show the same empty result. The limited-history scenario shows a recorded zero on November 2 and leaves November 1 without a record. On Android, choose 両方を許可, read a metric, and select 読み取り中の権限取り消しを試す. The values disappear. Open that metric again to check the missing-access message, then open the other metric to see its records. Changing scenarios resets the simulated grants.
 
+In **Android：歩数のみ許可**, open 心拍数の利用目的 and choose 架空の心拍数を表示. The missing-access message offers 心拍数の読み取り許可を試す. Review the purpose and choose 今は許可しない to keep access as it was, or 心拍数だけ許可する to change the simulated heart-rate grant. Choose 架空の心拍数を表示 to read the synthetic record. The same steps let you restore a single metric after the interrupted-read exercise.
+
 The prototype runs offline. All observations and permission changes are synthetic and live only in the page.
 
 ### What the platform can establish
