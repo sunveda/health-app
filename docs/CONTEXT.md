@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-30)
 
+- [Draft PR #71](https://github.com/sunveda/health-app/pull/71) adds a Japanese explanation of the blocked identity integration to Home and Settings. Residents can read both identity purposes before any provider is connected.
+
 - **2026-11-30 · S7 review prototype.** The offline Japanese walkthrough now exercises synthetic partial history, empty results and loss of access during a read. Native device reads await S7 approval. [Draft PR #70](https://github.com/sunveda/health-app/pull/70)
 
 - [PR #69](https://github.com/sunveda/health-app/pull/69) adds an [offline Japanese S7 copy prototype](prototypes/wellness-purpose.html) for reviewing each measurement purpose and its dismissal before native integration.
