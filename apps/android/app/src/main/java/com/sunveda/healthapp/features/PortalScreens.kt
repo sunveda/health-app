@@ -102,15 +102,6 @@ fun HealthScreen(dependencies: PlatformDependencies, modifier: Modifier = Modifi
 }
 
 @Composable
-fun ExpensesScreen(modifier: Modifier = Modifier) {
-    PortalPlaceholder(
-        title = "Expenses",
-        detail = "Connect an approved source to get started.",
-        modifier = modifier,
-    )
-}
-
-@Composable
 fun SettingsScreen(dependencies: PlatformDependencies, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
@@ -227,7 +218,7 @@ fun SettingsScreen(dependencies: PlatformDependencies, modifier: Modifier = Modi
 }
 
 @Composable
-private fun PortalPlaceholder(title: String, detail: String, modifier: Modifier = Modifier) {
+internal fun PortalPlaceholder(title: String, detail: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,

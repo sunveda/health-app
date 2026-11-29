@@ -20,6 +20,12 @@ The portal summary carries only the year, an integer amount and a status. For ex
 
 The Japanese [fixture walkthrough](../packages/domain/README.md#walk-through-acknowledgement-in-japanese) opens each sample with its year, placeholder rules version, display destination and line evidence. A ready case requires two actions to see the output example. First acknowledge the fixture notice, then choose to display the example in the console. Cancelling or returning to the list clears that acknowledgement. Unresolved and empty cases offer browsing and exit. This exercise covers the preview stage. External delivery, signed-in sessions and delivery retry behavior remain future acceptance scenarios.
 
+### Native debug walkthrough
+
+Open **Expenses** in an iOS or Android debug build, select one of the ten Japanese samples and inspect its line amounts and reasons. Ready samples offer **注意事項を理解しました**, followed by **出力プレビューを表示**. The device preview lists the included lines. Closing it or returning to the case list clears acknowledgement. Review-required cases label the amount as a provisional subtotal. Empty cases explain why there are no details.
+
+The native examples use one bundled catalog generated from the domain fixture evaluator. To update it after a fixture or label change, run `python3 packages/domain/native_samples.py > packages/domain/native-samples/expense-review-samples.json` from the repository root. The domain test compares the bundled output with a fresh calculation. This debug exercise uses synthetic data and a screen-only destination. Q7 and production rule approval remain open.
+
 ## Proposed confirmation flow
 
 1. Opening Expenses or recalculating shows a preview. These actions produce no file, share sheet or external request to a tax service.
