@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-30)
 
+- [Draft PR #78](https://github.com/sunveda/health-app/pull/78) brings the synthetic S7 cases to the native debug Health tabs, including neutral iOS empty reads and isolated Android grants. Device access remains pending S7 review.
+
 - The Japanese S7 prototype lets reviewers dismiss, grant and retry Android read access for a single synthetic metric. [Draft PR #77](https://github.com/sunveda/health-app/pull/77)
 
 - **2026-11-30 · S7 review prototype.** The offline Japanese walkthrough now exercises synthetic partial history, empty results and loss of access during a read. Native device reads await S7 approval. [Draft PR #70](https://github.com/sunveda/health-app/pull/70)

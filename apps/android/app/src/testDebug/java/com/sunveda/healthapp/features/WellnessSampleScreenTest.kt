@@ -1,0 +1,59 @@
+package com.sunveda.healthapp.features
+
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.sunveda.healthapp.MainActivity
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class WellnessSampleScreenTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun readAccessChangesFromTheHealthTab() {
+        fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun dialogAction(label: String) = compose.onNodeWithText(label).performClick()
+        val announced = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        val record = compose.onNodeWithText("11月3日：72回/分")
+        val missing = "心拍数を読み取るには、この項目の読み取り権限が必要です。"
+
+        compose.onNodeWithText("Health").performClick()
+        go("健康データの読み取り（見本）")
+        go("心拍数の利用目的")
+        dialogAction("閉じる")
+        record.assertDoesNotExist()
+        go("心拍数の利用目的")
+        dialogAction("架空の心拍数を表示")
+        compose.onNodeWithText("心拍数（架空の記録）").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        compose.onNodeWithText(missing).assert(announced)
+        go("心拍数の読み取り許可を試す")
+        dialogAction("今は許可しない")
+        compose.onNodeWithText(missing).assertExists()
+        go("心拍数の読み取り許可を試す")
+        dialogAction("心拍数だけ許可する")
+        compose.onNodeWithText("見本で心拍数の読み取りを許可しました。").assert(announced)
+        record.assertDoesNotExist()
+        go("架空の心拍数を表示")
+        record.assertExists()
+        go("読み取り中の権限取り消しを試す")
+        compose.onNodeWithText("読み取り中に権限が変更されました。").assert(announced)
+        record.assertDoesNotExist()
+        go("シナリオに戻る")
+        go("歩数の利用目的")
+        dialogAction("架空の歩数を表示")
+        compose.onNodeWithText("11月2日：0歩").assertExists()
+        compose.onNodeWithText("11月3日：600歩").assertExists()
+    }
+}
