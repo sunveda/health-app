@@ -1,5 +1,7 @@
 import rules from "../synthetic-expense-rules.json" with { type: "json" };
 
+export const syntheticExpenseRulesVersion = rules.version;
+
 // Pure calculation for the bundled synthetic expense scenarios. No device or server dependencies.
 export interface SyntheticExpenseLine {
   readonly id: string;
@@ -23,7 +25,10 @@ function checkInteger(value: number): void {
   }
 }
 
-function reviewReason(line: SyntheticExpenseLine) {
+type ReviewReason =
+  "negative_amount" | "over_reimbursed" | "unknown_category" | "undocumented";
+
+function reviewReason(line: SyntheticExpenseLine): ReviewReason | null {
   if (line.amountJpy < 0 || line.reimbursedJpy < 0) return "negative_amount";
   if (line.reimbursedJpy > line.amountJpy) return "over_reimbursed";
   if (rules.ineligibleCategories.includes(line.category)) return null;

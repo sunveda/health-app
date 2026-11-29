@@ -1,0 +1,19 @@
+{
+  "status": {
+    "ready_for_export": "プレビューを確認できます",
+    "review_required": "明細の確認が必要です",
+    "not_available": "対象となる金額がありません"
+  },
+  "disposition": {
+    "included": "集計対象",
+    "excluded_category": "対象外の区分",
+    "zero_net": "補填後の金額が0円",
+    "review_required": "要確認"
+  },
+  "reason": {
+    "undocumented": "必要な記録がありません",
+    "unknown_category": "区分を確認してください",
+    "negative_amount": "負の金額を確認してください",
+    "over_reimbursed": "補填額が支払額を超えています"
+  }
+}

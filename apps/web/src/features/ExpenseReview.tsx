@@ -1,0 +1,219 @@
+"use client";
+
+import { useEffect, useId, useReducer, useRef, useState } from "react";
+import {
+  evaluateSyntheticPreview,
+  syntheticExpenseRulesVersion,
+} from "@health-app/expense-domain/synthetic-expense-preview";
+import type { NamedExpenseCase } from "@health-app/expense-domain/synthetic-expense-cases";
+import labels from "@health-app/expense-domain/synthetic-labels-ja.json";
+import { updateReview } from "./review-model.mts";
+
+const yen = new Intl.NumberFormat("ja-JP", {
+  style: "currency",
+  currency: "JPY",
+});
+const destination = "このブラウザの画面";
+const notice =
+  "架空の明細と仮の判定ルールを使った操作例です。税務申告には使用できません。";
+
+export function ExpenseReview({
+  cases,
+}: {
+  cases: readonly NamedExpenseCase[];
+}) {
+  const [caseId, setCaseId] = useState(cases[0].id);
+  const [visit, setVisit] = useState(0);
+  // A restored browser page must start a fresh review, including after Back.
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => {
+      if (event.persisted) setVisit((v) => v + 1);
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+  const selected = cases.find((item) => item.id === caseId) ?? cases[0];
+  return (
+    <>
+      <label className="case-select">
+        サンプルを選択
+        <select
+          autoComplete="off"
+          value={selected.id}
+          onChange={(event) => setCaseId(event.target.value)}
+        >
+          {cases.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.titleJa}
+            </option>
+          ))}
+        </select>
+      </label>
+      <CaseReview key={selected.id + visit} original={selected} />
+    </>
+  );
+}
+
+function CaseReview({ original }: { original: NamedExpenseCase }) {
+  const [state, dispatch] = useReducer(updateReview, {
+    scenario: original,
+    step: "review",
+  });
+  const dialog = useRef<HTMLDialogElement>(null);
+  const acknowledgement = useRef<HTMLInputElement>(null);
+  const titleId = useId();
+  const preview = evaluateSyntheticPreview(state.scenario);
+  const ready = preview.calculationStatus === "ready_for_export";
+  const provisional = preview.calculationStatus === "review_required";
+  useEffect(() => {
+    if (state.step === "preview" && dialog.current && !dialog.current.open)
+      dialog.current.showModal();
+  }, [state.step]);
+  const included = preview.lines.filter(
+    (line) => line.disposition === "included",
+  );
+  return (
+    <>
+      <section className="summary" aria-label="集計結果">
+        <span>{preview.taxYear}年分</span>
+        <h2>{original.titleJa}</h2>
+        <div aria-live="polite" aria-atomic="true">
+          <div className="amount-label">
+            {provisional ? "暫定小計" : "集計額"}
+          </div>
+          <strong className="amount">
+            {yen.format(preview.eligibleAmountJpy)}
+          </strong>
+          <p className="summary-status">
+            {labels.status[preview.calculationStatus]}
+          </p>
+        </div>
+      </section>
+      <section className="card">
+        <h2>明細</h2>
+        {preview.lines.length === 0 && (
+          <p>このサンプルには明細がありません。</p>
+        )}
+        {preview.lines.map((line, i) => (
+          <article className="line" key={line.lineId}>
+            <h3>{line.lineId}</h3>
+            <p>
+              {labels.disposition[line.disposition]}
+              {line.reviewReason && ` · ${labels.reason[line.reviewReason]}`}
+            </p>
+            <dl className="values">
+              <div>
+                <dt>支払額</dt>
+                <dd>{yen.format(line.amountJpy)}</dd>
+              </div>
+              <div>
+                <dt>補填額</dt>
+                <dd>{yen.format(line.reimbursedJpy)}</dd>
+              </div>
+              <div>
+                <dt>集計対象額</dt>
+                <dd>{yen.format(line.eligibleAmountJpy)}</dd>
+              </div>
+            </dl>
+            <label className="check">
+              <input
+                type="checkbox"
+                autoComplete="off"
+                aria-label={`サンプルの記録あり（${line.lineId}）`}
+                checked={state.scenario.lines[i].documented}
+                onChange={(e) =>
+                  dispatch({
+                    type: "document",
+                    id: line.lineId,
+                    documented: e.target.checked,
+                  })
+                }
+              />
+              サンプルの記録あり
+            </label>
+          </article>
+        ))}
+      </section>
+      <section className="card">
+        <h2>出力プレビュー</h2>
+        <p>{notice}</p>
+        <dl className="status-list">
+          <div>
+            <dt>判定ルール</dt>
+            <dd>{syntheticExpenseRulesVersion}</dd>
+          </div>
+          <div>
+            <dt>表示先</dt>
+            <dd>{destination}</dd>
+          </div>
+        </dl>
+        {ready && (
+          <>
+            <label className="check">
+              <input
+                ref={acknowledgement}
+                type="checkbox"
+                autoComplete="off"
+                checked={state.step !== "review"}
+                onChange={(e) =>
+                  dispatch({
+                    type: e.target.checked ? "acknowledge" : "cancel",
+                  })
+                }
+              />
+              注意事項を理解しました
+            </label>
+            <button
+              type="button"
+              className="primary"
+              disabled={state.step !== "acknowledged"}
+              onClick={() => dispatch({ type: "open" })}
+            >
+              出力プレビューを表示
+            </button>
+          </>
+        )}
+      </section>
+      <dialog
+        ref={dialog}
+        aria-labelledby={titleId}
+        onClose={() => {
+          dispatch({ type: "cancel" });
+          acknowledgement.current?.focus();
+        }}
+      >
+        <h2 id={titleId}>出力プレビュー（見本）</h2>
+        {state.step === "preview" && (
+          <>
+            <p>
+              {original.titleJa} · {preview.taxYear}年分
+            </p>
+            <p className="dialog-total">
+              集計額　{yen.format(preview.eligibleAmountJpy)}
+            </p>
+            <ul>
+              {included.map((line) => (
+                <li key={line.lineId}>
+                  {line.lineId}　{yen.format(line.eligibleAmountJpy)}
+                </li>
+              ))}
+            </ul>
+            <p>
+              判定ルール　{syntheticExpenseRulesVersion}
+              <br />
+              表示先　{destination}
+            </p>
+            <p>{notice}</p>
+          </>
+        )}
+        <button
+          className="primary"
+          type="button"
+          onClick={() => dialog.current?.close()}
+        >
+          プレビューを閉じる
+        </button>
+      </dialog>
+    </>
+  );
+}

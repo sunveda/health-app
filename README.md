@@ -1,6 +1,6 @@
 # My Number Health & Wellness Portal
 
-A native mobile monorepo for the iOS and Android clients of the My Number Health & Wellness Portal. The repository keeps the two applications separate so each platform can use its native security, health-data, NFC, and accessibility APIs while sharing product contracts and architecture decisions.
+A monorepo for the iOS, Android and web clients of the My Number Health & Wellness Portal. The [Japanese web expense walkthrough](docs/expense-preview.md#web-walkthrough) runs locally with synthetic records. The repository keeps platform implementations separate so each platform can use its native security, health-data, NFC, and accessibility APIs while sharing product contracts and architecture decisions.
 
 ## Agent / handoff context
 
@@ -16,6 +16,7 @@ Update CONTEXT **daily while this repo is active**, and on every major direction
 
 | Path | Responsibility |
 |---|---|
+| `apps/web` | Next.js portal with a Japanese synthetic expense walkthrough |
 | `apps/ios` | Native SwiftUI iOS application and platform adapters |
 | `apps/android` | Native Kotlin and Jetpack Compose Android application and platform adapters |
 | `packages/contracts` | Platform-neutral JSON Schemas for API and domain boundaries |

@@ -1,9 +1,5 @@
 name: Web CI
 
-# Gates for the planned web client (apps/web; ADR-0008..0011).
-# The shared TypeScript preview is checked on every PR. App audit and build begin
-# when the web workspace exists.
-
 on:
   pull_request:
   push:
@@ -29,7 +25,7 @@ jobs:
         shell: bash
         run: python3 -m unittest discover -s scripts -t scripts -p 'test_check_web_patterns.py'
 
-      - name: Web forbidden-pattern gate (skips when apps/web is absent)
+      - name: Web forbidden-pattern gate
         shell: bash
         run: python3 scripts/check-web-patterns.py
 
@@ -49,28 +45,18 @@ jobs:
       - name: Typecheck and compare expense previews with Python
         run: pnpm test:expense-preview
 
-      - name: Detect web app
-        id: detect
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -f apps/web/package.json ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "apps/web/package.json not found; skipping app audit and build."
-          fi
-
-      - name: Dependency audit (production, high and above)
-        if: steps.detect.outputs.present == 'true'
-        shell: bash
+      - name: Audit production dependencies
         run: pnpm audit --prod --audit-level=high
 
       - name: Typecheck, lint, test, build
-        if: steps.detect.outputs.present == 'true'
-        shell: bash
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
         run: |
-          set -euo pipefail
           for script in typecheck lint test build; do
-            pnpm --filter ./apps/web run --if-present "$script"
+            pnpm --filter @health-app/web run "$script"
           done
+
+      - name: Install Chromium and run the production portal tests
+        run: |
+          pnpm --filter @health-app/web exec playwright install --with-deps chromium
+          pnpm --filter @health-app/web test:browser

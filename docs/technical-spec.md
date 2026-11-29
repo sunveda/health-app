@@ -88,7 +88,7 @@ When real kit wiring is approved later, only CompositionRoot may flip feature fl
 | Backend HTTP clients (`packages/api`) | — | — | **Reserved empty** |
 | Domain expense fixtures | — | — | **Built** in `packages/domain` (synthetic) |
 | AI clients | — | — | **Deferred post-MVP** (ADR-0012) |
-| Web adapters (`apps/web/src/core`) incl. clinical upload | — | web | **PLANNED**; same NotConfigured default |
+| Web adapters (`apps/web/src/core`) incl. clinical upload | — | web | Portal status adapters use NotConfigured or Unavailable. Clinical upload is planned. |
 
 ## 4. Auth design (blocked)
 
@@ -161,7 +161,7 @@ Expected gates (keep / harden; do not weaken):
 4. **Secret / prohibited sample scanning** — no tokens, individual numbers, or real clinical content.
 5. **Schema / domain tests** for contracts and synthetic fixtures.
 6. **CODE_SIGNING_ALLOWED=NO** for iOS CI builds.
-7. **Web gates** (`web-ci.yml`): pattern checker tests; `scripts/check-web-patterns.py` (browser storage, XSS sinks, SDKs and adapter constructors confined to `apps/web/src/core/`, secrets, public blob access, unpinned deps, lockfile); once `apps/web` exists, frozen-lockfile install without lifecycle scripts, `pnpm audit --prod --audit-level=high`, typecheck, lint, test, build.
+7. **Web gates** (`web-ci.yml`): pattern checker tests; `scripts/check-web-patterns.py` (browser storage, XSS sinks, SDKs and adapter constructors confined to `apps/web/src/core/`, secrets, public blob access, unpinned deps, lockfile); frozen-lockfile install without lifecycle scripts, `pnpm audit --prod --audit-level=high`, typecheck, lint, unit tests, production build and browser checks.
 
 Pull requests should include: data-classification note for new fields; statement if a new native permission is introduced; redaction/auth tests where relevant ([`security.md`](security.md)).
 
@@ -183,7 +183,7 @@ These are **targets**, not current implementations. Clients must not hardcode se
 
 ## 9b. Web client (PLANNED)
 
-Owner scope (2026-10-17): ship as web + iOS + Android. `apps/web` is not in the repo. Accepted design (stack approved 2026-10-17; web clinical upload in MVP, fail closed until review; auth per [ADR-0010](adr/0010-web-auth-strategy.md)): [ADR-0008](adr/0008-web-client-stack.md), [ADR-0009](adr/0009-web-session-and-token-handling.md), [system-architecture §5.4](architecture/system-architecture.md). Same CompositionRoot + NotConfigured pattern. Web CI gates exist (`.github/workflows/web-ci.yml`, `scripts/check-web-patterns.py`) and pass while `apps/web` is absent; they apply as soon as it is created.
+Owner scope (2026-10-17): ship as web + iOS + Android. `apps/web` provides a local Japanese portal with a synthetic S9 review screen. Accepted design (stack approved 2026-10-17; web clinical upload in MVP, fail closed until review; auth per [ADR-0010](adr/0010-web-auth-strategy.md)): [ADR-0008](adr/0008-web-client-stack.md), [ADR-0009](adr/0009-web-session-and-token-handling.md), [system-architecture §5.4](architecture/system-architecture.md). Same CompositionRoot + NotConfigured pattern. Web CI gates exist (`.github/workflows/web-ci.yml`, `scripts/check-web-patterns.py`) and exercise the production browser build.
 
 ## 10. Related links
 

@@ -20,6 +20,17 @@ The portal summary carries only the year, an integer amount and a status. For ex
 
 The Japanese [fixture walkthrough](../packages/domain/README.md#walk-through-acknowledgement-in-japanese) opens each sample with its year, placeholder rules version, display destination and line evidence. A ready case requires two actions to see the output example. First acknowledge the fixture notice, then choose to display the example in the console. Cancelling or returning to the list clears that acknowledgement. Unresolved and empty cases offer browsing and exit. This exercise covers the preview stage. The offline acceptance suite below exercises proposed confirmation and retry behavior.
 
+### Web walkthrough
+
+From the repository root, use Node 22 and the pinned pnpm version with Corepack:
+
+```sh
+corepack pnpm install --frozen-lockfile --ignore-scripts
+corepack pnpm --filter @health-app/web dev
+```
+
+Open `http://localhost:3000/expenses`. Choose **集計できる明細と要確認の明細** and mark line **SYNTH-LINE-005** as documented. The provisional ¥6,000 becomes ¥15,000. Acknowledge the fixture notice and open the preview to inspect the contributing lines. Editing a record, changing samples or closing the preview requires a fresh acknowledgement. Changes live only in the page. The displayed destination is the browser screen and the figures use placeholder rules.
+
 ### Native debug walkthrough
 
 Open **Expenses** in an iOS or Android debug build, select one of the ten Japanese samples and inspect its line amounts and reasons. Ready samples offer **注意事項を理解しました**, followed by **出力プレビューを表示**. The device preview lists the included lines. Closing it or returning to the case list clears acknowledgement. Review-required cases label the amount as a provisional subtotal. Empty cases explain why there are no details.
