@@ -149,6 +149,11 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
       editTrigger.current = null;
     }
   }, [state.editingId]);
+  function closePreview() {
+    dialog.current?.close();
+    dispatch({ type: "cancel" });
+    acknowledgement.current?.focus();
+  }
   const editing = state.scenario.lines.find(
     (line) => line.id === state.editingId,
   );
@@ -198,6 +203,34 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
                 <dd>{yen.format(line.eligibleAmountJpy)}</dd>
               </div>
             </dl>
+            <label className="case-select">
+              サンプルの区分
+              <select
+                aria-label={`サンプルの区分（${line.lineId}）`}
+                autoComplete="off"
+                value={
+                  Object.hasOwn(
+                    labels.category,
+                    state.scenario.lines[i].category,
+                  )
+                    ? state.scenario.lines[i].category
+                    : "unspecified_fixture_bucket"
+                }
+                onChange={(event) =>
+                  dispatch({
+                    type: "category",
+                    id: line.lineId,
+                    category: event.target.value,
+                  })
+                }
+              >
+                {Object.entries(labels.category).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               className="secondary"
               type="button"
@@ -282,9 +315,9 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        onClose={() => {
-          dispatch({ type: "cancel" });
-          acknowledgement.current?.focus();
+        onCancel={(event) => {
+          event.preventDefault();
+          closePreview();
         }}
       >
         <h2 id={titleId}>出力プレビュー（見本）</h2>
@@ -311,11 +344,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
             <p>{notice}</p>
           </>
         )}
-        <button
-          className="primary"
-          type="button"
-          onClick={() => dialog.current?.close()}
-        >
+        <button className="primary" type="button" onClick={closePreview}>
           プレビューを閉じる
         </button>
       </dialog>

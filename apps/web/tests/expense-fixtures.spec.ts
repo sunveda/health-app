@@ -11,7 +11,9 @@ for (const sample of catalog.cases) {
     page,
   }) => {
     await page.goto("/expenses");
-    await page.getByRole("combobox").selectOption(sample.caseId);
+    await page
+      .getByRole("combobox", { name: "サンプルを選択", exact: true })
+      .selectOption(sample.caseId);
 
     const summary = page.getByRole("region", { name: "集計結果" });
     await expect(summary.getByRole("heading")).toHaveText(sample.titleJa);

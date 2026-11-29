@@ -8,7 +8,10 @@ test("recalculates an edited case and requires a fresh acknowledgement for each 
   await expect(
     page.getByRole("link", { name: "医療費", exact: true }),
   ).toHaveAttribute("aria-current", "page");
-  const choose = page.getByRole("combobox");
+  const choose = page.getByRole("combobox", {
+    name: "サンプルを選択",
+    exact: true,
+  });
   await expect(choose.locator("option")).toHaveCount(10);
   const requests: string[] = [];
   page.on("request", (request) => {
@@ -122,7 +125,10 @@ test("reload discards an open edited preview and requires a new acknowledgement"
   page,
 }) => {
   await page.goto("/expenses");
-  const select = page.getByRole("combobox");
+  const select = page.getByRole("combobox", {
+    name: "サンプルを選択",
+    exact: true,
+  });
   const initial = await select.inputValue();
   const mixed = "SYNTH-CASE-mixed-documented-and-review";
   await select.selectOption(mixed);
@@ -156,7 +162,10 @@ test("corrects an over-reimbursed sample, discards uncommitted yen, and resets o
 }) => {
   await page.goto("/expenses");
   const sample = "SYNTH-CASE-over-reimbursed";
-  const choose = page.getByRole("combobox");
+  const choose = page.getByRole("combobox", {
+    name: "サンプルを選択",
+    exact: true,
+  });
   await choose.selectOption(sample);
   const result = page.getByRole("region", { name: "集計結果" });
   const edit = page.getByRole("button", {
@@ -206,4 +215,44 @@ test("corrects an over-reimbursed sample, discards uncommitted yen, and resets o
   await expect(result).toContainText("暫定小計");
   await edit.click();
   await expect(reimbursed).toHaveValue("15000");
+});
+
+test("reviews an unclassified line and expires acknowledgement when the category changes", async ({
+  page,
+}) => {
+  await page.goto("/expenses");
+  const samples = page.getByRole("combobox", {
+    name: "サンプルを選択",
+    exact: true,
+  });
+  await samples.selectOption("SYNTH-CASE-unknown-category");
+  const category = page.getByRole("combobox", {
+    name: "サンプルの区分（SYNTH-LINE-007）",
+  });
+  const result = page.getByRole("region", { name: "集計結果" });
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  await expect(category).toHaveValue("unspecified_fixture_bucket");
+  await expect(page.getByText(/区分を確認してください/)).toBeVisible();
+  await category.selectOption({ label: "診察" });
+  await expect(result).toContainText("2,500");
+  await ack.check();
+  await category.selectOption({ label: "歯科治療" });
+  await expect(ack).not.toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "出力プレビューを表示" }),
+  ).toBeDisabled();
+  await ack.check();
+  await page.getByRole("button", { name: "出力プレビューを表示" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("listitem")).toContainText("SYNTH-LINE-007");
+  await expect(dialog.getByRole("listitem")).toContainText("2,500");
+  await dialog.getByRole("button", { name: "プレビューを閉じる" }).click();
+  await category.selectOption({ label: "市販のサプリメント" });
+  await expect(page.getByText("対象外の区分", { exact: true })).toBeVisible();
+  await expect(result).toContainText("対象となる金額がありません");
+  await expect(ack).toHaveCount(0);
+  await samples.selectOption("SYNTH-CASE-empty");
+  await samples.selectOption("SYNTH-CASE-unknown-category");
+  await expect(category).toHaveValue("unspecified_fixture_bucket");
+  await expect(page.getByText(/区分を確認してください/)).toBeVisible();
 });
