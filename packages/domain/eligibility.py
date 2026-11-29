@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Iterable
 
+SYNTHETIC_RULES_VERSION = "synthetic-expenses-v1"
+
 ELIGIBLE_CATEGORIES = frozenset(
     {
         "consultation",

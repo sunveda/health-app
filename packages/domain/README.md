@@ -27,6 +27,19 @@ python3 packages/domain/fixtures.py SYNTH-CASE-mixed-documented-and-review
 
 In the mixed case, line `SYNTH-LINE-004` contributes ¥6,000 after reimbursement. Line `SYNTH-LINE-005` contributes ¥0 and carries the `undocumented` reason. The whole case remains `review_required`. Callers of `evaluate_case` can read these decisions in `line_assessments`. Existing summary fields retain their meanings. The JSON is a local fixture view for reviewing the draft S9 contract. [Expense preview spec](../../docs/expense-preview.md)
 
+## Walk through acknowledgement in Japanese
+
+Run the local reviewer and select a bundled scenario by number. You can also pass a case ID to open its details directly.
+
+```bash
+python3 packages/domain/fixtures.py --review
+python3 packages/domain/fixtures.py --review SYNTH-CASE-documented-consultation
+```
+
+For the documented consultation, check the ¥15,000 payment, ¥3,000 reimbursement and ¥12,000 contribution. The screen identifies the placeholder rules version and the console destination. Enter `a` to acknowledge the notice, then `p` to see the sample output with its contributing lines. Enter `c` to clear the acknowledgement, `b` to browse cases, or `q` to exit. Returning to a case starts a fresh review. The mixed case shows a provisional subtotal and the reason its second line needs review.
+
+The walkthrough uses bundled synthetic records and keeps the selection in process memory. Its output is terminal text. Native presentation, destination selection and an actual export require the later product stage.
+
 ## Tests
 
 From the repository root (no network):
