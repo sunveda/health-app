@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-30)
 
+- The Japanese expense recovery walkthrough now covers a lost request, an unavailable receipt lookup and an explicit rejection. Reviewers can retry in the same local fixture directory. [Draft PR #75](https://github.com/sunveda/health-app/pull/75)
+
 - Settings now explains guest access, why the list of signed-in devices is unavailable, and how a future app-account login differs from My Number verification. The identity adapter is still unconfigured. [Draft PR #74](https://github.com/sunveda/health-app/pull/74)
 
 - The web portal now applies its per-response script nonce and referrer policy to nested document review and deletion pages. Direct visits to all six pages are covered by the browser suite. [Draft PR #73](https://github.com/sunveda/health-app/pull/73)

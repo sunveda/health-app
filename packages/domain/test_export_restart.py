@@ -141,25 +141,45 @@ class ExportRestartTests(unittest.TestCase):
                 self.assertEqual(flow.resolve(self.review(flow)), "SYNTH-RECEIPT-1")
                 self.assertEqual(flow.destination.calls, 1)
 
+    def run_walkthrough(self, directory, commands, *args):
+        command = [sys.executable, str(Path(__file__).with_name("fixtures.py")),
+                   "--rehearse-recovery", directory, *args]
+        return subprocess.run(command, input=commands, capture_output=True,
+                              text=True, check=True, timeout=15).stdout
+
     def test_terminal_walkthrough_after_lost_response(self):
         with tempfile.TemporaryDirectory() as directory:
-            command = [sys.executable, str(Path(__file__).with_name("fixtures.py")),
-                       "--rehearse-recovery", directory]
-
-            def run(commands, *args):
-                return subprocess.run(command + list(args), input=commands, capture_output=True,
-                                      text=True, check=True, timeout=15).stdout
-
-            self.assertIn("明細の確認が必要です", run("", "SYNTH-CASE-mixed-documented-and-review"))
-            self.assertNotIn("架空の受付番号", run("q\n"))
-            self.assertIn("送信結果は未確認", run("a\nl\n"))
-            self.assertNotIn("架空の受付番号", run("q\n"))
-            recovered = run("a\ns\nr\nq\n")
+            self.assertIn("明細の確認が必要です", self.run_walkthrough(directory, "", "SYNTH-CASE-mixed-documented-and-review"))
+            self.assertNotIn("架空の受付番号", self.run_walkthrough(directory, "q\n"))
+            self.assertIn("送信結果は未確認", self.run_walkthrough(directory, "a\nl\n"))
+            self.assertNotIn("架空の受付番号", self.run_walkthrough(directory, "q\n"))
+            recovered = self.run_walkthrough(directory, "a\ns\nr\nq\n")
             self.assertIn("送信結果は未確認", recovered)
             self.assertIn("架空の受付番号 SYNTH-RECEIPT-1", recovered)
-            self.assertIn("架空の受付番号 SYNTH-RECEIPT-1", run("a\ns\nq\n"))
+            self.assertIn("架空の受付番号 SYNTH-RECEIPT-1", self.run_walkthrough(directory, "a\ns\nq\n"))
             with open_exercise(Path(directory)) as flow:
                 self.assertEqual(flow.destination.calls, 1)
+
+    def test_terminal_lost_request_unavailable_lookup_and_rejection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertIn("送信結果は未確認", self.run_walkthrough(directory, "a\nb\n"))
+            pending = self.run_walkthrough(directory, "a\nu\ns\nq\n")
+            self.assertIn("架空の送信先に接続できません", pending)
+            self.assertEqual(pending.count("送信結果は未確認"), 2)
+            self.assertNotIn("架空の受付番号", pending)
+            with open_exercise(Path(directory)) as flow:
+                self.assertEqual(flow.destination.calls, 1)
+                self.assertEqual(flow.destination.receipt_count, 0)
+
+            retry = self.run_walkthrough(directory, "a\nr\nf\nq\n")
+            self.assertIn("架空の送信先に記録はありません", retry)
+            self.assertIn("受付を拒否しました", retry)
+            self.assertNotIn("架空の受付番号", retry)
+            delivered = self.run_walkthrough(directory, "a\ns\ns\nq\n")
+            self.assertEqual(delivered.count("架空の受付番号 SYNTH-RECEIPT-3"), 2)
+            with open_exercise(Path(directory)) as flow:
+                self.assertEqual(flow.destination.calls, 3)
+                self.assertEqual(flow.destination.receipt_count, 1)
 
     def test_restart_after_receipt_commit_returns_it_without_delivery_or_lookup(self):
         with tempfile.TemporaryDirectory() as tmp:
