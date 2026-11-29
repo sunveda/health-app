@@ -40,6 +40,8 @@ Repo: https://github.com/sunveda/health-app
 - Added synthetic iOS and Android examples and executable checks for the current portal schema in [PR #40](https://github.com/sunveda/health-app/pull/40).
 - Drafted the [S3 contract expansion plan](contract-expansion-plan.md). The first review decision is how to represent partially available capabilities without fabricating a verified identity.
 
+- Drafted [S13 incident intake, containment and the synthetic exercise](security/incident-response.md) in [PR #42](https://github.com/sunveda/health-app/pull/42). The private reporting route, accountable contacts and tabletop sign-off remain pending.
+
 ## Earlier direction (2026-09-29)
 
 ### Direction change — docs & specification first
