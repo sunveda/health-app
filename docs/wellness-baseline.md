@@ -71,6 +71,14 @@ Health and Settings shells read adapter status (and the disabled feature flag) a
 
 **Draft acceptance criteria, 2026-11-29.** The intended purpose is to display the measure the person chooses on their device. Opening Health or Home only shows capability status. Choosing steps explains the step display and asks for the corresponding read type. Choosing heart rate later explains that display separately. A person may dismiss either explanation and keep using the rest of the portal. These actions cover foreground display on that device. Sending data to a server would need a separate purpose, consent flow and approved sync contract. [Privacy baseline](privacy-baseline.md) · [Shared contract plan](contract-expansion-plan.md)
 
+### Try the Japanese purpose explanations
+
+Download and open the [standalone Japanese prototype](prototypes/wellness-purpose.html) in a browser. Select 歩数の利用目的 (steps), close the dialog with 閉じる or Escape, then select 心拍数の利用目的 (heart rate). Each dialog describes just the selected metric. After dismissal, keyboard focus returns to the button that opened it. Reloading starts with both dialogs closed.
+
+To rehearse a read, choose a scenario from 確認用のシナリオ, open a metric’s explanation, and select 架空の歩数を表示 or 架空の心拍数を表示. The first two iOS scenarios show the same empty result. The limited-history scenario shows a recorded zero on November 2 and leaves November 1 without a record. On Android, choose 両方を許可, read a metric, and select 読み取り中の権限取り消しを試す. The values disappear. Open that metric again to check the missing-access message, then open the other metric to see its records. Changing scenarios resets the simulated grants.
+
+The prototype runs offline. All observations and permission changes are synthetic and live only in the page.
+
 ### What the platform can establish
 
 | Observation | Expected presentation and behavior |

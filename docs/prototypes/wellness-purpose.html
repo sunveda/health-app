@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>健康データの利用目的（見本）</title>
+<style>
+  :root { font: 100%/1.65 system-ui, sans-serif; color: #19362e; background: #f3f6f2; }
+  * { box-sizing: border-box; }
+  main, dialog { padding: clamp(1.25rem, 5vw, 2.5rem); background: white; border: 1px solid #b7c9bc; border-radius: 0.75rem; }
+  main { max-width: 38rem; margin: clamp(1rem, 6vw, 4rem) auto; }
+  h1, h2 { margin: 0 0 0.75rem; line-height: 1.35; }
+  h1 { font-size: 1.75rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  button { padding: 0.65rem 1rem; min-height: 2.75rem; font: inherit; font-weight: 600; color: white; background: #245c47; border: 0; border-radius: 0.4rem; cursor: pointer; }
+  select { width: 100%; padding: 0.5rem; font: inherit; margin-bottom: 1.25rem; }
+  #result { margin-top: 1.25rem; border-top: 1px solid #b7c9bc; padding-top: 1rem; }
+  select:focus-visible, #result:focus-visible, button:focus-visible { outline: 3px solid #874800; outline-offset: 3px; }
+  dialog { width: min(32rem, calc(100% - 2rem)); color: inherit; max-height: 90vh; }
+  dialog::backdrop { background: rgb(13 38 29 / 55%); }
+</style>
+<main>
+  <h1>健康データの利用目的（見本）</h1>
+  <p>この見本では端末の健康データにアクセスしません。すべての記録は架空です。</p>
+  <label for="fixture">確認用のシナリオ</label>
+  <select id="fixture" autocomplete="off">
+    <optgroup label="iOS">
+      <option value="ios-empty">iOS：記録なし</option>
+      <option value="ios-withheld">iOS：読み取り共有なし</option>
+      <option value="ios-limited">iOS：一部の期間のみ</option>
+    </optgroup>
+    <optgroup label="Android">
+      <option value="android-steps">Android：歩数のみ許可</option>
+      <option value="android-both">Android：両方を許可</option>
+    </optgroup>
+  </select>
+  <div class="actions">
+    <button type="button" data-dialog="steps" aria-haspopup="dialog">歩数の利用目的</button>
+    <button type="button" data-dialog="heart-rate" aria-haspopup="dialog">心拍数の利用目的</button>
+  </div>
+  <section id="result" aria-labelledby="result-title" tabindex="-1" hidden>
+    <h2 id="result-title"></h2>
+    <p>対象期間：2026年11月1日〜3日</p>
+    <div id="observations"></div>
+  </section>
+</main>
+<dialog id="steps" aria-labelledby="steps-title" aria-describedby="steps-purpose">
+  <h2 id="steps-title">歩数の利用目的</h2>
+  <p id="steps-purpose">選んだ期間の歩数を、この端末で確認するために使います。歩数をサーバーに送信することはありません。</p>
+  <form method="dialog" class="actions">
+    <button autofocus>閉じる</button>
+    <button type="button" data-read="steps">架空の歩数を表示</button>
+  </form>
+</dialog>
+<dialog id="heart-rate" aria-labelledby="heart-rate-title" aria-describedby="heart-rate-purpose">
+  <h2 id="heart-rate-title">心拍数の利用目的</h2>
+  <p id="heart-rate-purpose">選んだ期間に記録された心拍数を、この端末で確認するために使います。心拍数をサーバーに送信することはありません。</p>
+  <form method="dialog" class="actions">
+    <button autofocus>閉じる</button>
+    <button type="button" data-read="heart-rate">架空の心拍数を表示</button>
+  </form>
+</dialog>
+<script>
+  for (const button of document.querySelectorAll('button[data-dialog]')) {
+    button.addEventListener('click', () => {
+      document.getElementById(button.dataset.dialog).showModal();
+    });
+  }
+  const fixture = document.getElementById('fixture');
+  const result = document.getElementById('result');
+  const observations = document.getElementById('observations');
+  const labels = { steps: '歩数', 'heart-rate': '心拍数' };
+  const samples = {
+    steps: ['11月2日：0歩', '11月3日：600歩'],
+    'heart-rate': ['11月3日：72回/分'],
+  };
+  const revoked = new Set();
+
+  function resetScenario() {
+    revoked.clear();
+    result.hidden = true;
+    observations.replaceChildren();
+  }
+
+  function showRead(metric, revokeDuringRead = false) {
+    const android = fixture.value.startsWith('android-');
+    observations.replaceChildren();
+    document.getElementById('result-title').textContent = labels[metric] + '（架空の記録）';
+    if (android && (revoked.has(metric) || (fixture.value === 'android-steps' && metric === 'heart-rate'))) {
+      observations.textContent = labels[metric] + 'を読み取るには、この項目の読み取り権限が必要です。';
+    } else if (android && revokeDuringRead) {
+      revoked.add(metric);
+      observations.textContent = '読み取り中に権限が変更されました。';
+    } else if (fixture.value === 'ios-empty' || fixture.value === 'ios-withheld') {
+      observations.textContent = 'この期間に表示できるデータはありません';
+    } else {
+      const list = document.createElement('ul');
+      for (const record of samples[metric]) {
+        const item = document.createElement('li');
+        item.textContent = record;
+        list.append(item);
+      }
+      observations.append(list);
+      if (android) {
+        const revoke = document.createElement('button');
+        revoke.type = 'button';
+        revoke.textContent = '読み取り中の権限取り消しを試す';
+        revoke.addEventListener('click', () => showRead(metric, true));
+        observations.append(revoke);
+      }
+    }
+    result.hidden = false;
+    result.focus();
+  }
+
+  fixture.selectedIndex = 0;
+  fixture.addEventListener('change', resetScenario);
+  for (const button of document.querySelectorAll('button[data-read]')) {
+    button.addEventListener('click', () => {
+      button.closest('dialog').close();
+      showRead(button.dataset.read);
+    });
+  }
+</script>
+</html>
