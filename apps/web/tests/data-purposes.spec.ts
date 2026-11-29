@@ -122,8 +122,8 @@ test("Home explains blocked identity and leads keyboard users to both purposes",
   await page.goto("/");
   const toggle = page
     .locator("summary")
-    .filter({ hasText: "本人確認の利用状況を確認する" });
-  const explanation = page.getByRole("link", { name: "設定で理由を確認する" });
+    .filter({ hasText: "本人確認が利用できない理由" });
+  const explanation = page.getByRole("link", { name: "設定で詳しく確認する" });
   await expect(explanation).toBeHidden();
   await toggle.focus();
   await page.keyboard.press("Enter");
