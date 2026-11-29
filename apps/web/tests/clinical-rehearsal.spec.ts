@@ -110,3 +110,30 @@ test("failed scans and deletion while quarantined offer cleanup without opening 
     page.getByText("文書の取り込み", { exact: true }).locator("+ dd"),
   ).toHaveText("未設定");
 });
+
+test("retention expiry hides the revision and a late scan cannot reopen it", async ({
+  page,
+}) => {
+  for (const reviewOpen of [false, true]) {
+    await page.goto("/health/clinical-sample");
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const status = page.getByRole("status");
+    await button("架空の文書を隔離する").click();
+    if (reviewOpen) {
+      await button("検査成功を試す").click();
+      await button("サンプル文書を開く").click();
+      await expect(page.getByText("第1版")).toBeVisible();
+    }
+    await button("保管期限の経過を試す").click();
+    await expect(status).toContainText("保管期限が過ぎた");
+    await expect(page.getByText("第1版")).toHaveCount(0);
+    await button("遅れて届いた検査成功の結果を試す").click();
+    await expect(status).toContainText("検査結果は反映されません");
+    await expect(button("サンプル文書を開く")).toHaveCount(0);
+    await button("削除の中断を試す").click();
+    await expect(status).toContainText("削除は完了していません");
+    await button("削除を再試行する").click();
+    await expect(status).toContainText("削除が完了");
+  }
+});

@@ -8,6 +8,8 @@ type Stage =
   | "reviewed"
   | "readingReviewed"
   | "rejected"
+  | "expired"
+  | "lateScanIgnored"
   | "deleting"
   | "cleanupFailed"
   | "removed";
@@ -20,6 +22,8 @@ type Operation =
   | "close"
   | "confirm"
   | "delete"
+  | "expire"
+  | "deliverLateScan"
   | "interrupt"
   | "cleanup";
 
@@ -28,20 +32,27 @@ type Action = Operation | { switchTo: Viewer };
 export const initialClinicalState: State = { viewer: "owner", stage: "empty" };
 
 // A removed revision is terminal. A late scan or review cannot reopen it.
+const cleanupActions = {
+  interrupt: "cleanupFailed",
+  cleanup: "removed",
+} as const;
+const removalTriggers = { delete: "deleting", expire: "expired" } as const;
 const transitions: Record<Stage, Partial<Record<Operation, Stage>>> = {
   empty: { start: "quarantined" },
   quarantined: {
     clean: "ready",
     reject: "rejected",
     scanError: "rejected",
-    delete: "deleting",
+    ...removalTriggers,
   },
-  ready: { open: "reviewing", delete: "deleting" },
-  reviewing: { close: "ready", confirm: "reviewed", delete: "deleting" },
-  reviewed: { open: "readingReviewed", delete: "deleting" },
-  readingReviewed: { close: "reviewed", delete: "deleting" },
-  rejected: { interrupt: "cleanupFailed", cleanup: "removed" },
-  deleting: { interrupt: "cleanupFailed", cleanup: "removed" },
+  ready: { open: "reviewing", ...removalTriggers },
+  reviewing: { close: "ready", confirm: "reviewed", ...removalTriggers },
+  reviewed: { open: "readingReviewed", ...removalTriggers },
+  readingReviewed: { close: "reviewed", ...removalTriggers },
+  rejected: cleanupActions,
+  deleting: cleanupActions,
+  expired: { deliverLateScan: "lateScanIgnored", ...cleanupActions },
+  lateScanIgnored: cleanupActions,
   cleanupFailed: { cleanup: "removed" },
   removed: {},
 };

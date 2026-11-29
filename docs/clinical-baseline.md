@@ -111,4 +111,4 @@ Under **健康 → 架空の文書で確認と削除を試す**, start with a si
 
 From **設定 → データの削除 → 架空の文書で削除を試す**, the exercise opens with one reviewed sample. Delete it, interrupt cleanup, then retry. Opening Settings or the sample does not request erasure of an account or stored records.
 
-The exercise holds a stage and a sample viewer in page memory. Reloading starts a fresh exercise. It uses no file bytes, credentials or delivery service. The Health tab continues to show the configured adapter status. Transfer authorization, retention expiry, restored backups and provider integration require separate acceptance checks.
+The exercise holds a stage and a sample viewer in page memory. Reloading starts a fresh exercise. It uses no file bytes, credentials or delivery service. The Health tab continues to show the configured adapter status. Choose **保管期限の経過を試す** during scanning or review to simulate retention expiry. Access closes immediately. Deliver a delayed clean scan, interrupt cleanup, and retry removal to check that the document stays closed. This exercise defines no retention period. Transfer authorization, restored backups and provider integration require separate acceptance checks.

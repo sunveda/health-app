@@ -52,3 +52,33 @@ test("rejection, scanner error and deletion close access throughout cleanup and 
     assert.equal(step(initial, "cleanup").stage, "removed");
   }
 });
+
+test("expiry immediately closes every active stage and late work cannot restore access", () => {
+  const pending = step(initialClinicalState, "start");
+  const ready = step(pending, "clean");
+  const reading = step(ready, "open");
+  const reviewed = step(reading, "confirm");
+  for (const active of [
+    pending,
+    ready,
+    reading,
+    reviewed,
+    step(reviewed, "open"),
+  ]) {
+    const expired = step(active, "expire");
+    assert.equal(expired.stage, "expired");
+    const late = step(expired, "deliverLateScan");
+    assert.equal(late.stage, "lateScanIgnored");
+    for (const closed of [expired, late]) {
+      const failed = step(closed, "interrupt");
+      assert.equal(failed.stage, "cleanupFailed");
+      const removed = step(failed, "cleanup");
+      assert.equal(removed.stage, "removed");
+      assert.deepEqual(step(closed, "cleanup"), removed);
+      for (const state of [closed, failed, removed]) {
+        for (const action of ["clean", "open", "confirm", "delete", "expire"])
+          assert.equal(step(state, action), state);
+      }
+    }
+  }
+});

@@ -17,6 +17,9 @@ const stages = {
   readingReviewed: "確認済みの版を閲覧中です。",
   rejected:
     "文書を受け付けられませんでした。閲覧はできません。削除処理を待っています。",
+  expired: "保管期限が過ぎたため、閲覧を停止しました。削除処理中です。",
+  lateScanIgnored:
+    "遅れて届いた検査結果は反映されません。引き続き閲覧を停止し、削除処理中です。",
   deleting: "閲覧を停止しました。削除処理中です。",
   cleanupFailed:
     "削除は完了していません。閲覧を停止したまま、削除を再試行できます。",
@@ -31,6 +34,8 @@ const labels = {
   open: "サンプル文書を開く",
   close: "文書を閉じる",
   confirm: "この版を確認済みにする",
+  expire: "保管期限の経過を試す",
+  deliverLateScan: "遅れて届いた検査成功の結果を試す",
   delete: "サンプルを削除する",
   interrupt: "削除の中断を試す",
   cleanup: "削除処理を完了する",

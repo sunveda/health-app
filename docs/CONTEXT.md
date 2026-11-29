@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-30)
 
+- The web document rehearsal can expire a sample during scanning or review, ignore a delayed clean scan and retry interrupted removal. Retention periods await product and legal review. [Draft PR #79](https://github.com/sunveda/health-app/pull/79)
+
 - The Japanese expense recovery rehearsal supports two synthetic residents in one directory. Switching residents requires a fresh review before looking up a receipt. [Draft PR #76](https://github.com/sunveda/health-app/pull/76)
 
 - The Japanese expense recovery walkthrough now covers a lost request, an unavailable receipt lookup and an explicit rejection. Reviewers can retry in the same local fixture directory. [Draft PR #75](https://github.com/sunveda/health-app/pull/75)
