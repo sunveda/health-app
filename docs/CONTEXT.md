@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #69](https://github.com/sunveda/health-app/pull/69) adds an [offline Japanese S7 copy prototype](prototypes/wellness-purpose.html) for reviewing each measurement purpose and its dismissal before native integration.
+
 - [PR #44](https://github.com/sunveda/health-app/pull/44) drafts [S7 consent and acceptance cases](wellness-baseline.md) for steps and heart rate, including empty HealthKit reads and revoked Health Connect grants. The device adapters remain stubs pending review.
 
 - Linked the official private-business authentication guide and drafted [S6 project evidence and synthetic acceptance scenarios](identity-provider-evidence.md) in [PR #43](https://github.com/sunveda/health-app/pull/43). Project registration, platform configuration and assurance review remain open.
