@@ -59,9 +59,19 @@
     <button type="button" data-read="heart-rate">架空の心拍数を表示</button>
   </form>
 </dialog>
+<dialog id="access" aria-labelledby="access-title" aria-describedby="access-purpose access-demo">
+  <h2 id="access-title"></h2>
+  <p id="access-purpose"></p>
+  <p id="access-demo">この選択は見本の中だけで有効です。端末の権限設定は変わりません。</p>
+  <form method="dialog" class="actions">
+    <button autofocus>今は許可しない</button>
+    <button type="button" id="grant"></button>
+  </form>
+</dialog>
 <script>
   for (const button of document.querySelectorAll('button[data-dialog]')) {
     button.addEventListener('click', () => {
+      button.focus();
       document.getElementById(button.dataset.dialog).showModal();
     });
   }
@@ -73,23 +83,56 @@
     steps: ['11月2日：0歩', '11月3日：600歩'],
     'heart-rate': ['11月3日：72回/分'],
   };
-  const revoked = new Set();
+  const grants = new Set();
+  const access = document.getElementById('access');
+  const grant = document.getElementById('grant');
 
   function resetScenario() {
-    revoked.clear();
+    grants.clear();
+    if (fixture.value.startsWith('android-')) grants.add('steps');
+    if (fixture.value === 'android-both') grants.add('heart-rate');
     result.hidden = true;
     observations.replaceChildren();
+  }
+
+  function action(text, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.addEventListener('click', onClick);
+    return button;
+  }
+
+  function offerAccess(metric, message) {
+    const note = document.createElement('p');
+    note.textContent = message;
+    const request = action(labels[metric] + 'の読み取り許可を試す', () => {
+      document.getElementById('access-title').textContent = labels[metric] + 'の読み取り許可（見本）';
+      document.getElementById('access-purpose').textContent = document.getElementById(metric + '-purpose').textContent;
+      grant.textContent = labels[metric] + 'だけ許可する';
+      grant.onclick = () => {
+        grants.add(metric);
+        access.close();
+        note.textContent = '見本で' + labels[metric] + 'の読み取りを許可しました。';
+        observations.replaceChildren(note, action('架空の' + labels[metric] + 'を表示', () => showRead(metric)));
+        result.focus();
+      };
+      request.focus();
+      access.showModal();
+    });
+    request.setAttribute('aria-haspopup', 'dialog');
+    observations.append(note, request);
   }
 
   function showRead(metric, revokeDuringRead = false) {
     const android = fixture.value.startsWith('android-');
     observations.replaceChildren();
     document.getElementById('result-title').textContent = labels[metric] + '（架空の記録）';
-    if (android && (revoked.has(metric) || (fixture.value === 'android-steps' && metric === 'heart-rate'))) {
-      observations.textContent = labels[metric] + 'を読み取るには、この項目の読み取り権限が必要です。';
+    if (android && !grants.has(metric)) {
+      offerAccess(metric, labels[metric] + 'を読み取るには、この項目の読み取り権限が必要です。');
     } else if (android && revokeDuringRead) {
-      revoked.add(metric);
-      observations.textContent = '読み取り中に権限が変更されました。';
+      grants.delete(metric);
+      offerAccess(metric, '読み取り中に権限が変更されました。');
     } else if (fixture.value === 'ios-empty' || fixture.value === 'ios-withheld') {
       observations.textContent = 'この期間に表示できるデータはありません';
     } else {
@@ -101,11 +144,7 @@
       }
       observations.append(list);
       if (android) {
-        const revoke = document.createElement('button');
-        revoke.type = 'button';
-        revoke.textContent = '読み取り中の権限取り消しを試す';
-        revoke.addEventListener('click', () => showRead(metric, true));
-        observations.append(revoke);
+        observations.append(action('読み取り中の権限取り消しを試す', () => showRead(metric, true)));
       }
     }
     result.hidden = false;
@@ -113,6 +152,7 @@
   }
 
   fixture.selectedIndex = 0;
+  resetScenario();
   fixture.addEventListener('change', resetScenario);
   for (const button of document.querySelectorAll('button[data-read]')) {
     button.addEventListener('click', () => {

@@ -95,3 +95,55 @@ test("Android rechecks each metric and drops stale records on access loss", asyn
 	await expect(result(page)).toHaveCount(0);
 	await expect(scenario).toHaveValue("ios-empty");
 });
+
+test("Android offers a separate purpose and access decision only for the missing metric", async ({
+	page,
+}) => {
+	const scenario = page.getByLabel("確認用のシナリオ");
+	await scenario.selectOption("android-steps");
+	await read(page, "歩数");
+	await result(page)
+		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
+		.click();
+
+	await read(page, "心拍数");
+	const ask = result(page).getByRole("button", {
+		name: "心拍数の読み取り許可を試す",
+	});
+	const dialog = page.getByRole("dialog", {
+		name: "心拍数の読み取り許可（見本）",
+	});
+	for (const dismiss of ["Escape", "button"]) {
+		await ask.click();
+		await expect(dialog).toContainText(
+			"選んだ期間に記録された心拍数を、この端末で確認するため",
+		);
+		const decline = dialog.getByRole("button", { name: "今は許可しない" });
+		await expect(decline).toBeFocused();
+		if (dismiss === "Escape") await page.keyboard.press("Escape");
+		else await decline.click();
+		await expect(ask).toBeFocused();
+		await expect(result(page).getByRole("listitem")).toHaveCount(0);
+	}
+	await ask.click();
+	await dialog.getByRole("button", { name: "心拍数だけ許可する" }).click();
+	await expect(result(page)).toBeFocused();
+	await expect(result(page).getByRole("listitem")).toHaveCount(0);
+	await result(page)
+		.getByRole("button", { name: "架空の心拍数を表示" })
+		.click();
+	await expect(result(page).getByRole("listitem")).toHaveText([
+		"11月3日：72回/分",
+	]);
+	await read(page, "歩数");
+	await expect(result(page)).toContainText("歩数を読み取るには");
+	await read(page, "心拍数");
+	await expect(result(page).getByRole("listitem")).toHaveCount(1);
+
+	await scenario.selectOption("ios-withheld");
+	await read(page, "心拍数");
+	await expect(result(page).getByRole("button")).toHaveCount(0);
+	await scenario.selectOption("android-steps");
+	await read(page, "心拍数");
+	await expect(ask).toBeVisible();
+});
