@@ -1,9 +1,13 @@
 package com.sunveda.healthapp
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.sunveda.healthapp.platform.ClinicalCopyPlaceholder
 import com.sunveda.healthapp.platform.PrivacyCopyPlaceholder
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -37,8 +42,11 @@ class PortalAccessibilityTest {
 
     @Test
     fun openStatusTabsAndReachTheirFinalRowsAtLargeTextSize() {
+        val configuration = compose.activity.resources.configuration
+        assertEquals(2f, configuration.fontScale, 0f)
+        val tabRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         for (label in listOf("Home", "Health", "Expenses", "Settings")) {
-            compose.onNode(hasClickAction() and hasText(label)).assertIsDisplayed()
+            compose.onNode(tabRole and hasClickAction() and hasText(label)).assertTextEquals(label).assertIsDisplayed()
             compose.onAllNodesWithContentDescription(label, useUnmergedTree = true).assertCountEquals(0)
         }
 
