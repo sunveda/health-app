@@ -59,8 +59,23 @@ if __name__ == "__main__":
     cases = {c["id"]: c for c in load_fixture_document()["cases"]}
     parser = argparse.ArgumentParser(description="Preview a bundled synthetic expense scenario.")
     parser.add_argument("case_id", nargs="?", choices=cases, help="omit to list the scenario IDs")
-    selected = parser.parse_args().case_id
-    if selected is None:
+    parser.add_argument("--review", action="store_true", help="walk through bundled previews in Japanese")
+    args = parser.parse_args()
+    selected = args.case_id
+    if args.review:
+        from expense_review import review_session
+
+        try:
+            previews = {
+                key: {**preview_case(case), "titleJa": case["titleJa"]}
+                for key, case in cases.items()
+            }
+            review_session(previews, selected)
+        except EOFError:
+            pass  # Closed input dismisses the walkthrough at any step.
+        except KeyboardInterrupt:
+            raise SystemExit(130) from None
+    elif selected is None:
         print("\n".join(cases))
     else:
         print(json.dumps(preview_case(cases[selected]), indent=2))

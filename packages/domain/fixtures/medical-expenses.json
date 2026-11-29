@@ -14,6 +14,7 @@
   "cases": [
     {
       "id": "SYNTH-CASE-documented-consultation",
+      "titleJa": "記録のある診察費",
       "taxYear": 2024,
       "lines": [
         {
@@ -42,6 +43,7 @@
     },
     {
       "id": "SYNTH-CASE-otc-ineligible",
+      "titleJa": "対象外の区分だけの例",
       "taxYear": 2024,
       "lines": [
         {
@@ -70,6 +72,7 @@
     },
     {
       "id": "SYNTH-CASE-undocumented-consultation",
+      "titleJa": "記録が不足している診察費",
       "taxYear": 2024,
       "lines": [
         {
@@ -98,6 +101,7 @@
     },
     {
       "id": "SYNTH-CASE-mixed-documented-and-review",
+      "titleJa": "集計できる明細と要確認の明細",
       "taxYear": 2024,
       "lines": [
         {
@@ -140,6 +144,7 @@
     },
     {
       "id": "SYNTH-CASE-over-reimbursed",
+      "titleJa": "補填額が支払額を超える例",
       "taxYear": 2024,
       "lines": [
         {
@@ -168,6 +173,7 @@
     },
     {
       "id": "SYNTH-CASE-unknown-category",
+      "titleJa": "区分を確認する例",
       "taxYear": 2024,
       "lines": [
         {
@@ -196,6 +202,7 @@
     },
     {
       "id": "SYNTH-CASE-negative-amount",
+      "titleJa": "負の金額が含まれる例",
       "taxYear": 2024,
       "lines": [
         {
@@ -224,6 +231,7 @@
     },
     {
       "id": "SYNTH-CASE-ineligible-does-not-block",
+      "titleJa": "集計対象と対象外が混在する例",
       "taxYear": 2024,
       "lines": [
         {
@@ -266,6 +274,7 @@
     },
     {
       "id": "SYNTH-CASE-empty",
+      "titleJa": "明細がない例",
       "taxYear": 2024,
       "lines": [],
       "expected": {
@@ -278,6 +287,7 @@
     },
     {
       "id": "SYNTH-CASE-fully-reimbursed",
+      "titleJa": "全額が補填された例",
       "taxYear": 2024,
       "lines": [
         {

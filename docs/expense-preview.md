@@ -16,6 +16,10 @@ Show the selected year, the result status, the contributing lines and their net 
 
 The portal summary carries only the year, an integer amount and a status. For example, zero can mean either an empty case or an unresolved one. Preserve the status when displaying the amount. The separate [synthetic detail schema](../packages/contracts/schemas/synthetic-expense-preview.json) adds the amounts paid and reimbursed, the contribution, and a disposition for each fixture line. `zero_net` covers a documented eligible category whose paid amount equals its reimbursement. `excluded_category` identifies a category excluded by the placeholder rules. Only `review_required` lines carry a review reason. Run the [offline preview command](../packages/domain/README.md#inspect-a-synthetic-preview) to inspect a case. [Executable cases](../packages/domain/fixtures/medical-expenses.json) · [Portal schema](../packages/contracts/schemas/portal.json) · [Contract expansion plan](contract-expansion-plan.md)
 
+## Exercise the local preview
+
+The Japanese [fixture walkthrough](../packages/domain/README.md#walk-through-acknowledgement-in-japanese) opens each sample with its year, placeholder rules version, display destination and line evidence. A ready case requires two actions to see the output example. First acknowledge the fixture notice, then choose to display the example in the console. Cancelling or returning to the list clears that acknowledgement. Unresolved and empty cases offer browsing and exit. This exercise covers the preview stage. External delivery, signed-in sessions and delivery retry behavior remain future acceptance scenarios.
+
 ## Proposed confirmation flow
 
 1. Opening Expenses or recalculating shows a preview. These actions produce no file, share sheet or external request to a tax service.
