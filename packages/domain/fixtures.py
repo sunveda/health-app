@@ -59,10 +59,27 @@ if __name__ == "__main__":
     cases = {c["id"]: c for c in load_fixture_document()["cases"]}
     parser = argparse.ArgumentParser(description="Preview a bundled synthetic expense scenario.")
     parser.add_argument("case_id", nargs="?", choices=cases, help="omit to list the scenario IDs")
-    parser.add_argument("--review", action="store_true", help="walk through bundled previews in Japanese")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--rehearse-recovery", metavar="DIRECTORY", type=Path,
+                      help="reopen a local synthetic confirmation rehearsal in an existing directory")
+    mode.add_argument("--review", action="store_true", help="walk through bundled previews in Japanese")
     args = parser.parse_args()
     selected = args.case_id
-    if args.review:
+    if args.rehearse_recovery is not None:
+        from sqlite3 import Error as DatabaseError
+        from export_exercise import READY, FixtureStoreMismatch, rehearse_recovery
+
+        if not args.rehearse_recovery.is_dir():
+            parser.error("--rehearse-recovery requires an existing fixture directory")
+        try:
+            rehearse_recovery(args.rehearse_recovery, selected or READY)
+        except (FixtureStoreMismatch, DatabaseError) as error:
+            parser.exit(1, f"復旧の練習用データを開けませんでした。元のデータベース2件を確認してください。 ({error})\n")
+        except EOFError:
+            pass
+        except KeyboardInterrupt:
+            raise SystemExit(130) from None
+    elif args.review:
         from expense_review import review_session
 
         try:

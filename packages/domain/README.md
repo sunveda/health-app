@@ -40,6 +40,8 @@ For the documented consultation, check the ¥15,000 payment, ¥3,000 reimburseme
 
 The walkthrough uses bundled synthetic records and keeps the selection in process memory. Its output is terminal text. Native presentation, destination selection and an actual export require the later product stage.
 
+See the [restart rehearsal](../../docs/expense-preview.md#rehearse-a-lost-response-across-restarts) to simulate a lost delivery response and recover its receipt in a new terminal session.
+
 ## Tests
 
 From the repository root (no network):

@@ -25,7 +25,7 @@ REASON_LABELS = {
 }
 
 
-def show_details(preview: dict[str, Any]) -> None:
+def show_details(preview: dict[str, Any], destination: str = "この端末のコンソール") -> None:
     status = preview["calculationStatus"]
     print(f'\n{preview["titleJa"]} ｜ {preview["taxYear"]}年 ｜ {preview["caseId"]}')
     print(STATUS_LABELS[status])
@@ -40,7 +40,7 @@ def show_details(preview: dict[str, Any]) -> None:
         print(f'{line["lineId"]} ｜ {disposition}')
         print(f'  支払額 {line["amountJpy"]:,}円 ｜ 補填額 {line["reimbursedJpy"]:,}円'
               f' ｜ 集計対象額 {line["eligibleAmountJpy"]:,}円')
-    print(f"判定ルール {SYNTHETIC_RULES_VERSION} ｜ 表示先 この端末のコンソール")
+    print(f"判定ルール {SYNTHETIC_RULES_VERSION} ｜ 表示先 {destination}")
 
 
 def review_session(previews: dict[str, dict[str, Any]], selected: str | None) -> None:
