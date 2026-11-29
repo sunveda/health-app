@@ -57,6 +57,11 @@ GitHub-hosted `macos-14` images have drifted between Xcode 15 runtimes (`iPhone 
 
 If the resolver exits non-zero, the iOS job must fail. Do not skip tests to paper over a missing runtime.
 
+## Privacy incident readiness before real-user rollout
+
+- [ ] Product and engineering identify the private reporting route, accountable incident and release owners, and the privacy/legal escalation contact.
+- [ ] Record the [synthetic tabletop](security/incident-response.md) outcome, including who can restrict a shared artifact and authorize resuming distribution.
+
 ## Still blocked (do not treat this checklist as unblocking)
 
 - Official IdP / My Number registration, OIDC/PKCE, and guessed issuer URLs
