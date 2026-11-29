@@ -117,3 +117,36 @@ test("a full-document Back resets both the visible controls and the preview gate
   await ack.check();
   await expect(open).toBeEnabled();
 });
+
+test("reload discards an open edited preview and requires a new acknowledgement", async ({
+  page,
+}) => {
+  await page.goto("/expenses");
+  const select = page.getByRole("combobox");
+  const initial = await select.inputValue();
+  const mixed = "SYNTH-CASE-mixed-documented-and-review";
+  await select.selectOption(mixed);
+  const edit = page.getByRole("checkbox", {
+    name: "サンプルの記録あり（SYNTH-LINE-005）",
+  });
+  await edit.check();
+  const acknowledgement = page.getByRole("checkbox", {
+    name: "注意事項を理解しました",
+  });
+  await acknowledgement.check();
+  const open = page.getByRole("button", { name: "出力プレビューを表示" });
+  await open.click();
+  await expect(page.getByRole("dialog")).toContainText("15,000");
+
+  await page.reload();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(select).toHaveValue(initial);
+  await expect(acknowledgement).not.toBeChecked();
+  await expect(open).toBeDisabled();
+  await select.selectOption(mixed);
+  await expect(edit).not.toBeChecked();
+  await expect(page.getByRole("region", { name: "集計結果" })).toContainText(
+    "6,000",
+  );
+  await expect(acknowledgement).toHaveCount(0);
+});

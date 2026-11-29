@@ -77,19 +77,28 @@ xcodebuild -project HealthApp.xcodeproj -scheme HealthApp -sdk iphonesimulator \
 
 Never use `generic/platform=iOS Simulator` for tests; it cannot run them.
 
-### Workspace scripts
+### Web expense preview and browser checks
 
-`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check` exist in the root `package.json` and run `pnpm -r` across packages. No workspace package currently defines these scripts, so they are effectively no-ops; they are not part of CI.
+From the repository root, use Node 22 and the pnpm version pinned in `package.json`. The browser tests start their own local production server on port 3917.
 
-### Web (PLANNED)
+```sh
+corepack pnpm install --frozen-lockfile --ignore-scripts
+corepack pnpm test:expense-preview
+corepack pnpm --filter @health-app/web typecheck
+corepack pnpm --filter @health-app/web lint
+corepack pnpm --filter @health-app/web test
+corepack pnpm --filter @health-app/web build
+corepack pnpm --filter @health-app/web exec playwright install chromium
+corepack pnpm --filter @health-app/web test:browser
+```
 
-Web CI runs the pattern checks, installs the locked workspace dependencies with `pnpm install --frozen-lockfile --ignore-scripts`, and runs `pnpm test:expense-preview` to typecheck the synthetic calculator and compare its results with Python. Once `apps/web/package.json` exists, the workflow also runs the production dependency audit and the app's `typecheck`, `lint`, `test` and `build` scripts. Playwright E2E is a later addition. Do not scaffold `apps/web` before the owner approves the matching SPEC rows and Identity/clinical stages stay behind `NotConfigured`.
+The browser suite checks the rendered Japanese amounts, reasons and preview controls for each case against the [shared native fixture catalog](../packages/domain/native-samples/expense-review-samples.json). The Python domain suite checks that catalog against a fresh calculation. The web suite also exercises documentation edits, navigation and a reload while the confirmation dialog is open.
 
 Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storage may be imported **only** under `apps/web/src/core/`; stub adapters are constructed **only** in `apps/web/src/core/composition-root.ts`; Preview and local environments use synthetic data and separate credentials; never commit `.env*` files except `.env.example`.
 
 ## 3. CI jobs
 
-`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) that is green when `apps/web` is absent. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
+`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build and Chromium tests. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
 
 ## 4. Forbidden-pattern gates
 
