@@ -36,10 +36,16 @@ const labels = {
   cleanup: "削除処理を完了する",
 };
 
-export function ClinicalRehearsal() {
+export function ClinicalRehearsal({
+  entry = "quarantine",
+}: {
+  entry?: "quarantine" | "deletion";
+}) {
   const [state, dispatch] = useReducer(
     updateClinicalRehearsal,
-    initialClinicalState,
+    entry === "deletion"
+      ? { ...initialClinicalState, stage: "reviewed" }
+      : initialClinicalState,
   );
   const nextActions = useRef<HTMLFieldSetElement>(null);
   const moveFocus = useRef(false);
@@ -112,7 +118,15 @@ export function ClinicalRehearsal() {
             </button>
           ))}
           {state.stage === "removed" && (
-            <a href="/health/clinical-sample">新しいサンプルでやり直す</a>
+            <a
+              href={
+                entry === "deletion"
+                  ? "/settings/data-deletion"
+                  : "/health/clinical-sample"
+              }
+            >
+              新しいサンプルでやり直す
+            </a>
           )}
         </fieldset>
       )}
