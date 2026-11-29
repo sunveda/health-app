@@ -39,12 +39,28 @@ targets:
         MARKETING_VERSION: 0.1.0
         GENERATE_INFOPLIST_FILE: YES
 
+  HealthAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: HealthAppUITests
+    dependencies:
+      - target: HealthApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sunveda.healthapp.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: HealthApp
+
 schemes:
   HealthApp:
     build:
       targets:
         HealthApp: all
         HealthAppTests: [test]
+        HealthAppUITests: [test]
     test:
       targets:
         - HealthAppTests
+        - HealthAppUITests

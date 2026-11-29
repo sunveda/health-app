@@ -33,7 +33,11 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-09-29)
+## Current status (2026-11-29)
+
+- [PR #50](https://github.com/sunveda/health-app/pull/50) aligns iOS Home and the MVP release stages with [ADR-0012](adr/0012-ai-deferred.md). The Home simulator test covers the three unavailable services and navigation to Health and back.
+
+## Prior status (2026-09-29)
 
 ### Direction change — docs & specification first
 
