@@ -102,6 +102,66 @@ test("Health and Expenses link to the matching purpose without requesting access
   expect(unexpected).toEqual([]);
 });
 
+test("Home explains blocked identity and leads keyboard users to both purposes", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const origin = baseURL && new URL(baseURL).origin;
+  const externalOrAuth: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      request.method() !== "GET" ||
+      url.origin !== origin ||
+      url.pathname.startsWith("/api/")
+    )
+      externalOrAuth.push(request.url());
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  const toggle = page
+    .locator("summary")
+    .filter({ hasText: "本人確認の利用状況を確認する" });
+  const explanation = page.getByRole("link", { name: "設定で理由を確認する" });
+  await expect(explanation).toBeHidden();
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(explanation).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(explanation).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(explanation).toBeFocused();
+  await page.keyboard.press("Enter");
+  const reason = page.getByRole("heading", {
+    name: "本人確認がまだ利用できない理由",
+  });
+  await expect(reason).toBeFocused();
+  await page.reload();
+  await expect(reason).toBeVisible();
+  const identity = page.locator("section").filter({ has: reason });
+  await expect(
+    identity.getByText("ログイン", { exact: true }).locator("+ dd"),
+  ).toHaveText("未設定");
+  await expect(identity.locator("input,form,button")).toHaveCount(0);
+  for (const [name, title] of [
+    ["本人確認とログインの利用目的を確認", "本人確認とログイン"],
+    ["マイナンバーの取り扱いを確認", "マイナンバーの取り扱い"],
+  ]) {
+    await identity.getByRole("link", { name }).click();
+    await expect(
+      page.getByRole("heading", { name: title, exact: true }),
+    ).toBeFocused();
+  }
+  await identity.getByRole("link", { name: "架空の医療費明細" }).click();
+  await expect(page).toHaveURL("/expenses");
+  await expect(page.getByRole("region", { name: "集計結果" })).toBeVisible();
+  expect(await context.cookies()).toEqual([]);
+  expect(externalOrAuth).toEqual([]);
+});
+
 test("returning from the expense purpose starts a fresh review", async ({
   page,
 }) => {

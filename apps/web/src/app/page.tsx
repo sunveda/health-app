@@ -20,6 +20,13 @@ export default function Home() {
             ["臨床文書", adapters.clinicalPipeline.status],
           ]}
         />
+        {adapters.identitySession.status === "not_configured" && (
+          <details>
+            <summary>本人確認の利用状況を確認する</summary>
+            <p>マイナンバーカードによる本人確認はまだ利用できません。</p>
+            <a href="/settings#identity-availability">設定で理由を確認する</a>
+          </details>
+        )}
       </Section>
     </>
   );

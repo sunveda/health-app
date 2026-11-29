@@ -1,5 +1,5 @@
 import { createCompositionRoot } from "../../core/composition-root";
-import { purposes } from "../../core/purposes";
+import { purposes, purposeUrl } from "../../core/purposes";
 import { Section, StatusList } from "../../features/StatusList";
 export const metadata = { title: "設定" };
 export default function Settings() {
@@ -14,6 +14,34 @@ export default function Settings() {
             ["カードの読み取り", adapters.nfcCapability.status],
           ]}
         />
+        {adapters.identitySession.status === "not_configured" && (
+          <div>
+            <h3 id="identity-availability" tabIndex={-1}>
+              本人確認がまだ利用できない理由
+            </h3>
+            <p>
+              公的な本人確認サービスを利用するには、公式仕様の確認と利用登録、個人情報の取り扱いと安全性の審査が必要です。このポータルではまだ準備中です。
+            </p>
+            <p>
+              カードの提示や個人番号の入力は不要です。本人確認を行わずに、
+              <a href="/expenses">架空の医療費明細</a>を確認できます。
+            </p>
+            <ul>
+              <li>
+                <a href={purposeUrl("purpose.identity.pairwise-session")}>
+                  本人確認とログインの利用目的を確認
+                </a>
+              </li>
+              <li>
+                <a
+                  href={purposeUrl("purpose.identity.individual-number-review")}
+                >
+                  マイナンバーの取り扱いを確認
+                </a>
+              </li>
+            </ul>
+          </div>
+        )}
       </Section>
       <Section title="プライバシー">
         <StatusList
