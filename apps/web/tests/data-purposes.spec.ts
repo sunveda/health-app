@@ -105,6 +105,7 @@ test("Health and Expenses link to the matching purpose without requesting access
 test("Home explains blocked identity and leads keyboard users to both purposes", async ({
   page,
   context,
+  browserName,
   baseURL,
 }) => {
   const origin = baseURL && new URL(baseURL).origin;
@@ -132,7 +133,12 @@ test("Home explains blocked identity and leads keyboard users to both purposes",
   await expect(explanation).toBeHidden();
   await expect(toggle).toBeFocused();
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
+  // macOS WebKit uses Option+Tab to include links with its default keyboard settings.
+  await page.keyboard.press(
+    browserName === "webkit" && process.platform === "darwin"
+      ? "Alt+Tab"
+      : "Tab",
+  );
   await expect(explanation).toBeFocused();
   await page.keyboard.press("Enter");
   const reason = page.getByRole("heading", {
