@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- Drafted the [S14 Japanese copy and accessibility acceptance criteria](accessibility-localization.md) in [PR #41](https://github.com/sunveda/health-app/pull/41). Device testing and Japanese copy review remain pending.
+
 - Added synthetic iOS and Android examples and executable checks for the current portal schema in [PR #40](https://github.com/sunveda/health-app/pull/40).
 - Drafted the [S3 contract expansion plan](contract-expansion-plan.md). The first review decision is how to represent partially available capabilities without fabricating a verified identity.
 
