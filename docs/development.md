@@ -53,7 +53,7 @@ Run the same contract tests as Native CI with an isolated Python environment. In
 portal_env=$(mktemp -d)
 python3 -m venv "$portal_env"
 "$portal_env/bin/python" -m pip install -r packages/contracts/requirements.txt
-"$portal_env/bin/python" packages/contracts/test_portal_contract.py -v
+"$portal_env/bin/python" -m unittest discover -s packages/contracts -p 'test_*.py' -v
 ```
 
 ### Android

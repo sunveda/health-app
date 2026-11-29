@@ -29,7 +29,15 @@
         "eligibleAmountJpy": 12000,
         "calculationStatus": "ready_for_export",
         "reviewReasons": [],
-        "contributingLineIds": ["SYNTH-LINE-001"]
+        "contributingLineIds": ["SYNTH-LINE-001"],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-001",
+            "disposition": "included",
+            "eligibleAmountJpy": 12000,
+            "reviewReason": null
+          }
+        ]
       }
     },
     {
@@ -49,7 +57,15 @@
         "eligibleAmountJpy": 0,
         "calculationStatus": "not_available",
         "reviewReasons": [],
-        "contributingLineIds": []
+        "contributingLineIds": [],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-002",
+            "disposition": "excluded_category",
+            "eligibleAmountJpy": 0,
+            "reviewReason": null
+          }
+        ]
       }
     },
     {
@@ -69,7 +85,15 @@
         "eligibleAmountJpy": 0,
         "calculationStatus": "review_required",
         "reviewReasons": ["undocumented"],
-        "contributingLineIds": []
+        "contributingLineIds": [],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-003",
+            "disposition": "review_required",
+            "eligibleAmountJpy": 0,
+            "reviewReason": "undocumented"
+          }
+        ]
       }
     },
     {
@@ -97,7 +121,21 @@
         "eligibleAmountJpy": 6000,
         "calculationStatus": "review_required",
         "reviewReasons": ["undocumented"],
-        "contributingLineIds": ["SYNTH-LINE-004"]
+        "contributingLineIds": ["SYNTH-LINE-004"],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-004",
+            "disposition": "included",
+            "eligibleAmountJpy": 6000,
+            "reviewReason": null
+          },
+          {
+            "lineId": "SYNTH-LINE-005",
+            "disposition": "review_required",
+            "eligibleAmountJpy": 0,
+            "reviewReason": "undocumented"
+          }
+        ]
       }
     },
     {
@@ -117,7 +155,15 @@
         "eligibleAmountJpy": 0,
         "calculationStatus": "review_required",
         "reviewReasons": ["over_reimbursed"],
-        "contributingLineIds": []
+        "contributingLineIds": [],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-006",
+            "disposition": "review_required",
+            "eligibleAmountJpy": 0,
+            "reviewReason": "over_reimbursed"
+          }
+        ]
       }
     },
     {
@@ -137,7 +183,15 @@
         "eligibleAmountJpy": 0,
         "calculationStatus": "review_required",
         "reviewReasons": ["unknown_category"],
-        "contributingLineIds": []
+        "contributingLineIds": [],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-007",
+            "disposition": "review_required",
+            "eligibleAmountJpy": 0,
+            "reviewReason": "unknown_category"
+          }
+        ]
       }
     },
     {
@@ -157,7 +211,15 @@
         "eligibleAmountJpy": 0,
         "calculationStatus": "review_required",
         "reviewReasons": ["negative_amount"],
-        "contributingLineIds": []
+        "contributingLineIds": [],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-008",
+            "disposition": "review_required",
+            "eligibleAmountJpy": 0,
+            "reviewReason": "negative_amount"
+          }
+        ]
       }
     },
     {
@@ -185,7 +247,21 @@
         "eligibleAmountJpy": 20000,
         "calculationStatus": "ready_for_export",
         "reviewReasons": [],
-        "contributingLineIds": ["SYNTH-LINE-010"]
+        "contributingLineIds": ["SYNTH-LINE-010"],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-009",
+            "disposition": "excluded_category",
+            "eligibleAmountJpy": 0,
+            "reviewReason": null
+          },
+          {
+            "lineId": "SYNTH-LINE-010",
+            "disposition": "included",
+            "eligibleAmountJpy": 20000,
+            "reviewReason": null
+          }
+        ]
       }
     },
     {
@@ -196,7 +272,36 @@
         "eligibleAmountJpy": 0,
         "calculationStatus": "not_available",
         "reviewReasons": [],
-        "contributingLineIds": []
+        "contributingLineIds": [],
+        "lineAssessments": []
+      }
+    },
+    {
+      "id": "SYNTH-CASE-fully-reimbursed",
+      "taxYear": 2024,
+      "lines": [
+        {
+          "id": "SYNTH-LINE-011",
+          "category": "consultation",
+          "amountJpy": 1800,
+          "reimbursedJpy": 1800,
+          "documented": true,
+          "payeeLabel": "Fixture Clinic Alpha"
+        }
+      ],
+      "expected": {
+        "eligibleAmountJpy": 0,
+        "calculationStatus": "not_available",
+        "reviewReasons": [],
+        "contributingLineIds": [],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-011",
+            "disposition": "zero_net",
+            "eligibleAmountJpy": 0,
+            "reviewReason": null
+          }
+        ]
       }
     }
   ]

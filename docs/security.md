@@ -42,3 +42,5 @@ Clinical upload/review adapters remain **NotConfigured**: no document picker, ne
 ## Development safeguards
 
 Pull requests should include a data-classification note for new fields, tests for authorization and redaction, dependency review, and a statement about whether a new native permission is introduced. CI should scan for secrets and prohibited sample data. Fixtures must use synthetic values that cannot be mistaken for real identity or medical records.
+
+The S9 fixture preview renders only bundled synthetic case and line IDs, integer yen amounts, dispositions and review reason codes. In a resident record, the same monetary and review fields would fall under the High expense classification and must stay out of telemetry. The local command accepts a bundled case ID and writes the sample preview to standard output. [Privacy classification](privacy-baseline.md) · [S9 preview](expense-preview.md)

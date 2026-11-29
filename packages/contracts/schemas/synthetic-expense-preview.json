@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Synthetic expense preview",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "caseId", "taxYear", "calculationStatus", "eligibleAmountJpy", "lines"],
+  "properties": {
+    "kind": { "const": "synthetic-expense-preview" },
+    "caseId": { "type": "string", "pattern": "^SYNTH-CASE-[A-Za-z0-9_-]+$" },
+    "taxYear": { "type": "integer", "minimum": 2000 },
+    "calculationStatus": { "enum": ["not_available", "review_required", "ready_for_export"] },
+    "eligibleAmountJpy": { "type": "integer", "minimum": 0 },
+    "lines": { "type": "array", "items": { "$ref": "#/$defs/line" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "lines": { "contains": { "properties": { "disposition": { "const": "review_required" } } } } } },
+      "then": { "properties": { "calculationStatus": { "const": "review_required" } } },
+      "else": { "properties": { "calculationStatus": { "enum": ["not_available", "ready_for_export"] } } }
+    },
+    {
+      "if": { "properties": { "lines": { "contains": { "properties": { "disposition": { "const": "included" } } } } } },
+      "then": { "properties": { "eligibleAmountJpy": { "minimum": 1 }, "calculationStatus": { "enum": ["ready_for_export", "review_required"] } } },
+      "else": { "properties": { "eligibleAmountJpy": { "const": 0 }, "calculationStatus": { "enum": ["not_available", "review_required"] } } }
+    }
+  ],
+  "$defs": {
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lineId", "amountJpy", "reimbursedJpy", "eligibleAmountJpy", "disposition", "reviewReason"],
+      "properties": {
+        "lineId": { "type": "string", "pattern": "^SYNTH-LINE-[A-Za-z0-9_-]+$" },
+        "amountJpy": { "type": "integer" },
+        "reimbursedJpy": { "type": "integer" },
+        "eligibleAmountJpy": { "type": "integer", "minimum": 0 },
+        "disposition": { "enum": ["included", "excluded_category", "zero_net", "review_required"] },
+        "reviewReason": { "enum": [null, "undocumented", "unknown_category", "negative_amount", "over_reimbursed"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "reviewReason": { "const": "negative_amount" } } },
+          "then": {
+            "anyOf": [
+              { "properties": { "amountJpy": { "exclusiveMaximum": 0 } } },
+              { "properties": { "reimbursedJpy": { "exclusiveMaximum": 0 } } }
+            ]
+          },
+          "else": { "properties": { "amountJpy": { "minimum": 0 }, "reimbursedJpy": { "minimum": 0 } } }
+        },
+        {
+          "if": { "properties": { "disposition": { "const": "review_required" } } },
+          "then": { "properties": { "reviewReason": { "type": "string" } } },
+          "else": { "properties": { "reviewReason": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "disposition": { "const": "included" } } },
+          "then": { "properties": { "eligibleAmountJpy": { "minimum": 1 } } },
+          "else": { "properties": { "eligibleAmountJpy": { "const": 0 } } }
+        }
+      ]
+    }
+  }
+}
