@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-30)
 
+- The web portal now applies its per-response script nonce and referrer policy to nested document review and deletion pages. Direct visits to all six pages are covered by the browser suite. [Draft PR #73](https://github.com/sunveda/health-app/pull/73)
+
 - [Draft PR #72](https://github.com/sunveda/health-app/pull/72) adds the Settings data-deletion entry. Residents can rehearse interrupted cleanup on a reviewed sample. Live account and data deletion remain unavailable.
 
 - [Draft PR #71](https://github.com/sunveda/health-app/pull/71) adds a Japanese explanation of the blocked identity integration to Home and Settings. Residents can read both identity purposes before any provider is connected.

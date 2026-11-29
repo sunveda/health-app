@@ -62,28 +62,13 @@ test("recalculates an edited case and requires a fresh acknowledgement for each 
   expect(downloads).toEqual([]);
 });
 
-test("uses a fresh document nonce and keeps mobile content within the viewport", async ({
+test("keeps mobile content within the viewport and resets acknowledgement on return", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   const failures: string[] = [];
   page.on("pageerror", (error) => failures.push(error.message));
-  const policies: string[] = [];
-  for (let visit = 0; visit < 2; visit++) {
-    const response = await page.goto("/expenses");
-    const csp = response?.headers()["content-security-policy"] ?? "";
-    const nonce = csp.match(/'nonce-([^']+)'/)?.[1];
-    expect(nonce).toBeTruthy();
-    expect(
-      await page
-        .locator("script[nonce]")
-        .first()
-        .evaluate((node) => (node as HTMLScriptElement).nonce),
-    ).toBe(nonce);
-    expect(csp).not.toContain("unsafe-inline");
-    policies.push(csp);
-  }
-  expect(policies[0]).not.toEqual(policies[1]);
+  await page.goto("/expenses");
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await page.getByRole("checkbox", { name: "注意事項を理解しました" }).check();
   await page.getByRole("button", { name: "出力プレビューを表示" }).click();
