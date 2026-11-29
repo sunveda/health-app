@@ -31,7 +31,7 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S6 | Identity (My Number IdP) | OIDC/PKCE, storage, pairwise sub | **Blocked; provider sources located** | [Provider evidence and acceptance scenarios](identity-provider-evidence.md), [identity decision](adr/0004-identity-blocked.md) |
 | S7 | Wellness (device health) | Scopes, consent UX, sync flag | **Draft for review** | [Device read consent and platform acceptance checks](wellness-baseline.md) |
 | S8 | Clinical documents | Upload → validate → quarantine → review | **Draft for review** | [Document lifecycle and synthetic acceptance scenarios](clinical-baseline.md) |
-| S9 | Medical expenses | Eligibility rules, export confirmation | **Fixtures only** | `packages/domain` (synthetic; not tax law) |
+| S9 | Medical expenses | Eligibility rules, export confirmation | **Draft for review** | [Synthetic expense preview and confirmation cases](expense-preview.md) |
 | S10 | AI insights | Grounding, provenance, disclaimers | **Deferred** to post-MVP; revisit only if free ([ADR-0012](adr/0012-ai-deferred.md)) | architecture AI boundary |
 | S11 | Backend services | Vercel Functions BFF/API, Neon Postgres, private storage, field encryption | **Target sketch** (GCP plan superseded) | [ADR-0011](adr/0011-hosting-vercel-neon.md), [hosting-and-compliance](architecture/hosting-and-compliance.md) |
 | S12 | Release & stores | Signing, TestFlight, Play internal | **Checklist** | [release-checklist.md](release-checklist.md) |
