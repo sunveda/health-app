@@ -35,6 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- Added synthetic iOS and Android examples and executable checks for the current portal schema in [PR #40](https://github.com/sunveda/health-app/pull/40).
 - Drafted the [S3 contract expansion plan](contract-expansion-plan.md). The first review decision is how to represent partially available capabilities without fabricating a verified identity.
 
 ## Earlier direction (2026-09-29)
