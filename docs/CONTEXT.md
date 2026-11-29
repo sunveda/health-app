@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- Linked the official private-business authentication guide and drafted [S6 project evidence and synthetic acceptance scenarios](identity-provider-evidence.md) in [PR #43](https://github.com/sunveda/health-app/pull/43). Project registration, platform configuration and assurance review remain open.
+
 - Drafted the [S14 Japanese copy and accessibility acceptance criteria](accessibility-localization.md) in [PR #41](https://github.com/sunveda/health-app/pull/41). Device testing and Japanese copy review remain pending.
 
 - Added synthetic iOS and Android examples and executable checks for the current portal schema in [PR #40](https://github.com/sunveda/health-app/pull/40).

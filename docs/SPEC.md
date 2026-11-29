@@ -28,7 +28,7 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S3 | Shared contracts | JSON Schema for portal payloads | **Schema scaffold, expansion plan drafted** | [Expansion plan](contract-expansion-plan.md), [current schema](../packages/contracts/schemas/portal.json) |
 | S4 | Security & threat model | Controls, checklist, fail-closed rules | **Baseline draft** | [security.md](security.md) |
 | S5 | Privacy & data classification | Categories, device boundary, logging | **Baseline draft** | [privacy-baseline.md](privacy-baseline.md) |
-| S6 | Identity (My Number IdP) | OIDC/PKCE, storage, pairwise sub | **Blocked** | architecture + security notes; no official wiring |
+| S6 | Identity (My Number IdP) | OIDC/PKCE, storage, pairwise sub | **Blocked; provider sources located** | [Provider evidence and acceptance scenarios](identity-provider-evidence.md), [identity decision](adr/0004-identity-blocked.md) |
 | S7 | Wellness (device health) | Scopes, consent UX, sync flag | **Intent only** | [wellness-baseline.md](wellness-baseline.md) |
 | S8 | Clinical documents | Upload → validate → quarantine → review | **Intent only** | [clinical-baseline.md](clinical-baseline.md) |
 | S9 | Medical expenses | Eligibility rules, export confirmation | **Fixtures only** | `packages/domain` (synthetic; not tax law) |
