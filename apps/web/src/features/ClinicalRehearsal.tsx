@@ -13,7 +13,8 @@ const stages = {
   quarantined: "隔離中です。検査が完了するまで開けません。",
   ready: "検査が完了しました。所有者が確認できます。",
   reviewing: "サンプル文書を確認中です。",
-  reviewed: "この版を確認済みにしました。",
+  reviewed: "この版は確認済みです。",
+  readingReviewed: "確認済みの版を閲覧中です。",
   rejected:
     "文書を受け付けられませんでした。閲覧はできません。削除処理を待っています。",
   deleting: "閲覧を停止しました。削除処理中です。",
@@ -28,7 +29,7 @@ const labels = {
   reject: "検査による拒否を試す",
   scanError: "検査エラーを試す",
   open: "サンプル文書を開く",
-  close: "確認せずに閉じる",
+  close: "文書を閉じる",
   confirm: "この版を確認済みにする",
   delete: "サンプルを削除する",
   interrupt: "削除の中断を試す",
@@ -75,18 +76,19 @@ export function ClinicalRehearsal() {
             ? "この利用者が確認できる文書はありません。"
             : "ログアウト中です。"}
       </p>
-      {owner && state.stage === "reviewing" && (
-        <dl className="status-list">
-          <div>
-            <dt>サンプル文書</dt>
-            <dd>見本 A</dd>
-          </div>
-          <div>
-            <dt>確認する版</dt>
-            <dd>第1版</dd>
-          </div>
-        </dl>
-      )}
+      {owner &&
+        (state.stage === "reviewing" || state.stage === "readingReviewed") && (
+          <dl className="status-list">
+            <div>
+              <dt>サンプル文書</dt>
+              <dd>見本 A</dd>
+            </div>
+            <div>
+              <dt>確認する版</dt>
+              <dd>第1版</dd>
+            </div>
+          </dl>
+        )}
       <div className="clinical-actions">
         {clinicalActions(state).map((action) => (
           <button

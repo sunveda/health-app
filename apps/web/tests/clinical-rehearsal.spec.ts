@@ -48,6 +48,17 @@ test("a reviewer can inspect a clean sample and retry interrupted deletion on a 
   await page.getByRole("button", { name: "サンプル文書を開く" }).click();
   await page.getByRole("button", { name: "この版を確認済みにする" }).click();
   await expect(status).toContainText("確認済み");
+  await page.getByRole("button", { name: "サンプル文書を開く" }).click();
+  await expect(status).toContainText("確認済みの版を閲覧中");
+  await expect(page.getByText("第1版")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "この版を確認済みにする" }),
+  ).toHaveCount(0);
+  await viewer.selectOption("other");
+  await expect(page.getByText("第1版")).toHaveCount(0);
+  await viewer.selectOption("owner");
+  await expect(status).toContainText("確認済み");
+  await page.getByRole("button", { name: "サンプル文書を開く" }).click();
   await page.getByRole("button", { name: "サンプルを削除する" }).click();
   await page.getByRole("button", { name: "削除の中断を試す" }).click();
   await expect(status).toContainText("削除は完了していません");

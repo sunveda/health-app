@@ -6,6 +6,7 @@ type Stage =
   | "ready"
   | "reviewing"
   | "reviewed"
+  | "readingReviewed"
   | "rejected"
   | "deleting"
   | "cleanupFailed"
@@ -37,7 +38,8 @@ const transitions: Record<Stage, Partial<Record<Operation, Stage>>> = {
   },
   ready: { open: "reviewing", delete: "deleting" },
   reviewing: { close: "ready", confirm: "reviewed", delete: "deleting" },
-  reviewed: { delete: "deleting" },
+  reviewed: { open: "readingReviewed", delete: "deleting" },
+  readingReviewed: { close: "reviewed", delete: "deleting" },
   rejected: { interrupt: "cleanupFailed", cleanup: "removed" },
   deleting: { interrupt: "cleanupFailed", cleanup: "removed" },
   cleanupFailed: { cleanup: "removed" },
@@ -55,7 +57,7 @@ export function updateClinicalRehearsal(state: State, action: Action): State {
     if (state.viewer === action.switchTo) return state;
     return {
       viewer: action.switchTo,
-      stage: state.stage === "reviewing" ? "ready" : state.stage,
+      stage: transitions[state.stage].close ?? state.stage,
     };
   }
   if (state.viewer !== "owner") return state;

@@ -24,6 +24,14 @@ test("scan and owner review are separate and changing accounts closes the revisi
     const reviewed = step(step(back, "open"), "confirm");
     assert.equal(reviewed.stage, "reviewed");
     assert.equal(step(reviewed, "confirm"), reviewed);
+    const reopened = step(reviewed, "open");
+    assert.equal(reopened.stage, "readingReviewed");
+    assert.equal(step(reopened, "confirm"), reopened);
+    assert.deepEqual(step(reopened, "close"), reviewed);
+    const switched = step(reopened, { switchTo });
+    assert.equal(step(switched, "open"), switched);
+    assert.deepEqual(step(switched, { switchTo: "owner" }), reviewed);
+    assert.equal(step(reopened, "delete").stage, "deleting");
   }
 });
 
