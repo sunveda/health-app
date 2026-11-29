@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #60](https://github.com/sunveda/health-app/pull/60) extends the S9 [web expense walkthrough](expense-preview.md#web-walkthrough). Reviewers can correct a synthetic payment and reimbursement together, then acknowledge the recalculated preview. Changes last for the page visit.
+
 - [PR #59](https://github.com/sunveda/health-app/pull/59) adds [web expense acceptance checks](development.md#web-expense-preview-and-browser-checks) that compare all ten rendered Japanese scenarios with the native fixture catalog and exercise reload during an edited preview.
 
 - [Web expense review draft](https://github.com/sunveda/health-app/pull/58) brings the ten S9 cases into a local Japanese Next.js portal. See the [web walkthrough](expense-preview.md#web-walkthrough) for fixture editing and confirmation. Identity, clinical upload and real export remain pending.

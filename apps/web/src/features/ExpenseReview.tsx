@@ -17,6 +17,79 @@ const destination = "このブラウザの画面";
 const notice =
   "架空の明細と仮の判定ルールを使った操作例です。税務申告には使用できません。";
 
+const errors = {
+  amount:
+    "支払額と補填額は、−9,007,199,254,740,991円から9,007,199,254,740,991円までの整数を区切り記号なしで入力してください。",
+  subtotal:
+    "合計が計算できる範囲を超えています。明細の金額を確認してください。",
+};
+
+function AmountEditor({
+  line,
+  error,
+  onApply,
+  onCancel,
+}: {
+  line: NamedExpenseCase["lines"][number];
+  error?: keyof typeof errors;
+  onApply: (paid: string, reimbursed: string) => void;
+  onCancel: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  useEffect(() => {
+    const node = dialog.current;
+    node?.showModal();
+    return () => node?.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        onCancel();
+      }}
+    >
+      <h2 id={title}>サンプルの金額を編集</h2>
+      <p>{line.id}</p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          onApply(String(data.get("paid")), String(data.get("reimbursed")));
+        }}
+      >
+        <label className="amount-input">
+          支払額（円）
+          <input
+            name="paid"
+            autoComplete="off"
+            inputMode="numeric"
+            defaultValue={line.amountJpy}
+          />
+        </label>
+        <label className="amount-input">
+          補填額（円）
+          <input
+            name="reimbursed"
+            autoComplete="off"
+            inputMode="numeric"
+            defaultValue={line.reimbursedJpy}
+          />
+        </label>
+        {error && <p role="alert">{errors[error]}</p>}
+        <button type="submit" className="primary">
+          金額を反映
+        </button>{" "}
+        <button type="button" className="secondary" onClick={onCancel}>
+          キャンセル
+        </button>
+      </form>
+    </dialog>
+  );
+}
+
 export function ExpenseReview({
   cases,
 }: {
@@ -61,6 +134,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
   });
   const dialog = useRef<HTMLDialogElement>(null);
   const acknowledgement = useRef<HTMLInputElement>(null);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
   const titleId = useId();
   const preview = evaluateSyntheticPreview(state.scenario);
   const ready = preview.calculationStatus === "ready_for_export";
@@ -69,6 +143,15 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
     if (state.step === "preview" && dialog.current && !dialog.current.open)
       dialog.current.showModal();
   }, [state.step]);
+  useEffect(() => {
+    if (!state.editingId && editTrigger.current) {
+      editTrigger.current.focus();
+      editTrigger.current = null;
+    }
+  }, [state.editingId]);
+  const editing = state.scenario.lines.find(
+    (line) => line.id === state.editingId,
+  );
   const included = preview.lines.filter(
     (line) => line.disposition === "included",
   );
@@ -115,6 +198,17 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
                 <dd>{yen.format(line.eligibleAmountJpy)}</dd>
               </div>
             </dl>
+            <button
+              className="secondary"
+              type="button"
+              aria-label={`金額を編集（${line.lineId}）`}
+              onClick={(event) => {
+                editTrigger.current = event.currentTarget;
+                dispatch({ type: "editAmounts", id: line.lineId });
+              }}
+            >
+              金額を編集
+            </button>
             <label className="check">
               <input
                 type="checkbox"
@@ -134,6 +228,17 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
           </article>
         ))}
       </section>
+      {!editing && state.error && <p role="alert">{errors[state.error]}</p>}
+      {editing && (
+        <AmountEditor
+          line={editing}
+          error={state.error}
+          onApply={(paid, reimbursed) =>
+            dispatch({ type: "applyAmounts", paid, reimbursed })
+          }
+          onCancel={() => dispatch({ type: "cancel" })}
+        />
+      )}
       <section className="card">
         <h2>出力プレビュー</h2>
         <p>{notice}</p>

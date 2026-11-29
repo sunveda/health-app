@@ -31,6 +31,8 @@ corepack pnpm --filter @health-app/web dev
 
 Open `http://localhost:3000/expenses`. Choose **集計できる明細と要確認の明細** and mark line **SYNTH-LINE-005** as documented. The provisional ¥6,000 becomes ¥15,000. Acknowledge the fixture notice and open the preview to inspect the contributing lines. Editing a record, changing samples or closing the preview requires a fresh acknowledgement. Changes live only in the page. The displayed destination is the browser screen and the figures use placeholder rules.
 
+Choose **補填額が支払額を超える例** to correct an over-reimbursement. Open **金額を編集** on line **SYNTH-LINE-006**, keep the ¥10,000 payment, change the reimbursement from ¥15,000 to ¥3,000, and choose **金額を反映**. The reviewed amount becomes ¥7,000. Both fields accept whole yen in half-width or full-width digits. Cancelling restores the last applied amounts. Opening the editor clears a prior acknowledgement, and reloading restores the bundled sample.
+
 ### Native debug walkthrough
 
 Open **Expenses** in an iOS or Android debug build, select one of the ten Japanese samples and inspect its line amounts and reasons. Ready samples offer **注意事項を理解しました**, followed by **出力プレビューを表示**. The device preview lists the included lines. Closing it or returning to the case list clears acknowledgement. Review-required cases label the amount as a provisional subtotal. Empty cases explain why there are no details.

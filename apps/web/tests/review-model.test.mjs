@@ -63,3 +63,91 @@ test("all bundled scenarios expose only review inputs and require a ready case b
     );
   }
 });
+
+test("fixture amount edits are atomic and revoke acknowledgement even on cancellation", () => {
+  const scenario = expenseCases.find((s) =>
+    s.id.endsWith("documented-consultation"),
+  );
+  const acknowledged = updateReview(
+    { scenario, step: "review" },
+    { type: "acknowledge" },
+  );
+  const edit = updateReview(acknowledged, {
+    type: "editAmounts",
+    id: scenario.lines[0].id,
+  });
+  assert.equal(updateReview(edit, { type: "acknowledge" }), edit);
+  for (const paid of ["", " ", "12.1", "8e2", "１２x", "9007199254740992"]) {
+    const invalid = updateReview(edit, {
+      type: "applyAmounts",
+      paid,
+      reimbursed: "300",
+    });
+    assert.equal(invalid.error, "amount");
+    assert.equal(invalid.scenario, scenario);
+    assert.equal(invalid.editingId, scenario.lines[0].id);
+  }
+  assert.deepEqual(updateReview(edit, { type: "cancel" }), {
+    scenario,
+    step: "review",
+  });
+  const apply = (paid, reimbursed) =>
+    evaluateSyntheticPreview(
+      updateReview(edit, { type: "applyAmounts", paid, reimbursed }).scenario,
+    );
+  assert.equal(apply("１００００", "３０００").eligibleAmountJpy, 7000);
+  assert.equal(apply("10000", "10000").lines[0].disposition, "zero_net");
+  assert.equal(
+    apply("10000", "12000").lines[0].reviewReason,
+    "over_reimbursed",
+  );
+  assert.equal(apply("−１０", "0").lines[0].reviewReason, "negative_amount");
+  assert.equal(apply("−０", "-0").lines[0].amountJpy, 0);
+  assert.equal(scenario.lines[0].amountJpy, 15000);
+});
+
+test("an unrepresentable sum retains the last reviewed values for amount and documentation edits", () => {
+  const scenario = expenseCases.find((s) =>
+    s.id.endsWith("mixed-documented-and-review"),
+  );
+  const [first, second] = scenario.lines;
+  const edit = updateReview(
+    { scenario, step: "review" },
+    { type: "editAmounts", id: first.id },
+  );
+  const large = updateReview(edit, {
+    type: "applyAmounts",
+    paid: String(Number.MAX_SAFE_INTEGER),
+    reimbursed: "0",
+  });
+  const documentation = updateReview(large, {
+    type: "document",
+    id: second.id,
+    documented: true,
+  });
+  assert.equal(documentation.error, "subtotal");
+  assert.equal(documentation.scenario, large.scenario);
+  const documented = updateReview(
+    { scenario, step: "review" },
+    { type: "document", id: second.id, documented: true },
+  );
+  const edited = updateReview(documented, {
+    type: "editAmounts",
+    id: first.id,
+  });
+  const overflow = updateReview(edited, {
+    type: "applyAmounts",
+    paid: String(Number.MAX_SAFE_INTEGER),
+    reimbursed: "0",
+  });
+  assert.equal(overflow.error, "subtotal");
+  assert.equal(overflow.scenario, documented.scenario);
+  assert.deepEqual(
+    updateReview(overflow, {
+      type: "applyAmounts",
+      paid: "8000",
+      reimbursed: "0",
+    }).scenario.lines.map((l) => l.amountJpy),
+    [8000, 9000],
+  );
+});

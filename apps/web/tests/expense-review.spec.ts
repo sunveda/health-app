@@ -150,3 +150,60 @@ test("reload discards an open edited preview and requires a new acknowledgement"
   );
   await expect(acknowledgement).toHaveCount(0);
 });
+
+test("corrects an over-reimbursed sample, discards uncommitted yen, and resets on reload", async ({
+  page,
+}) => {
+  await page.goto("/expenses");
+  const sample = "SYNTH-CASE-over-reimbursed";
+  const choose = page.getByRole("combobox");
+  await choose.selectOption(sample);
+  const result = page.getByRole("region", { name: "集計結果" });
+  const edit = page.getByRole("button", {
+    name: "金額を編集（SYNTH-LINE-006）",
+  });
+  const editor = page.getByRole("dialog", { name: "サンプルの金額を編集" });
+  const paid = editor.getByLabel("支払額（円）");
+  const reimbursed = editor.getByLabel("補填額（円）");
+  const submit = editor.getByRole("button", { name: "金額を反映" });
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  const open = page.getByRole("button", { name: "出力プレビューを表示" });
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await edit.click();
+  await expect(paid).toHaveValue("10000");
+  await expect(reimbursed).toHaveValue("15000");
+  await paid.fill("");
+  await submit.click();
+  await expect(editor.getByRole("alert")).toBeVisible();
+  await expect(result).toContainText("暫定小計");
+  await paid.fill("１００００");
+  await reimbursed.fill("３０００");
+  await submit.click();
+  await expect(editor).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  await expect(result).toContainText("7,000");
+  await expect(open).toBeDisabled();
+  await ack.check();
+  await edit.click();
+  await paid.fill("90000");
+  await page.keyboard.press("Escape");
+  await expect(result).toContainText("7,000");
+  await expect(ack).not.toBeChecked();
+  await ack.check();
+  await open.click();
+  const preview = page.getByRole("dialog", { name: "出力プレビュー（見本）" });
+  await expect(preview.getByRole("listitem")).toContainText("7,000");
+  await preview.getByRole("button", { name: "プレビューを閉じる" }).click();
+  await edit.click();
+  await reimbursed.fill("10000");
+  await submit.click();
+  await expect(result).toContainText("対象となる金額がありません");
+  await expect(ack).toHaveCount(0);
+  expect(requests).toEqual([]);
+  await page.reload();
+  await choose.selectOption(sample);
+  await expect(result).toContainText("暫定小計");
+  await edit.click();
+  await expect(reimbursed).toHaveValue("15000");
+});
