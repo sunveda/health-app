@@ -1,0 +1,31 @@
+# Expense preview and export confirmation
+
+S9 draft for product review, 2026-11-29. The current Expenses stage uses synthetic records and engineering placeholder rules. Its amounts illustrate the interface. A resident-facing deduction calculator would need reviewed rules, their effective tax years, sources and Japanese copy before release. [Domain package](../packages/domain/README.md) · [Expenses screen](mvp-screens.md)
+
+## What a preview shows
+
+Show the selected year, the result status, the contributing lines and their net amounts in integer yen. When a line requires review, show the reason next to that line if the information is available. The current engine returns case-wide reasons and contributing line IDs. A client with only that result must show reasons at the case level until a reviewed detail contract identifies the affected lines. Never guess which line produced a reason.
+
+| Synthetic 2024 case | Preview | Available action |
+| --- | --- | --- |
+| `SYNTH-CASE-documented-consultation` | ¥15,000 paid less ¥3,000 reimbursed gives ¥12,000 on line `SYNTH-LINE-001`. Status is `ready_for_export`. | Review the calculation. After the explanatory notice is acknowledged, the shell may show its export-preview placeholder. |
+| `SYNTH-CASE-mixed-documented-and-review` | ¥6,000 from `SYNTH-LINE-004` contributes to the subtotal. Status is `review_required` because documentation is missing elsewhere in the case. | Explain why the subtotal is provisional and keep export confirmation unavailable. |
+| `SYNTH-CASE-over-reimbursed` | ¥0 with `review_required`. The reimbursement exceeds the amount paid. | Ask the user to review the figures. In the fixture demo they can select another case. |
+| `SYNTH-CASE-empty` | ¥0 with `not_available`. The case contains no lines. | Show the empty state. |
+| `SYNTH-CASE-ineligible-does-not-block` | ¥20,000 from `SYNTH-LINE-010` contributes. The excluded line creates no review reason under the fixture rules. | Show the included line and distinguish the excluded line in the details. |
+
+The portal summary carries only the year, an integer amount and a status. For example, zero can mean either an empty case or an unresolved one. Preserve the status when displaying the amount. Detailed evidence requires its own resource before web, iOS or Android can promise a line-level explanation. [Executable cases](../packages/domain/fixtures/medical-expenses.json) · [Portal schema](../packages/contracts/schemas/portal.json) · [Contract expansion plan](contract-expansion-plan.md)
+
+## Proposed confirmation flow
+
+1. Opening Expenses or recalculating shows a preview. These actions produce no file, share sheet or external request to a tax service.
+2. For a ready case, show the year, included lines, amount, rules version and intended destination before asking for confirmation. Acknowledging the synthetic preview notice only enables viewing the placeholder. Generating a shareable artifact requires a separate, deliberate action once the export stage exists.
+3. Bind confirmation to the signed-in user, year, reviewed input revision, rules version and destination. An edit to the inputs, a change of year or destination, a rules update, or a session change invalidates the old preview. Show the revised details and request a fresh confirmation.
+4. If the user cancels, return to their expense details. If confirmation succeeds but its response is lost, a retry for the same confirmed preview returns the prior outcome. A failure keeps the status visible and allows a retry without creating a duplicate export. If a delivery outcome is unknown, resolve that attempt before offering to send again.
+5. Keep amounts, payees, receipts, line narratives and exported contents out of telemetry. A summary visible to one signed-in resident must disappear on sign-out. The current fixture demonstration requires no clinical upload or identity claim.
+
+## Acceptance before enabling export
+
+On each supported client, exercise an empty case, an unresolved zero, a positive subtotal under review and a ready case. Verify status, amount, line IDs and reasons against the shared fixtures. Open, acknowledge and dismiss the preview and confirm that no artifact or transmission results. For an eventual export adapter, also exercise editing after preview, changing accounts, cancelling confirmation and retrying after a lost response. A stale or cross-account confirmation must never release a file. Verify separately that an eligible retry yields at most one artifact or delivery for the reviewed destination.
+
+Product question Q7 leaves the destination open. The owner must choose local file generation or a specific service handoff and define the fields, retention and deletion behavior for that destination. Product and tax reviewers must approve rule provenance and user-facing wording before the synthetic calculations can be used with real records. [Product decisions](product-spec.md) · [Planned export contracts](architecture/api-contracts.md) · [Privacy baseline](privacy-baseline.md)
