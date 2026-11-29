@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #67](https://github.com/sunveda/health-app/pull/67) makes the seven [S8 clinical acceptance scenarios](clinical-baseline.md#run-the-offline-acceptance-exercise) executable with synthetic accounts and metadata. The local trace shows when a previously issued review handle closes during deletion and simulated restore.
+
 - [PR #45](https://github.com/sunveda/health-app/pull/45) drafts the [S8 document lifecycle and acceptance scenarios](clinical-baseline.md) for quarantine, owner review and deletion. Scan service, upload limits and retention are open.
 
 - [PR #44](https://github.com/sunveda/health-app/pull/44) drafts [S7 consent and acceptance cases](wellness-baseline.md) for steps and heart rate, including empty HealthKit reads and revoked Health Connect grants. The device adapters remain stubs pending review.
