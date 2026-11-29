@@ -374,3 +374,67 @@ test("removes and restores reviewed lines in source order with a fresh acknowled
   await expect(undo).toHaveCount(0);
   await expect(page.getByRole("article")).toHaveCount(2);
 });
+
+test("navigates from a provisional subtotal to each outstanding correction", async ({
+  page,
+}) => {
+  await page.goto("/expenses");
+  await page
+    .getByLabel("サンプルを選択")
+    .selectOption("SYNTH-CASE-mixed-documented-and-review");
+  await page.getByRole("button", { name: "サンプル明細を追加" }).click();
+  const editor = page.getByRole("dialog");
+  await editor.getByLabel("支払額（円）").fill("-100");
+  await editor.getByLabel("補填額（円）").fill("200");
+  await editor.getByRole("button", { name: "明細を追加", exact: true }).click();
+
+  const list = page.getByRole("list", { name: "要確認の明細" });
+  const shortcuts = list.getByRole("button");
+  const first = "SYNTH-LINE-005";
+  const added = "SYNTH-LINE-WEB-3";
+  await expect(shortcuts).toHaveText([
+    first + " の記録を確認",
+    added + " の金額を確認",
+  ]);
+  await shortcuts.first().focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByLabel("サンプルの記録あり（" + first + "）"),
+  ).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(shortcuts).toHaveCount(1);
+
+  const editAmounts = page.getByRole("button", {
+    name: "金額を編集（" + added + "）",
+  });
+  for (const [shortcut, paid] of [
+    ["金額を確認", "100"],
+    ["補填額を確認", "300"],
+  ]) {
+    await list.getByRole("button", { name: added + " の" + shortcut }).click();
+    await expect(editAmounts).toBeFocused();
+    await page.keyboard.press("Enter");
+    await editor.getByLabel("支払額（円）").fill(paid);
+    await editor.getByRole("button", { name: "金額を反映" }).click();
+  }
+  await list.getByRole("button", { name: added + " の区分を確認" }).click();
+  const category = page.getByLabel("サンプルの区分（" + added + "）");
+  await expect(category).toBeFocused();
+  await expect(category).toHaveAccessibleDescription(/区分を確認してください/);
+  await category.selectOption("consultation");
+  await list.getByRole("button", { name: added + " の記録を確認" }).click();
+  await expect(
+    page.getByLabel("サンプルの記録あり（" + added + "）"),
+  ).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(list).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "集計結果" })).toContainText(
+    "15,100",
+  );
+  await expect(
+    page.getByRole("checkbox", { name: "注意事項を理解しました" }),
+  ).not.toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "出力プレビューを表示" }),
+  ).toBeDisabled();
+});

@@ -25,6 +25,13 @@ const errors = {
     "合計が計算できる範囲を超えています。明細の金額を確認してください。",
 };
 
+const correctionTargets = {
+  negative_amount: { control: "amount", action: "金額を確認" },
+  over_reimbursed: { control: "amount", action: "補填額を確認" },
+  unknown_category: { control: "category", action: "区分を確認" },
+  undocumented: { control: "document", action: "記録を確認" },
+} as const;
+
 function ExpenseLineEditor({
   line,
   error,
@@ -175,6 +182,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const titleId = useId();
   const removalId = useId();
+  const linePrefix = useId();
   const focusAfterRemoval = useRef<string | null>(null);
   useEffect(() => {
     if (focusAfterRemoval.current) {
@@ -206,6 +214,9 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
     editor?.kind === "amounts"
       ? state.scenario.lines.find((line) => line.id === editor.id)
       : undefined;
+  const unresolved = preview.lines.flatMap(({ lineId, reviewReason }) =>
+    reviewReason ? [{ lineId, ...correctionTargets[reviewReason] }] : [],
+  );
   const included = preview.lines.filter(
     (line) => line.disposition === "included",
   );
@@ -225,6 +236,24 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
             {labels.status[preview.calculationStatus]}
           </p>
         </div>
+        {unresolved.length > 0 && (
+          <ul className="corrections" aria-label="要確認の明細">
+            {unresolved.map(({ lineId, control, action }) => (
+              <li key={lineId}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    document
+                      .getElementById(linePrefix + lineId + control)
+                      ?.focus()
+                  }
+                >
+                  {lineId} の{action}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section className="card">
         <h2>明細</h2>
@@ -234,7 +263,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
         {preview.lines.map((line, i) => (
           <article className="line" key={line.lineId}>
             <h3>{line.lineId}</h3>
-            <p>
+            <p id={linePrefix + line.lineId + "reason"}>
               {labels.disposition[line.disposition]}
               {line.reviewReason && ` · ${labels.reason[line.reviewReason]}`}
             </p>
@@ -255,6 +284,8 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
             <label className="case-select">
               サンプルの区分
               <select
+                id={linePrefix + line.lineId + "category"}
+                aria-describedby={linePrefix + line.lineId + "reason"}
                 aria-label={`サンプルの区分（${line.lineId}）`}
                 autoComplete="off"
                 value={
@@ -279,6 +310,8 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
             <button
               className="secondary"
               type="button"
+              id={linePrefix + line.lineId + "amount"}
+              aria-describedby={linePrefix + line.lineId + "reason"}
               aria-label={`金額を編集（${line.lineId}）`}
               onClick={(event) => {
                 editTrigger.current = event.currentTarget;
@@ -303,6 +336,8 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
               <input
                 type="checkbox"
                 autoComplete="off"
+                id={linePrefix + line.lineId + "document"}
+                aria-describedby={linePrefix + line.lineId + "reason"}
                 aria-label={`サンプルの記録あり（${line.lineId}）`}
                 checked={state.scenario.lines[i].documented}
                 onChange={(e) =>
