@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #61](https://github.com/sunveda/health-app/pull/61) lets web reviewers correct the category on a synthetic expense line and inspect its recalculated contribution in the [S9 walkthrough](expense-preview.md#web-walkthrough).
+
 - [PR #60](https://github.com/sunveda/health-app/pull/60) extends the S9 [web expense walkthrough](expense-preview.md#web-walkthrough). Reviewers can correct a synthetic payment and reimbursement together, then acknowledge the recalculated preview. Changes last for the page visit.
 
 - [PR #59](https://github.com/sunveda/health-app/pull/59) adds [web expense acceptance checks](development.md#web-expense-preview-and-browser-checks) that compare all ten rendered Japanese scenarios with the native fixture catalog and exercise reload during an edited preview.

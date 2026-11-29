@@ -23,6 +23,26 @@ test("matches the complete Python preview for every fixture and edited line", ()
       ),
     })),
   ]);
+  const rules = JSON.parse(
+    readFileSync(new URL("synthetic-expense-rules.json", domain), "utf8"),
+  );
+  const labels = JSON.parse(
+    readFileSync(new URL("synthetic-expense-labels-ja.json", domain), "utf8"),
+  );
+  assert.deepEqual(
+    Object.keys(labels.category).sort(),
+    [
+      ...rules.eligibleCategories,
+      ...rules.ineligibleCategories,
+      "unspecified_fixture_bucket",
+    ].sort(),
+  );
+  for (const category of Object.keys(labels.category)) {
+    cases.push({
+      ...mixed,
+      lines: mixed.lines.map((line) => ({ ...line, category })),
+    });
+  }
   // Combine validation failures on a single line to exercise the reference rule precedence.
   for (const [amountJpy, reimbursedJpy] of [
     [-1, 2],

@@ -15,5 +15,14 @@
     "unknown_category": "区分を確認してください",
     "negative_amount": "負の金額を確認してください",
     "over_reimbursed": "補填額が支払額を超えています"
+  },
+  "category": {
+    "unspecified_fixture_bucket": "未分類（要確認）",
+    "consultation": "診察",
+    "prescription": "処方薬",
+    "inpatient": "入院",
+    "dental_treatment": "歯科治療",
+    "otc_supplement": "市販のサプリメント",
+    "cosmetic": "美容目的の施術"
   }
 }

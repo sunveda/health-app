@@ -1,7 +1,10 @@
 import {
   evaluateSyntheticPreview,
   type SyntheticExpenseCase,
+  type SyntheticExpenseLine,
 } from "@health-app/expense-domain/synthetic-expense-preview";
+
+import labels from "@health-app/expense-domain/synthetic-labels-ja.json" with { type: "json" };
 
 export interface ReviewState {
   readonly scenario: SyntheticExpenseCase;
@@ -11,6 +14,7 @@ export interface ReviewState {
 }
 export type ReviewAction =
   | { type: "document"; id: string; documented: boolean }
+  | { type: "category"; id: string; category: string }
   | { type: "editAmounts"; id: string }
   | { type: "applyAmounts"; paid: string; reimbursed: string }
   | { type: "acknowledge" | "open" | "cancel" };
@@ -43,7 +47,11 @@ export function updateReview(
       return state;
     return { scenario, step: "review", editingId: action.id };
   }
-  if (action.type === "applyAmounts" || action.type === "document") {
+  if (
+    action.type === "applyAmounts" ||
+    action.type === "document" ||
+    action.type === "category"
+  ) {
     let lines: SyntheticExpenseCase["lines"];
     if (action.type === "applyAmounts") {
       if (!editingId) return state;
@@ -57,10 +65,20 @@ export function updateReview(
     } else {
       if (editingId || step === "preview") return state;
       const line = scenario.lines.find((item) => item.id === action.id);
-      if (!line || line.documented === action.documented) return state;
-      lines = scenario.lines.map((item) =>
-        item === line ? { ...item, documented: action.documented } : item,
-      );
+      if (!line) return state;
+      let updated: SyntheticExpenseLine;
+      if (action.type === "category") {
+        if (
+          !Object.hasOwn(labels.category, action.category) ||
+          line.category === action.category
+        )
+          return state;
+        updated = { ...line, category: action.category };
+      } else {
+        if (line.documented === action.documented) return state;
+        updated = { ...line, documented: action.documented };
+      }
+      lines = scenario.lines.map((item) => (item === line ? updated : item));
     }
     const updated = { ...scenario, lines };
     try {

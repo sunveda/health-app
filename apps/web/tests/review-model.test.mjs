@@ -151,3 +151,44 @@ test("an unrepresentable sum retains the last reviewed values for amount and doc
     [8000, 9000],
   );
 });
+
+test("category changes preserve other evidence and reject unknown choices or unsafe subtotals", () => {
+  const scenario = expenseCases.find((s) =>
+    s.id.endsWith("mixed-documented-and-review"),
+  );
+  const state = { scenario, step: "review" };
+  const line = scenario.lines[1];
+  const change = (category) => ({ type: "category", id: line.id, category });
+  for (const invalid of ["", "custom", "constructor"])
+    assert.equal(updateReview(state, change(invalid)), state);
+  for (const blocked of [
+    { ...state, step: "preview" },
+    { ...state, editingId: line.id },
+  ])
+    assert.equal(updateReview(blocked, change("inpatient")), blocked);
+  const next = updateReview(state, change("inpatient"));
+  assert.deepEqual(next.scenario.lines[1], { ...line, category: "inpatient" });
+  assert.equal(next.scenario.lines[0], scenario.lines[0]);
+  assert.equal(
+    evaluateSyntheticPreview(next.scenario).lines[1].reviewReason,
+    "undocumented",
+  );
+  const atLimit = {
+    step: "acknowledged",
+    scenario: {
+      ...scenario,
+      lines: [
+        {
+          ...scenario.lines[0],
+          amountJpy: Number.MAX_SAFE_INTEGER,
+          reimbursedJpy: 0,
+        },
+        { ...line, category: "cosmetic", documented: true },
+      ],
+    },
+  };
+  const rejected = updateReview(atLimit, change("consultation"));
+  assert.equal(rejected.error, "subtotal");
+  assert.equal(rejected.step, "review");
+  assert.equal(rejected.scenario, atLimit.scenario);
+});

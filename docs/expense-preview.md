@@ -33,6 +33,8 @@ Open `http://localhost:3000/expenses`. Choose **集計できる明細と要確�
 
 Choose **補填額が支払額を超える例** to correct an over-reimbursement. Open **金額を編集** on line **SYNTH-LINE-006**, keep the ¥10,000 payment, change the reimbursement from ¥15,000 to ¥3,000, and choose **金額を反映**. The reviewed amount becomes ¥7,000. Both fields accept whole yen in half-width or full-width digits. Cancelling restores the last applied amounts. Opening the editor clears a prior acknowledgement, and reloading restores the bundled sample.
 
+Choose **区分を確認する例** and change **サンプルの区分** on line **SYNTH-LINE-007** from **未分類（要確認）** to **診察**. The synthetic subtotal becomes ¥2,500. Selecting **市販のサプリメント** excludes that line under the sample rules. Each category change requires a fresh acknowledgement, including changes that keep the same total. Reopening the sample restores its original category.
+
 ### Native debug walkthrough
 
 Open **Expenses** in an iOS or Android debug build, select one of the ten Japanese samples and inspect its line amounts and reasons. Ready samples offer **注意事項を理解しました**, followed by **出力プレビューを表示**. The device preview lists the included lines. Closing it or returning to the case list clears acknowledgement. Review-required cases label the amount as a provisional subtotal. Empty cases explain why there are no details.
