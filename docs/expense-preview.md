@@ -51,7 +51,21 @@ python3 -m unittest discover -s packages/domain -p 'test_export_confirmation.py'
 | Change accounts while the outcome is unknown | The other account cannot resolve the first receipt. The original account can recover it after a fresh review. |
 | Lose the request before delivery, or receive an explicit rejection | An authoritative lookup that finds no delivery allows a retry. A definite rejection also permits retry. One successful receipt results. |
 
-The test double keeps synthetic account labels, reviewed revisions and receipt markers in process memory. A receipt marker stands in for one successful delivery. Q7 remains open. Device lifecycle, durable recovery across restarts, concurrent requests and the chosen destination still require verification against the eventual adapter.
+The six session examples use fresh in-memory stores. For restart checks, the fixture opens two separate temporary SQLite databases. One records the reviewed binding and pending attempt before dispatch. The other represents the destination and commits a synthetic receipt independently. Preview selection, sign-in and acknowledgement start over after every process exit.
+
+## Rehearse a lost response across restarts
+
+Run the Japanese walkthrough twice with the same empty temporary directory. The command uses the documented consultation fixture by default.
+
+```sh
+recovery_dir="$(mktemp -d)"
+python3 packages/domain/fixtures.py --rehearse-recovery "$recovery_dir"
+python3 packages/domain/fixtures.py --rehearse-recovery "$recovery_dir"
+```
+
+On the first run, enter `a` to acknowledge the displayed case, then `l` to simulate losing the response after the dummy destination accepts it. The session exits. On the second run, review the details again and enter `a`, then `s`. The pending attempt asks for lookup. Enter `r` to recover the original synthetic receipt, then `q` to leave. The two fixture databases remain in the temporary directory for another rehearsal. Use a fresh directory to start a separate example.
+
+Run the restart acceptance checks with `python3 -m unittest discover -s packages/domain -p 'test_export_restart.py' -v`. The tests terminate the client immediately before delivery, after the destination commits and after the local receipt commits. They check lookup before retry, isolation of the original account and reviewed revision, one receipt across two confirming clients, and the terminal walkthrough. A missing or mismatched destination database blocks the rehearsal until the original pair is restored. The receipt stands in for one delivery to a local test double. Device lifecycle, production storage, and the selected export adapter still need their own acceptance checks.
 
 ## Acceptance before enabling export
 
