@@ -160,6 +160,38 @@ class ExportRestartTests(unittest.TestCase):
             with open_exercise(Path(directory)) as flow:
                 self.assertEqual(flow.destination.calls, 1)
 
+    def test_terminal_two_residents_recover_only_their_own_receipt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertIn("送信結果は未確認", self.run_walkthrough(directory, "a\nl\n"))
+            switched = self.run_walkthrough(
+                directory, "a\nr\ns\nx\nr\ns\n1\na\nr\ns\nq\n", "--resident", "B"
+            )
+            before_logout, rest = switched.split("ログアウトしました。")
+            signed_out, back_as_a = rest.split("現在の架空の利用者：A")
+            self.assertIn("現在の架空の利用者：B", before_logout)
+            self.assertIn("照会が必要な送信はありません", before_logout)
+            self.assertIn("SYNTH-RECEIPT-2", before_logout)
+            self.assertNotIn("SYNTH-RECEIPT-1", before_logout)
+            self.assertNotIn("SYNTH-RECEIPT", signed_out)
+            self.assertEqual(signed_out.count("利用者を選択してください"), 2)
+            self.assertIn("注意事項を理解しました", back_as_a)
+            self.assertEqual(back_as_a.count("SYNTH-RECEIPT-1"), 2)
+            self.assertNotIn("SYNTH-RECEIPT-2", back_as_a)
+            with open_exercise(Path(directory)) as flow:
+                self.assertEqual(flow.destination.calls, 2)
+                self.assertEqual(flow.destination.receipt_count, 2)
+
+    def test_terminal_switch_requires_new_acknowledgement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for command in ("s", "r"):
+                output = self.run_walkthrough(directory, f"x\n2\na\ns\nx\n1\n{command}\n", "--resident", "A")
+                returned = output.rsplit("現在の架空の利用者：A", 1)[1]
+                self.assertIn("注意事項を理解しました", returned)
+                self.assertNotIn("架空の受付番号", returned)
+            with open_exercise(Path(directory)) as flow:
+                self.assertEqual(flow.destination.calls, 1)
+                self.assertEqual(flow.destination.receipt_count, 1)
+
     def test_terminal_lost_request_unavailable_lookup_and_rejection(self):
         with tempfile.TemporaryDirectory() as directory:
             self.assertIn("送信結果は未確認", self.run_walkthrough(directory, "a\nb\n"))

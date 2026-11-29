@@ -183,57 +183,76 @@ def open_exercise(directory=None):
             yield ReviewExercise(local, FixtureDestination(remote))
 
 
-def rehearse_recovery(directory, case_id):
+def rehearse_recovery(directory, case_id, resident="A"):
     from expense_review import show_details
 
     case = CASES[case_id]
-    details = preview_case(case)
+    details = {**preview_case(case), "titleJa": case["titleJa"]}
     print("医療費の送信・復旧の練習です。架空の利用者と明細を使い、送信先もこの端末内で再現します。")
     with open_exercise(directory) as flow:
-        flow.change(subject="SYNTH-USER-A", case=case_id, year=case["taxYear"])
-        show_details({**details, "titleJa": case["titleJa"]}, "この端末の架空の送信先")
-        if details["calculationStatus"] != "ready_for_export":
-            return
-        preview = flow.open_preview()
-        if input("a 注意事項を理解しました / その他 終了 > ").strip().lower() != "a":
-            return
-        if not flow.acknowledge(preview):
-            return
-        print("q で終了し、同じディレクトリで再開できます。")
-        outcomes = {
-            "s": "delivered",
-            "l": "timeout_after_commit",
-            "b": "timeout_before_commit",
-            "f": "rejected",
-        }
-        while True:
-            command = input(
-                "s 送信を確認 / r 結果を照会 / q 終了\n"
-                "障害の練習：l 受付後に応答が消失して終了 / b 受付前に通信が途切れて終了 / "
-                "f 受付拒否 / u 照会先に接続できない > "
-            ).strip().lower()
-            if command == "q":
+        while resident:
+            flow.change(subject=f"SYNTH-USER-{resident}", case=case_id, year=case["taxYear"])
+            print(f"現在の架空の利用者：{resident}")
+            show_details(details, "この端末の架空の送信先")
+            if details["calculationStatus"] != "ready_for_export":
                 return
-            if command in ("r", "u"):
-                result = flow.resolve(preview, destination_available=command == "r")
-            elif command in outcomes:
-                result = flow.confirm(preview, outcomes[command])
-            else:
-                continue
-            if result == "unknown":
-                if command == "u":
-                    print("現在、架空の送信先に接続できません。")
-                print("送信結果は未確認です。再送信する前に結果を照会してください。")
-            elif result == "failed":
-                print("架空の送信先が受付を拒否しました。内容を確認してから再試行できます。")
-            elif result == "retry_allowed":
-                print("架空の送信先に記録はありません。内容を確認してから再試行できます。")
-            elif result == "superseded":
-                print("別の操作で送信状態が変わりました。内容をもう一度確認してください。")
+            preview = flow.open_preview()
+            command = input("a 注意事項を理解しました / x ログアウト / その他 終了 > ").strip().lower()
+            if command == "a" and flow.acknowledge(preview):
+                command = rehearse_delivery(flow, preview)
+            if command != "x":
                 return
-            elif result == "blocked":
-                print("照会が必要な送信はありません。")
-            else:
-                print(f"架空の受付番号 {result}")
-            if command in ("l", "b"):
-                return
+            flow.change(subject="")
+            print("ログアウトしました。")
+            resident = select_fixture_resident()
+
+
+def select_fixture_resident():
+    while True:
+        choice = input("1 架空の利用者A / 2 架空の利用者B / q 終了 > ").strip().lower()
+        if choice == "q":
+            return None
+        if choice in ("1", "2"):
+            return {"1": "A", "2": "B"}[choice]
+        print("利用者を選択してください。")
+
+
+def rehearse_delivery(flow, preview):
+    print("q で終了し、同じディレクトリで再開できます。")
+    outcomes = {
+        "s": "delivered",
+        "l": "timeout_after_commit",
+        "b": "timeout_before_commit",
+        "f": "rejected",
+    }
+    while True:
+        command = input(
+            "s 送信を確認 / r 結果を照会 / x ログアウト / q 終了\n"
+            "障害の練習：l 受付後に応答が消失して終了 / b 受付前に通信が途切れて終了 / "
+            "f 受付拒否 / u 照会先に接続できない > "
+        ).strip().lower()
+        if command in ("q", "x"):
+            return command
+        if command in ("r", "u"):
+            result = flow.resolve(preview, destination_available=command == "r")
+        elif command in outcomes:
+            result = flow.confirm(preview, outcomes[command])
+        else:
+            continue
+        if result == "unknown":
+            if command == "u":
+                print("現在、架空の送信先に接続できません。")
+            print("送信結果は未確認です。再送信する前に結果を照会してください。")
+        elif result == "failed":
+            print("架空の送信先が受付を拒否しました。内容を確認してから再試行できます。")
+        elif result == "retry_allowed":
+            print("架空の送信先に記録はありません。内容を確認してから再試行できます。")
+        elif result == "superseded":
+            print("別の操作で送信状態が変わりました。内容をもう一度確認してください。")
+            return
+        elif result == "blocked":
+            print("照会が必要な送信はありません。")
+        else:
+            print(f"架空の受付番号 {result}")
+        if command in ("l", "b"):
+            return
