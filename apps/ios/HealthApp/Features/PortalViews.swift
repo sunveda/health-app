@@ -44,6 +44,13 @@ struct HealthView: View {
 
         NavigationStack {
             List {
+                #if DEBUG
+                Section {
+                    NavigationLink("健康データの読み取り（見本）") { WellnessSampleView() }
+                        .accessibilityIdentifier("wellness-sample-entry")
+                }
+                #endif
+
                 Section("Connected sources") {
                     HealthSourceRow(
                         title: "Apple Health",

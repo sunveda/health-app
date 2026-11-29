@@ -81,6 +81,15 @@ In **Android：歩数のみ許可**, open 心拍数の利用目的 and choose �
 
 The prototype runs offline. All observations and permission changes are synthetic and live only in the page.
 
+### Rehearse the native debug screens
+
+In a debug build, open **Health → 健康データの読み取り（見本）**. The dates and values come from the offline walkthrough. Opening a purpose and closing it leaves the records unread.
+
+- **iOS** — select 記録なし or 読み取り共有なし, open 歩数の利用目的, then choose 架空の歩数を表示. Both scenarios show the same empty result. With 一部の期間のみ, the steps result shows the recorded zero on November 2 and 600 steps on November 3. The heart-rate result shows only November 3.
+- **Android** — start with 歩数のみ許可 and open the heart-rate purpose. Reading offers a simulated heart-rate grant. You can dismiss it, grant only that metric, and explicitly read again. Interrupting a displayed read clears the records for that metric. Return to the scenario screen to try the other metric. Choosing a starting scenario or reopening the walkthrough resets simulated grants.
+
+The debug screens use in-memory examples. Shipping builds keep the existing adapter status screen. Native device access and backend sync remain pending S7 review.
+
 ### What the platform can establish
 
 | Observation | Expected presentation and behavior |

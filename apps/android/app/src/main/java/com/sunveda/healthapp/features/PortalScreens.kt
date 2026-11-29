@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,14 +32,19 @@ fun HomeScreen(dependencies: PlatformDependencies, modifier: Modifier = Modifier
 }
 
 @Composable
-fun HealthScreen(dependencies: PlatformDependencies, modifier: Modifier = Modifier) {
+internal fun HealthStatusScreen(
+    dependencies: PlatformDependencies,
+    modifier: Modifier,
+    sampleEntry: @Composable () -> Unit = {},
+) {
     val snapshot = dependencies.healthDataSource.capabilitySnapshot()
     Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Health", style = MaterialTheme.typography.headlineMedium)
+        sampleEntry()
         Text(
             text = "Health data source: ${snapshot.availability.toDisplayLabel()}",
             modifier = Modifier.padding(top = 12.dp),
