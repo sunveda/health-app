@@ -1,0 +1,127 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+
+function nativePurposes(path: string) {
+  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  return [...source.matchAll(/\bid\s*[:=]\s*"(purpose\.[a-z.-]+)"/g)]
+    .map((match) => match[1])
+    .sort();
+}
+
+test("Settings lists the same data purposes as both native registries", async ({
+  page,
+}) => {
+  const ios = nativePurposes("../../ios/HealthApp/Core/PrivacyBaseline.swift");
+  const android = nativePurposes(
+    "../../android/app/src/main/java/com/sunveda/healthapp/platform/PrivacyBaseline.kt",
+  );
+  expect(ios).toHaveLength(6);
+  expect(android).toEqual(ios);
+  await page.goto("/settings");
+  const registry = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "データの利用目的" }) });
+  const ids = await registry.locator("code").allTextContents();
+  expect(ids.sort()).toEqual(ios);
+  await expect(registry.getByRole("heading", { level: 3 })).toHaveCount(
+    ios.length,
+  );
+  await expect(
+    page.getByText("同意の記録", { exact: true }).locator("+ dd"),
+  ).toHaveText("未設定");
+  await expect(registry.locator("input, button, form")).toHaveCount(0);
+});
+
+test("Health and Expenses link to the matching purpose without requesting access", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = baseURL && new URL(baseURL).origin;
+  const unexpected: string[] = [];
+  page.on("filechooser", () => unexpected.push("filechooser"));
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      request.method() !== "GET" ||
+      url.origin !== origin ||
+      url.pathname.startsWith("/api/")
+    )
+      unexpected.push(`${request.method()} ${url.pathname}`);
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/health");
+  for (const [label, value] of [
+    ["端末の健康データ", "この端末では利用できません"],
+    ["読み取り許可", "未確認"],
+    ["読み取りが許可された項目", "なし"],
+    ["同期機能", "無効"],
+    ["同期の状態", "未設定"],
+    ["文書の取り込み", "未設定"],
+  ]) {
+    await expect(
+      page.getByText(label, { exact: true }).locator("+ dd"),
+    ).toHaveText(value);
+  }
+  for (const [route, label, purpose, title] of [
+    [
+      "/health",
+      "健康測定値の利用目的を確認",
+      "purpose.health.measurements-display",
+      "健康測定値の表示",
+    ],
+    [
+      "/health",
+      "臨床文書の利用目的を確認",
+      "purpose.clinical.document-review",
+      "臨床文書の確認",
+    ],
+    [
+      "/expenses",
+      "医療費の利用目的を確認",
+      "purpose.expenses.export-preview",
+      "医療費の集計と出力前の確認",
+    ],
+  ]) {
+    await page.goto(route);
+    const link = page.getByRole("link", { name: label });
+    await link.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`/settings#${purpose}`);
+    await expect(
+      page.getByRole("heading", { name: title, exact: true }),
+    ).toBeFocused();
+    await expect(
+      page.getByRole("link", { name: "設定", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  }
+  expect(unexpected).toEqual([]);
+});
+
+test("returning from the expense purpose starts a fresh review", async ({
+  page,
+}) => {
+  await page.goto("/expenses");
+  await page.getByRole("button", { name: "金額を編集" }).first().click();
+  await page.getByLabel("支払額（円）").fill("16000");
+  await page.getByRole("button", { name: "金額を反映" }).click();
+  const summary = page.getByRole("region", { name: "集計結果" });
+  await expect(summary).toContainText("13,000");
+  await page.getByRole("checkbox", { name: "注意事項を理解しました" }).check();
+  await page.getByRole("link", { name: "医療費の利用目的を確認" }).click();
+  await expect(
+    page.getByRole("heading", { name: "医療費の集計と出力前の確認" }),
+  ).toBeFocused();
+  await page.goBack();
+  await expect(summary).toContainText("12,000");
+  await expect(
+    page.getByRole("checkbox", { name: "注意事項を理解しました" }),
+  ).not.toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "出力プレビューを表示" }),
+  ).toBeDisabled();
+});

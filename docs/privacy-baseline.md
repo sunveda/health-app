@@ -81,3 +81,9 @@ Identity remains blocked on IdP registration, official scopes, threat-model, and
 Wellness NotConfigured adapter notes (intended later read scopes, deferred kit wiring, feature flag) live in [`wellness-baseline.md`](wellness-baseline.md). Those stubs do not complete Wellness.
 
 Clinical NotConfigured upload/review notes (intended later pipeline stages, deferred picker and network wiring) live in [`clinical-baseline.md`](clinical-baseline.md). Those stubs do not complete Clinical.
+
+## Web purpose list
+
+Open **設定 → データの利用目的** to read the six planned uses in Japanese and see their engineering purpose IDs. The web browser tests check those IDs against both native registries. On **健康**, the measurement and clinical-document links move keyboard focus directly to their respective explanations. **医療費** links to the expense-preview purpose and explains that leaving the sample clears its edits.
+
+The Health tab shows the web adapter's availability, read permission, granted metrics, sync flag and sync status. Settings shows consent storage separately. These pages display the current configuration and the planned purposes. Visiting them records no consent decision and initiates no device read, upload or sync.

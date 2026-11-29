@@ -3,6 +3,7 @@ import type {
   ConsentStore,
   CrashReporter,
   HealthDataSource,
+  HealthCapabilitySnapshot,
   IdentitySession,
   NfcCapability,
   TelemetryPolicy,
@@ -11,11 +12,11 @@ import type {
 
 /** HealthKit / Health Connect are mobile-only. */
 export class UnavailableHealthDataSource implements HealthDataSource {
-  capabilitySnapshot() {
+  capabilitySnapshot(): HealthCapabilitySnapshot {
     return {
-      availability: "unavailable" as const,
-      permissionState: "not_determined" as const,
-      grantedReadScopes: [] as string[],
+      availability: "unavailable",
+      permissionState: "not_determined",
+      grantedReadScopes: [],
     };
   }
 }

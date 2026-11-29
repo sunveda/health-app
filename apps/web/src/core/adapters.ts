@@ -7,10 +7,12 @@ import type {
   SyncStatus,
 } from "./CapabilityStatus";
 
+export type WellnessReadScope = "steps" | "heartRate";
+
 export interface HealthCapabilitySnapshot {
   availability: CapabilityAvailability;
   permissionState: PermissionState;
-  grantedReadScopes: string[];
+  grantedReadScopes: WellnessReadScope[];
 }
 
 export interface HealthDataSource {
