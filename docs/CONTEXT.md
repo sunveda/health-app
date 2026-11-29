@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-30)
 
+- [Draft PR #72](https://github.com/sunveda/health-app/pull/72) adds the Settings data-deletion entry. Residents can rehearse interrupted cleanup on a reviewed sample. Live account and data deletion remain unavailable.
+
 - [Draft PR #71](https://github.com/sunveda/health-app/pull/71) adds a Japanese explanation of the blocked identity integration to Home and Settings. Residents can read both identity purposes before any provider is connected.
 
 - **2026-11-30 · S7 review prototype.** The offline Japanese walkthrough now exercises synthetic partial history, empty results and loss of access during a read. Native device reads await S7 approval. [Draft PR #70](https://github.com/sunveda/health-app/pull/70)

@@ -52,6 +52,16 @@ export default function Settings() {
           ]}
         />
       </Section>
+      <section className="card" aria-labelledby="data-deletion">
+        <h2 id="data-deletion" tabIndex={-1}>
+          データの削除
+        </h2>
+        <p>
+          現在、このポータルから実際のアカウントや保存済みデータの削除を依頼することはできません。
+          架空の文書で、削除の流れを試せます。
+        </p>
+        <a href="/settings/data-deletion">架空の文書で削除を試す</a>
+      </section>
       <Section title="データの利用目的">
         <p>
           各機能で予定している用途を確認できます。この一覧を開いても同意は記録されません。
