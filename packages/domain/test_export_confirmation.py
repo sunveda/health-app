@@ -42,13 +42,13 @@ class ReviewExercise:
     def __init__(self, destination):
         self.destination = destination
         self.binding = Binding()
-        self.review_number = 0
+        self.active_preview = None
         self.acknowledged = False
         self.unresolved = set()
         self.confirmed = {}
 
     def dismiss(self):
-        self.review_number += 1
+        self.active_preview = None
         self.acknowledged = False
 
     def change(self, **fields):
@@ -57,16 +57,18 @@ class ReviewExercise:
 
     def open_preview(self):
         self.dismiss()
-        return self.review_number
+        self.active_preview = object()
+        return self.active_preview
 
     def acknowledge(self, preview):
-        if preview == self.review_number and self.binding.subject:
-            case = dict(CASES[self.binding.case], taxYear=self.binding.year)
-            self.acknowledged = preview_case(case)["calculationStatus"] == "ready_for_export"
-        return self.acknowledged and preview == self.review_number
+        if preview is None or preview is not self.active_preview or not self.binding.subject:
+            return False
+        case = dict(CASES[self.binding.case], taxYear=self.binding.year)
+        self.acknowledged = preview_case(case)["calculationStatus"] == "ready_for_export"
+        return self.acknowledged
 
     def confirm(self, preview, outcome="delivered"):
-        if preview != self.review_number or not self.acknowledged:
+        if preview is not self.active_preview or not self.acknowledged:
             return "blocked"
         if self.binding in self.confirmed:
             return self.confirmed[self.binding]
@@ -80,7 +82,7 @@ class ReviewExercise:
         return result
 
     def resolve(self, preview, destination_available=True):
-        if preview != self.review_number or not self.acknowledged or self.binding not in self.unresolved:
+        if preview is not self.active_preview or not self.acknowledged or self.binding not in self.unresolved:
             return "blocked"
         if not destination_available:
             return "unknown"
@@ -103,10 +105,14 @@ class ExportConfirmationTests(unittest.TestCase):
         return preview
 
     def test_open_acknowledge_and_cancel_make_no_delivery(self):
+        for unopened in (None, 0):
+            self.assertFalse(self.flow.acknowledge(unopened))
+            self.assertEqual(self.flow.confirm(unopened), "blocked")
         preview = self.flow.open_preview()
         self.assertEqual(self.flow.confirm(preview), "blocked")
         self.assertTrue(self.flow.acknowledge(preview))
         self.flow.dismiss()
+        self.assertFalse(self.flow.acknowledge(None))
         self.assertFalse(self.flow.acknowledge(preview))
         self.assertEqual(self.flow.confirm(preview), "blocked")
         self.assertEqual(self.destination.calls, 0)
