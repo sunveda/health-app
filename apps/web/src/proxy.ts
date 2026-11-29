@@ -19,7 +19,14 @@ export function proxy(request: NextRequest) {
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   response.headers.set("Referrer-Policy", "no-referrer");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()",
+  );
   return response;
 }
 
-export const config = { matcher: ["/", "/health", "/expenses", "/settings"] };
+// Cover portal documents by default, including direct links to nested pages.
+// Next serves its own assets without a per-document nonce.
+export const config = { matcher: ["/((?!_next/).*)"] };
