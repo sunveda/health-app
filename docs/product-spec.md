@@ -13,7 +13,7 @@ Cross-links (do not contradict): [`architecture.md`](architecture.md), [`securit
 
 ## 1. Vision
 
-Japan residents should be able to authenticate with the official My Number identity path (**when approved**), bring together wellness measurements and clinical documents they choose to share, understand medical-expense eligibility with transparent fixtures and confirmation, and receive grounded, non-diagnostic AI insights — all inside native iOS and Android apps (and a planned web app) that fail closed on identity and health data until every integration is reviewed.
+Japan residents should be able to authenticate with the official My Number identity path (**when approved**), bring together wellness measurements and clinical documents they choose to share, and understand medical-expense eligibility with transparent fixtures and confirmation — all inside native iOS and Android apps (and a planned web app) that fail closed on identity and health data until every integration is reviewed.
 
 The product is a **portal**, not a clinical device or a tax-advice engine: it orchestrates consent, permissions, review, and export. Medical and tax decisions stay with qualified professionals and the user’s own filings.
 
@@ -127,7 +127,9 @@ Every acquisition path needs purpose id + consent decision before real kit or ne
 
 ## 11. Staging reminder
 
-Hygiene → Security/privacy → **Identity (blocked)** → Wellness → Clinical → Expenses → AI → Release hardening.
+Hygiene → Security/privacy → **Identity (blocked)** → Wellness → Clinical → Expenses → Release hardening.
+
+AI insights can be reconsidered after the MVP under [ADR-0012](adr/0012-ai-deferred.md).
 
 Docs/spec work may proceed under the 2026-09-29 docs-first resume. **No feature coding** until these specs are reviewed. Identity stays blocked even after review.
 

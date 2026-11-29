@@ -146,8 +146,7 @@ Mark any draft examples as `<!-- UNCONFIRMED / TBD -->` and keep them out of run
 | 4 | **Wellness** | Minimized HealthKit / Health Connect reads behind CompositionRoot + flag | wellness-baseline |
 | 5 | **Clinical** | Secure upload, validation, quarantine, review, deletion behind CompositionRoot | clinical-baseline |
 | 6 | **Expenses** | Import / calculation / export preview with confirmation | domain fixtures → deepen |
-| 7 | **AI** | Grounded summaries, provenance, safety review | architecture AI boundary |
-| 8 | **Release hardening** | Cloud controls, monitoring, IR, independent security/privacy review | release-checklist |
+| 7 | **Release hardening** | Cloud controls, monitoring, IR, independent security/privacy review | release-checklist |
 
 **2026-09-29 policy:** Docs/spec may advance. Feature coding waits for owner + CoE review of product/technical/MVP-screen specs. Identity remains blocked irrespective of docs approval.
 

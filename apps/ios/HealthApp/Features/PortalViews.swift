@@ -7,12 +7,10 @@ struct DashboardView: View {
         NavigationStack {
             List {
                 Section("Today") {
-                    Label("Connect your verified identity", systemImage: "person.badge.key")
                     LabeledContent("Identity session") {
                         Text(displayLabel(for: dependencies.identitySession.status))
                             .foregroundStyle(.secondary)
                     }
-                    Label("Review wellness sync status", systemImage: "arrow.triangle.2.circlepath")
                     LabeledContent("Wellness sync") {
                         Text(displayLabel(for: dependencies.wellnessSync.status))
                             .foregroundStyle(.secondary)
@@ -21,14 +19,6 @@ struct DashboardView: View {
                         Text(displayLabel(for: dependencies.clinicalPipeline.status))
                             .foregroundStyle(.secondary)
                     }
-                }
-
-                Section("Insights") {
-                    ContentUnavailableView(
-                        "No insights yet",
-                        systemImage: "sparkles",
-                        description: Text("Add an approved health source or report to receive explainable summaries.")
-                    )
                 }
             }
             .navigationTitle("My Health")

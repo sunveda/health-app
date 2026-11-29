@@ -78,7 +78,6 @@ Data acquisition, normalization, storage, AI processing, export, and deletion mu
 | Wellness | Minimized HealthKit / Health Connect read adapters behind CompositionRoot and a feature flag | Smallest necessary read scopes with purpose-tied permission UX; adapters constructed only by CompositionRoot; feature flag off until kit wiring is reviewed; platform tests cover not-configured, unavailable, denied, and ready paths |
 | Clinical | Secure report upload and review surface behind CompositionRoot | Secure upload, file validation, quarantine, user review, and deletion tested; adapters constructed only by CompositionRoot; no invented upload URLs or scanner vendors |
 | Expenses | Expense import, calculation, and export preview | Calculation fixtures and user confirmation flow pass |
-| AI insights | Grounded summaries and trend views | Safety review, provenance display, and fallback states pass |
 | Production hardening | Cloud controls, monitoring, incident response | Independent security and privacy review complete |
 
 Classification, device-boundary principles, logging redaction, consent scaffolding, and the crash-reporting decision are in [`privacy-baseline.md`](privacy-baseline.md). That stage does not add backend URLs or unblock Identity.

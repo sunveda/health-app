@@ -30,6 +30,8 @@ No real PII, My Numbers, tokens, or clinical content in examples. Use labels lik
 
 Landing overview: session / identity posture, high-level wellness and clinical readiness, and a short path into the other tabs. Orients the user that the app is a portal with staged capabilities — not a live My Number console yet.
 
+The current native Home screens display three adapter states: identity session, wellness sync and clinical pipeline. The [iOS dashboard](../apps/ios/HealthApp/Features/PortalViews.swift) and [Android Home screen](../apps/android/app/src/main/java/com/sunveda/healthapp/features/PortalScreens.kt) expose tab navigation. Expense readiness and pull-to-refresh below are proposed. The [AI scope decision](adr/0012-ai-deferred.md) defers insights and summaries beyond the MVP.
+
 ### Primary actions (MVP)
 
 | Action | Stub behavior | Future |
