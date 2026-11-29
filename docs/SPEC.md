@@ -34,7 +34,7 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S9 | Medical expenses | Eligibility rules, export confirmation | **Draft for review** | [Synthetic expense preview and confirmation cases](expense-preview.md) |
 | S10 | AI insights | Grounding, provenance, disclaimers | **Deferred** to post-MVP; revisit only if free ([ADR-0012](adr/0012-ai-deferred.md)) | architecture AI boundary |
 | S11 | Backend services | Vercel Functions BFF/API, Neon Postgres, private storage, field encryption | **Draft for review** | [Service boundaries and synthetic acceptance cases](architecture/backend-services.md), [hosting decision](adr/0011-hosting-vercel-neon.md) |
-| S12 | Release & stores | Signing, TestFlight, Play internal | **Checklist** | [release-checklist.md](release-checklist.md) |
+| S12 | Release & stores | Signing, TestFlight, Play internal | **Draft for review** | [Internal build acceptance and signing checklist](release-checklist.md#s12-internal-build-acceptance) |
 | S13 | Observability & IR | Crash/telemetry policy, incident response | **Draft for review** | [Privacy and crash policy](privacy-baseline.md), [incident response and tabletop](security/incident-response.md) |
 | S14 | Accessibility & i18n | JP-first copy, a11y acceptance | **Draft for review** | [Japanese localization and accessibility checks](accessibility-localization.md) |
 | S15 | Testing & CI gates | Required checks per stage | **Draft for review** | [CI evidence by stage](development.md#3-s15-testing-evidence-by-stage) |

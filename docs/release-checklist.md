@@ -28,7 +28,7 @@ Complete before uploading a build. Ownership of each Apple account is TBD with t
 
 - [ ] Apple Developer Program membership for the shipping organization (owner TBD)
 - [ ] App Store Connect app record whose bundle ID is `com.sunveda.healthapp`
-- [ ] Signing: development + distribution certificates and an app App Store / ad hoc profile, held outside this repository
+- [ ] Configure distribution signing for App Store Connect. Xcode can manage the distribution profile automatically. For manual signing, select an App Store distribution profile for the app identifier. [Apple provisioning guide](https://developer.apple.com/help/account/provisioning-profiles/create-an-app-store-provisioning-profile/)
 - [ ] Xcode team and signing settings supplied locally or via CI secrets — not in `project.yml`
 - [ ] TestFlight internal group created; tester invitations sent by the account owner
 - [ ] Privacy Nutrition labels and App Privacy details drafted with product/legal (copy is not in this repo yet)
@@ -56,6 +56,20 @@ GitHub-hosted `macos-14` images have drifted between Xcode 15 runtimes (`iPhone 
 **Mitigation (does not weaken gates):** `scripts/ios_simulator_destination.py` resolves a **concrete** available iPhone (prefer `iPhone 15`, else another available iPhone) and prints `platform=iOS Simulator,id=<udid>`. `xcodebuild test` still runs. There is no fallback to `generic/platform=iOS Simulator`, which cannot execute tests.
 
 If the resolver exits non-zero, the iOS job must fail. Do not skip tests to paper over a missing runtime.
+
+## S12 internal build acceptance
+
+**Draft for review.** The release owner can complete the following record for each platform when an internal build is available. Use synthetic residents for the installation exercise. Keep tester accounts, invitations, signing material and screenshots containing private data in the release owner's restricted workspace.
+
+| Evidence | TestFlight | Play internal |
+|---|---|---|
+| Source | Record the commit SHA and its passing Native CI run. Read the app target's bundle identifier, marketing version and build number from the [XcodeGen project](../apps/ios/project.yml). | Record the commit SHA and its passing Native CI run. Read the application ID, version name and version code from the [app build configuration](../apps/android/app/build.gradle.kts). |
+| Store artifact | Match the signed archive's identifier, version and build number to the processed TestFlight build assigned to the internal group. Record its processing and group status. | Match the signed release bundle's application ID and version code to the release visible on the internal testing track. Record the release and track status. |
+| Device result | Install from the internal group on a physical iPhone. Record the TestFlight build number, device OS and result. | Install through the internal test on a physical Android device. Record the installed version code, device OS and result. |
+
+On each device, set the system language to Japanese and open Home with synthetic data. Check the identity session on Home and the clinical pipeline on the Health tab. Record the displayed language and whether the capability statuses match the approved build scope. For the current scaffold, both integrations should appear unconfigured. An unexpected permission prompt, live integration or mismatched build identifier leaves that candidate pending investigation. Record the affected screen and the observed behavior. A replacement candidate needs its own build and device evidence. [MVP screen behavior](mvp-screens.md) · [CI evidence](development.md#3-s15-testing-evidence-by-stage)
+
+For a faulty build already shared, the release owner records the affected build, affected group and time. In TestFlight, expire the build to stop new installations. In Play Console, pause the testing track to stop updates. Previously installed Android copies remain on devices. Coordinate tester follow-up and any data containment through the [incident response procedure](security/incident-response.md). [Apple build expiry](https://developer.apple.com/help/app-store-connect/test-a-beta-version/stop-testing-a-build/) · [Google Play testing tracks](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en)
 
 ## Privacy incident readiness before real-user rollout
 
