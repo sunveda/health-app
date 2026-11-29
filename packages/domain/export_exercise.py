@@ -200,18 +200,32 @@ def rehearse_recovery(directory, case_id):
         if not flow.acknowledge(preview):
             return
         print("q で終了し、同じディレクトリで再開できます。")
+        outcomes = {
+            "s": "delivered",
+            "l": "timeout_after_commit",
+            "b": "timeout_before_commit",
+            "f": "rejected",
+        }
         while True:
-            command = input("s 送信を確認 / l 応答消失を再現して終了 / r 結果を照会 / q 終了 > ").strip().lower()
+            command = input(
+                "s 送信を確認 / r 結果を照会 / q 終了\n"
+                "障害の練習：l 受付後に応答が消失して終了 / b 受付前に通信が途切れて終了 / "
+                "f 受付拒否 / u 照会先に接続できない > "
+            ).strip().lower()
             if command == "q":
                 return
-            if command == "r":
-                result = flow.resolve(preview)
-            elif command in ("s", "l"):
-                result = flow.confirm(preview, "timeout_after_commit" if command == "l" else "delivered")
+            if command in ("r", "u"):
+                result = flow.resolve(preview, destination_available=command == "r")
+            elif command in outcomes:
+                result = flow.confirm(preview, outcomes[command])
             else:
                 continue
             if result == "unknown":
+                if command == "u":
+                    print("現在、架空の送信先に接続できません。")
                 print("送信結果は未確認です。再送信する前に結果を照会してください。")
+            elif result == "failed":
+                print("架空の送信先が受付を拒否しました。内容を確認してから再試行できます。")
             elif result == "retry_allowed":
                 print("架空の送信先に記録はありません。内容を確認してから再試行できます。")
             elif result == "superseded":
@@ -221,5 +235,5 @@ def rehearse_recovery(directory, case_id):
                 print("照会が必要な送信はありません。")
             else:
                 print(f"架空の受付番号 {result}")
-            if command == "l":
+            if command in ("l", "b"):
                 return
