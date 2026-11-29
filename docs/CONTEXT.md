@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #55](https://github.com/sunveda/health-app/pull/55) adds six [offline S9 confirmation examples](expense-preview.md#run-the-confirmation-acceptance-examples) covering stale previews, account changes and recovery from lost responses with synthetic receipts.
+
 - [PR #54](https://github.com/sunveda/health-app/pull/54): the native debug Expenses tabs now offer the [Japanese S9 fixture walkthrough](expense-preview.md#native-debug-walkthrough). Both clients share the ten generated synthetic cases. Real export and tax-rule approval remain pending.
 
 - [PR #53](https://github.com/sunveda/health-app/pull/53) adds a Japanese [offline S9 walkthrough](expense-preview.md#exercise-the-local-preview) for all ten synthetic expense cases. It exercises acknowledgement, cancellation, and display of a ready sample in the console. The export destination decision remains open.

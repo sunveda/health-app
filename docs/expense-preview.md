@@ -18,7 +18,7 @@ The portal summary carries only the year, an integer amount and a status. For ex
 
 ## Exercise the local preview
 
-The Japanese [fixture walkthrough](../packages/domain/README.md#walk-through-acknowledgement-in-japanese) opens each sample with its year, placeholder rules version, display destination and line evidence. A ready case requires two actions to see the output example. First acknowledge the fixture notice, then choose to display the example in the console. Cancelling or returning to the list clears that acknowledgement. Unresolved and empty cases offer browsing and exit. This exercise covers the preview stage. External delivery, signed-in sessions and delivery retry behavior remain future acceptance scenarios.
+The Japanese [fixture walkthrough](../packages/domain/README.md#walk-through-acknowledgement-in-japanese) opens each sample with its year, placeholder rules version, display destination and line evidence. A ready case requires two actions to see the output example. First acknowledge the fixture notice, then choose to display the example in the console. Cancelling or returning to the list clears that acknowledgement. Unresolved and empty cases offer browsing and exit. This exercise covers the preview stage. The offline acceptance suite below exercises proposed confirmation and retry behavior.
 
 ### Native debug walkthrough
 
@@ -33,6 +33,25 @@ The native examples use one bundled catalog generated from the domain fixture ev
 3. Bind confirmation to the signed-in user, year, reviewed input revision, rules version and destination. An edit to the inputs, a change of year or destination, a rules update, or a session change invalidates the old preview. Show the revised details and request a fresh confirmation.
 4. If the user cancels, return to their expense details. If confirmation succeeds but its response is lost, a retry for the same confirmed preview returns the prior outcome. A failure keeps the status visible and allows a retry without creating a duplicate export. If a delivery outcome is unknown, resolve that attempt before offering to send again.
 5. Keep amounts, payees, receipts, line narratives and exported contents out of telemetry. A summary visible to one signed-in resident must disappear on sign-out. The current fixture demonstration requires no clinical upload or identity claim.
+
+## Run the confirmation acceptance examples
+
+From the repository root, run the six scenarios against a fresh in-memory destination for each test.
+
+```sh
+python3 -m unittest discover -s packages/domain -p 'test_export_confirmation.py' -v
+```
+
+| Exercise | Expected observation |
+| --- | --- |
+| Open, acknowledge and cancel | The destination sees zero calls. A cancelled preview cannot be confirmed. |
+| Edit or change account, year, rules, case or destination | The old confirmation expires even if the original details are restored. Signing out prevents acknowledgement. |
+| Review an empty or provisional case | Confirmation is unavailable, including for a positive provisional subtotal. |
+| Lose the response after the destination records success | Reopening the same case preserves the unknown outcome. While lookup is unavailable, a second send is blocked. Lookup returns the original synthetic receipt. |
+| Change accounts while the outcome is unknown | The other account cannot resolve the first receipt. The original account can recover it after a fresh review. |
+| Lose the request before delivery, or receive an explicit rejection | An authoritative lookup that finds no delivery allows a retry. A definite rejection also permits retry. One successful receipt results. |
+
+The test double keeps synthetic account labels, reviewed revisions and receipt markers in process memory. A receipt marker stands in for one successful delivery. Q7 remains open. Device lifecycle, durable recovery across restarts, concurrent requests and the chosen destination still require verification against the eventual adapter.
 
 ## Acceptance before enabling export
 
