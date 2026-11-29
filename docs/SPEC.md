@@ -29,7 +29,7 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S4 | Security & threat model | Controls, checklist, fail-closed rules | **Baseline draft** | [security.md](security.md) |
 | S5 | Privacy & data classification | Categories, device boundary, logging | **Baseline draft** | [privacy-baseline.md](privacy-baseline.md) |
 | S6 | Identity (My Number IdP) | OIDC/PKCE, storage, pairwise sub | **Blocked; provider sources located** | [Provider evidence and acceptance scenarios](identity-provider-evidence.md), [identity decision](adr/0004-identity-blocked.md) |
-| S7 | Wellness (device health) | Scopes, consent UX, sync flag | **Intent only** | [wellness-baseline.md](wellness-baseline.md) |
+| S7 | Wellness (device health) | Scopes, consent UX, sync flag | **Draft for review** | [Device read consent and platform acceptance checks](wellness-baseline.md) |
 | S8 | Clinical documents | Upload → validate → quarantine → review | **Intent only** | [clinical-baseline.md](clinical-baseline.md) |
 | S9 | Medical expenses | Eligibility rules, export confirmation | **Fixtures only** | `packages/domain` (synthetic; not tax law) |
 | S10 | AI insights | Grounding, provenance, disclaimers | **Deferred** to post-MVP; revisit only if free ([ADR-0012](adr/0012-ai-deferred.md)) | architecture AI boundary |
