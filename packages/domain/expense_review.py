@@ -2,27 +2,18 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from eligibility import SYNTHETIC_RULES_VERSION
 
-STATUS_LABELS = {
-    "ready_for_export": "プレビューを確認できます",
-    "review_required": "明細の確認が必要です",
-    "not_available": "対象となる金額がありません",
-}
-DISPOSITION_LABELS = {
-    "included": "集計対象",
-    "excluded_category": "対象外の区分",
-    "zero_net": "補填後の金額が0円",
-    "review_required": "要確認",
-}
-REASON_LABELS = {
-    "undocumented": "必要な記録がありません",
-    "unknown_category": "区分を確認してください",
-    "negative_amount": "負の金額を確認してください",
-    "over_reimbursed": "補填額が支払額を超えています",
-}
+_LABELS = json.loads(
+    Path(__file__).with_name("synthetic-expense-labels-ja.json").read_text(encoding="utf-8")
+)
+STATUS_LABELS = _LABELS["status"]
+DISPOSITION_LABELS = _LABELS["disposition"]
+REASON_LABELS = _LABELS["reason"]
 
 
 def show_details(preview: dict[str, Any], destination: str = "この端末のコンソール") -> None:

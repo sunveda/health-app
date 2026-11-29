@@ -48,3 +48,10 @@ coverage/
 secrets/
 private/
 fixtures/private/
+
+# Web client build and browser test output
+.next/
+*.tsbuildinfo
+test-results/
+playwright-report/
+apps/web/next-env.d.ts

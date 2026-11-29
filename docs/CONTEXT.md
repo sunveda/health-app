@@ -10,7 +10,7 @@ Do not put secrets here. Env var *names* and where they live are fine. Never log
 
 ## What this product is
 
-**My Number Health & Wellness Portal** — native mobile monorepo (iOS SwiftUI + Android Kotlin/Compose) for Japan My Number–related health & wellness flows. Platforms (web planned, iOS, Android) share contracts, not UI.
+**My Number Health & Wellness Portal** — native mobile monorepo (iOS SwiftUI + Android Kotlin/Compose) for Japan My Number–related health & wellness flows. Platforms (web, iOS, Android) share contracts, not UI.
 
 Repo: https://github.com/sunveda/health-app
 
@@ -28,12 +28,14 @@ Repo: https://github.com/sunveda/health-app
 - `apps/ios` — SwiftUI; Core adapters via composition root (NotConfigured for HealthKit, Keychain, biometrics, NFC, etc.)
 - `apps/android` — Kotlin + Jetpack Compose; platform adapters via composition root (NotConfigured for Health Connect, Keystore, BiometricPrompt, NFC, etc.)
 - `packages/contracts` — JSON Schemas; `packages/domain` — synthetic medical-expense eligibility fixtures
-- `apps/web` (planned, not created) — Next.js BFF on Vercel + Neon Postgres ([ADR-0011](adr/0011-hosting-vercel-neon.md))
+- `apps/web` — Next.js portal with a synthetic S9 expense walkthrough. Planned hosting and BFF ([ADR-0011](adr/0011-hosting-vercel-neon.md))
 - Docs: architecture, security, privacy, wellness/clinical baselines, release checklist, **STACK**, **SPEC**
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
 ## Current status (2026-11-29)
+
+- [Web expense review draft](https://github.com/sunveda/health-app/pull/58) brings the ten S9 cases into a local Japanese Next.js portal. See the [web walkthrough](expense-preview.md#web-walkthrough) for fixture editing and confirmation. Identity, clinical upload and real export remain pending.
 
 - [PR #57](https://github.com/sunveda/health-app/pull/57) adds the [TypeScript synthetic expense preview](../packages/domain/README.md#preview-a-synthetic-documentation-change-with-typescript) for the planned web client. The offline reviewer can mark a sample line documented and compare its recalculated subtotal. Web CI compares its detailed results with Python.
 

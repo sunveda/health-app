@@ -1,0 +1,104 @@
+import { expect, test } from "@playwright/test";
+
+test("recalculates an edited case and requires a fresh acknowledgement for each preview", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "医療費サンプルを開く" }).click();
+  await expect(
+    page.getByRole("link", { name: "医療費", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  const choose = page.getByRole("combobox");
+  await expect(choose.locator("option")).toHaveCount(10);
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() !== "GET" ||
+      new URL(request.url()).origin !== new URL(page.url()).origin
+    )
+      requests.push(request.url());
+  });
+  const downloads: string[] = [];
+  page.on("download", (download) =>
+    downloads.push(download.suggestedFilename()),
+  );
+  await choose.selectOption("SYNTH-CASE-mixed-documented-and-review");
+  const result = page.getByRole("region", { name: "集計結果" });
+  await expect(result).toContainText("6,000");
+  await expect(result).toContainText("暫定小計");
+  await expect(page.getByText(/必要な記録がありません/)).toBeVisible();
+  const edit = page.getByRole("checkbox", {
+    name: "SYNTH-LINE-005 の記録あり",
+  });
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  const open = page.getByRole("button", { name: "出力プレビューを表示" });
+  await expect(ack).toHaveCount(0);
+  await edit.check();
+  await expect(result).toContainText("15,000");
+  await ack.check();
+  await edit.uncheck();
+  await edit.check();
+  await expect(open).toBeDisabled();
+  await ack.check();
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "出力プレビュー（見本）" });
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog).toContainText("15,000");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(ack).toBeFocused();
+  await expect(open).toBeDisabled();
+  await choose.selectOption("SYNTH-CASE-empty");
+  await expect(
+    page.getByText("このサンプルには明細がありません。"),
+  ).toBeVisible();
+  await expect(open).toHaveCount(0);
+  await choose.selectOption("SYNTH-CASE-mixed-documented-and-review");
+  await expect(edit).not.toBeChecked();
+  expect(requests).toEqual([]);
+  expect(downloads).toEqual([]);
+});
+
+test("uses a fresh document nonce and keeps mobile content within the viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const failures: string[] = [];
+  page.on("pageerror", (error) => failures.push(error.message));
+  const policies: string[] = [];
+  for (let visit = 0; visit < 2; visit++) {
+    const response = await page.goto("/expenses");
+    const csp = response?.headers()["content-security-policy"] ?? "";
+    const nonce = csp.match(/'nonce-([^']+)'/)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(
+      await page
+        .locator("script[nonce]")
+        .first()
+        .evaluate((node) => (node as HTMLScriptElement).nonce),
+    ).toBe(nonce);
+    expect(csp).not.toContain("unsafe-inline");
+    policies.push(csp);
+  }
+  expect(policies[0]).not.toEqual(policies[1]);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+  await page.getByRole("checkbox", { name: "注意事項を理解しました" }).check();
+  await page.getByRole("button", { name: "出力プレビューを表示" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "プレビューを閉じる" }).click();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("checkbox", { name: "注意事項を理解しました" }).check();
+  await page.getByRole("link", { name: "健康", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "健康", exact: true }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(
+    page.getByRole("checkbox", { name: "注意事項を理解しました" }),
+  ).not.toBeChecked();
+  expect(failures).toEqual([]);
+});

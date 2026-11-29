@@ -2,7 +2,9 @@
   "name": "@health-app/expense-domain",
   "private": true,
   "exports": {
-    "./synthetic-expense-preview": "./typescript/expense-preview.mts"
+    "./synthetic-expense-preview": "./typescript/expense-preview.mts",
+    "./synthetic-expense-cases": "./typescript/expense-cases.mts",
+    "./synthetic-labels-ja.json": "./synthetic-expense-labels-ja.json"
   },
   "scripts": {
     "typecheck": "tsc --project typescript/tsconfig.json",

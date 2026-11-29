@@ -6,5 +6,5 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "files": ["expense-preview.mts"]
+  "files": ["expense-preview.mts", "expense-cases.mts"]
 }

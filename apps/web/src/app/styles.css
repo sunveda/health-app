@@ -1,0 +1,216 @@
+:root {
+  color-scheme: light;
+  --ink: #17342e;
+  --muted: #485e55;
+  --teal: #155e50;
+  --line: #cad9cf;
+  font-family: "Avenir Next", "Hiragino Sans", "Yu Gothic", sans-serif;
+  color: var(--ink);
+  background: #f4f7f2;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  line-height: 1.65;
+}
+header {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  padding: 1rem max(1rem, calc((100vw - 56rem) / 2)) 0;
+}
+.brand,
+h1,
+h2 {
+  font-family: "Iowan Old Style", "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+.brand {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+}
+nav a {
+  color: var(--muted);
+  padding: 0.55rem 0.85rem;
+  text-decoration: none;
+  font-weight: 650;
+  border-bottom: 3px solid transparent;
+}
+nav [aria-current="page"] {
+  color: var(--teal);
+  border-color: var(--teal);
+}
+main {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem) 1rem 4rem;
+}
+h1 {
+  font-size: clamp(1.9rem, 5vw, 2.8rem);
+  margin: 0 0 0.8rem;
+}
+h2 {
+  font-size: 1.4rem;
+  margin: 0 0 0.6rem;
+}
+h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+p {
+  margin: 0.45rem 0 1rem;
+}
+.intro {
+  color: var(--muted);
+}
+.card,
+.summary {
+  padding: clamp(1rem, 3vw, 1.8rem);
+  margin: 1rem 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.summary {
+  color: #fff;
+  background: #194e42;
+  border-color: #194e42;
+}
+.summary h2 {
+  font-size: 1.6rem;
+  margin: 0.25rem 0 0.8rem;
+}
+.amount-label {
+  font-size: 0.9rem;
+}
+.amount {
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.summary-status {
+  margin: 0.45rem 0 0;
+}
+.case-select {
+  display: grid;
+  gap: 0.25rem;
+  width: min(100%, 33rem);
+  font-weight: 650;
+}
+select {
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #668071;
+  border-radius: 0.35rem;
+  min-height: 2.8rem;
+  max-width: 100%;
+  padding: 0.35rem;
+}
+.values,
+.status-list {
+  margin: 0.6rem 0;
+}
+.values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+dt {
+  color: var(--muted);
+}
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.status-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.line {
+  border-top: 1px solid var(--line);
+  padding: 0.9rem 0;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  width: fit-content;
+  cursor: pointer;
+}
+input[type="checkbox"] {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--teal);
+  flex-shrink: 0;
+}
+.primary {
+  display: inline-block;
+  color: #fff;
+  background: var(--teal);
+  border: 0;
+  padding: 0.65rem 1rem;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.primary:disabled {
+  color: #475a50;
+  background: #dce4dd;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #b55216;
+  outline-offset: 3px;
+}
+dialog {
+  width: min(30rem, calc(100% - 2rem));
+  max-height: 85vh;
+  padding: 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  color: var(--ink);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: rgb(10 35 28 / 55%);
+}
+.dialog-total {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -6rem;
+  color: var(--ink);
+  background: white;
+  padding: 0.5rem;
+}
+.skip:focus {
+  top: 0.4rem;
+}
+@media (max-width: 25rem) {
+  nav {
+    gap: 0;
+  }
+  nav a {
+    padding: 0.55rem 0.6rem;
+  }
+}
