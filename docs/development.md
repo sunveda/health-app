@@ -10,7 +10,7 @@ Docs-first mode applies ([ADR-0005](adr/0005-docs-first.md)): no feature coding 
 |---|---|
 | Python | Python 3 (CI uses `python3` on ubuntu-latest). Portal schema tests use the isolated dependencies in `packages/contracts/requirements.txt`. Other Python checks use the standard library. |
 | iOS | macOS, Xcode 15+, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); iOS 17.0 deployment target, Swift 5.9 |
-| Android | JDK 17 (Temurin in CI), Android SDK (compile/target 35, min 26), Gradle 8.10, AGP 8.7.3, Kotlin 2.0.21 |
+| Android | JDK 17 (Temurin in CI), Android SDK (compile/target 37, min 26), Gradle wrapper 9.7.1, AGP 9.4.0, Kotlin Compose plugin 2.4.10 |
 | Workspace | pnpm 10.12.1 (`packageManager`), Node for workspace tooling (Prettier ^3.6, TypeScript ^5.9 dev deps) |
 | Web (PLANNED) | Node LTS + pnpm; Next.js per [ADR-0008](adr/0008-web-client-stack.md) (Accepted); hosting [ADR-0011](adr/0011-hosting-vercel-neon.md) |
 
@@ -60,10 +60,10 @@ python3 -m venv "$portal_env"
 
 ```bash
 cd apps/android
-gradle --no-daemon test assembleDebug
+./gradlew --no-daemon test assembleDebug
 ```
 
-(CI uses Gradle 8.10; no wrapper is checked in. Android Studio sync also works.)
+The checked-in wrapper selects the same Gradle distribution as CI.
 
 ### iOS (macOS)
 
@@ -83,13 +83,23 @@ Never use `generic/platform=iOS Simulator` for tests; it cannot run them.
 
 ### Web (PLANNED)
 
-The app does not exist, so there are no app commands yet. **The web CI gates do exist** and are conditional: `.github/workflows/web-ci.yml` always runs the checker tests and `scripts/check-web-patterns.py`; once `apps/web/package.json` exists it also runs `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm audit --prod --audit-level=high`, and the app's `typecheck`, `lint`, `test`, `build` scripts (missing scripts are skipped, so the app must define them). Playwright E2E is a later addition. Do not scaffold `apps/web` before the owner approves the matching SPEC rows and Identity/clinical stages stay behind `NotConfigured`.
+The app does not exist, so there are no app commands yet. **The web CI gates do exist** and are conditional: `.github/workflows/web-ci.yml` always runs the checker tests and `scripts/check-web-patterns.py`; once `apps/web/package.json` exists it also runs `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm audit --prod --audit-level=high`, and the app's `typecheck`, `lint`, `test`, `build` scripts (all four scripts must exist and succeed). Playwright E2E is a later addition. Do not scaffold `apps/web` before the owner approves the matching SPEC rows and Identity/clinical stages stay behind `NotConfigured`.
 
 Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storage may be imported **only** under `apps/web/src/core/`; stub adapters are constructed **only** in `apps/web/src/core/composition-root.ts`; Preview and local environments use synthetic data and separate credentials; never commit `.env*` files except `.env.example`.
 
-## 3. CI jobs
+## 3. S15 testing evidence by stage
 
-`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) that is green when `apps/web` is absent. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
+Native CI and Web CI run on pull requests and pushes to `main`. Use the results on the candidate commit when reviewing a change.
+
+| Stage | Evidence for review | Limits |
+|---|---|---|
+| Current scaffold | **Built.** The contracts job parses fixture JSON, validates portal examples against the schema, checks forbidden patterns and runs the domain and simulator resolver tests. Android and iOS both depend on this job. | Fixtures exercise synthetic inputs. A contracts failure prevents both native jobs from starting. |
+| Native clients | **Built.** Android runs unit tests and builds the debug APK. iOS runs unsigned tests on an available iPhone simulator selected by UDID. | Device permission dialogs, accessibility on hardware, signing and store installation need separate evidence. |
+| Web client absent | **Built.** The web pattern checker tests run on every change. CI records the skipped install, audit and build when the manifest is absent. | A green web job at this stage offers no client build evidence. |
+| First web client and later changes | **Planned client, built gate.** With the manifest present, CI installs from the frozen lockfile, audits production dependencies and runs `typecheck`, `lint`, `test` and `build` in the client directory. Each script must exist and exit successfully. | Browser journeys and accessibility testing still need coverage once screens exist. |
+| Internal distribution | **Planned.** Collect signed-build and installation evidence for the chosen track using the [release checklist](release-checklist.md). Record the build identifier and the platform tested. | Simulator or debug jobs alone leave distribution unverified. |
+
+For acceptance of the web gate, a synthetic client with four successful scripts should pass. Remove each script in turn and expect failure. Make a present script exit unsuccessfully and expect failure before later scripts execute. The absent-client case should still run the checker tests.
 
 ## 4. Forbidden-pattern gates
 

@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #47](https://github.com/sunveda/health-app/pull/47) drafts [S15 testing evidence](development.md#3-s15-testing-evidence-by-stage), requires all four web scripts once a client manifest exists, and aligns the Android build instructions with the checked-in wrapper.
+
 - [PR #46](https://github.com/sunveda/health-app/pull/46) drafts [S9 preview and export confirmation](expense-preview.md). It covers provisional subtotals, stale previews and duplicate delivery. Product question Q7 leaves the destination open.
 
 - [PR #45](https://github.com/sunveda/health-app/pull/45) drafts the [S8 document lifecycle and acceptance scenarios](clinical-baseline.md) for quarantine, owner review and deletion. Scan service, upload limits and retention are open.

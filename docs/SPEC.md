@@ -37,7 +37,7 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S12 | Release & stores | Signing, TestFlight, Play internal | **Checklist** | [release-checklist.md](release-checklist.md) |
 | S13 | Observability & IR | Crash/telemetry policy, incident response | **Draft for review** | [Privacy and crash policy](privacy-baseline.md), [incident response and tabletop](security/incident-response.md) |
 | S14 | Accessibility & i18n | JP-first copy, a11y acceptance | **Draft for review** | [Japanese localization and accessibility checks](accessibility-localization.md) |
-| S15 | Testing & CI gates | Required checks per stage | **Partial** | `.github/workflows/native-ci.yml`, [development.md](development.md) |
+| S15 | Testing & CI gates | Required checks per stage | **Draft for review** | [CI evidence by stage](development.md#3-s15-testing-evidence-by-stage) |
 | S16 | System architecture | Context, components, data flows, module design, platform limits | **Draft** | [architecture/system-architecture.md](architecture/system-architecture.md) |
 | S17 | Data model | Entities, classification, device/backend partition, retention | **Draft** | [architecture/data-model.md](architecture/data-model.md) |
 | S18 | API contracts | Contract-level planned services, error model, versioning | **Draft** (planned; IdP **Blocked**) | [architecture/api-contracts.md](architecture/api-contracts.md) |
