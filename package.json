@@ -8,7 +8,7 @@
     "test": "pnpm -r test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:expense-preview": "tsc --project packages/domain/typescript/tsconfig.json && node --test packages/domain/typescript/expense-preview.test.mjs"
+    "test:expense-preview": "pnpm --filter @health-app/expense-domain typecheck && pnpm --filter @health-app/expense-domain test"
   },
   "devDependencies": {
     "prettier": "^3.6.2",

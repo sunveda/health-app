@@ -44,7 +44,7 @@ See the [restart rehearsal](../../docs/expense-preview.md#rehearse-a-lost-respon
 
 ## Preview a synthetic documentation change with TypeScript
 
-The planned web client can import `evaluateSyntheticPreview` from `typescript/expense-preview.mts`. It takes a synthetic case, applies the same versioned category lists as the Python engine, and returns a [synthetic detail record](../contracts/schemas/synthetic-expense-preview.json). Input and subtotal amounts must fit JavaScript's exact integer range.
+The planned web client can import `evaluateSyntheticPreview` from `@health-app/expense-domain/synthetic-expense-preview`. It takes a synthetic case, applies the same versioned category lists as the Python engine, and returns a [synthetic detail record](../contracts/schemas/synthetic-expense-preview.json). Input and subtotal amounts must fit JavaScript's exact integer range.
 
 With Node 22.18 or later, run the offline preview from the repository root. Omit the case ID to list available samples.
 
