@@ -65,7 +65,7 @@ Open `apps/ios` in Xcode on macOS after adding the project configuration for the
 
 ### Android
 
-Open `apps/android` in Android Studio and sync the Gradle project. The current target uses Kotlin, Jetpack Compose, compile SDK 35, and a minimum SDK of 26.
+Open `apps/android` in Android Studio and sync the Gradle project. The current target uses Kotlin, Jetpack Compose, compile SDK 37, and a minimum SDK of 26.
 
 ## Security principles
 

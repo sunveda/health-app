@@ -66,5 +66,5 @@ jobs:
         run: |
           set -euo pipefail
           for script in typecheck lint test build; do
-            pnpm --filter ./apps/web run --if-present "$script"
+            pnpm --dir apps/web run "$script"
           done
