@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-30)
 
+- The Japanese expense recovery rehearsal supports two synthetic residents in one directory. Switching residents requires a fresh review before looking up a receipt. [Draft PR #76](https://github.com/sunveda/health-app/pull/76)
+
 - The Japanese expense recovery walkthrough now covers a lost request, an unavailable receipt lookup and an explicit rejection. Reviewers can retry in the same local fixture directory. [Draft PR #75](https://github.com/sunveda/health-app/pull/75)
 
 - Settings now explains guest access, why the list of signed-in devices is unavailable, and how a future app-account login differs from My Number verification. The identity adapter is still unconfigured. [Draft PR #74](https://github.com/sunveda/health-app/pull/74)
