@@ -174,6 +174,15 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
   const acknowledgement = useRef<HTMLInputElement>(null);
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const titleId = useId();
+  const removalId = useId();
+  const focusAfterRemoval = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusAfterRemoval.current) {
+      document.getElementById(focusAfterRemoval.current)?.focus();
+      focusAfterRemoval.current = null;
+    }
+  });
+  const removed = state.removed;
   const preview = evaluateSyntheticPreview(state.scenario);
   const ready = preview.calculationStatus === "ready_for_export";
   const provisional = preview.calculationStatus === "review_required";
@@ -277,6 +286,18 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
               }}
             >
               金額を編集
+            </button>{" "}
+            <button
+              className="secondary"
+              type="button"
+              id={removalId + line.lineId}
+              aria-label={`明細を取り除く（${line.lineId}）`}
+              onClick={() => {
+                focusAfterRemoval.current = removalId;
+                dispatch({ type: "removeLine", id: line.lineId });
+              }}
+            >
+              明細を取り除く
             </button>
             <label className="check">
               <input
@@ -306,6 +327,23 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
         >
           サンプル明細を追加
         </button>
+        {removed && (
+          <p>
+            {removed.line.id} を取り除きました。{" "}
+            <button
+              id={removalId}
+              type="button"
+              className="secondary"
+              aria-label={`取り消して明細を戻す（${removed.line.id}）`}
+              onClick={() => {
+                focusAfterRemoval.current = removalId + removed.line.id;
+                dispatch({ type: "undoRemove" });
+              }}
+            >
+              取り消して明細を戻す
+            </button>
+          </p>
+        )}
       </section>
       {!editor && state.error && <p role="alert">{errors[state.error]}</p>}
       {editor && (

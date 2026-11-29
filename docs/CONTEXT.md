@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #63](https://github.com/sunveda/health-app/pull/63) extends the [web expense review](expense-preview.md#web-walkthrough) with support for removing one synthetic line and undoing the last removal in its original position. The amount, status and preview acknowledgement follow the revised inputs.
+
 - [PR #62](https://github.com/sunveda/health-app/pull/62) enables local synthetic expense entry in the [Japanese web walkthrough](expense-preview.md#web-walkthrough), including starting an empty case and reviewing the new line’s contribution.
 
 - [PR #61](https://github.com/sunveda/health-app/pull/61) lets web reviewers correct the category on a synthetic expense line and inspect its recalculated contribution in the [S9 walkthrough](expense-preview.md#web-walkthrough).

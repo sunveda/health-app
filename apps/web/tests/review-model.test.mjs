@@ -243,3 +243,37 @@ test("creates lines atomically in a fresh review and keeps prior evidence on rej
   assert.equal(result.lines[1].reviewReason, "undocumented");
   assert.deepEqual(empty.lines, []);
 });
+
+test("undo restores one removed row in place and never overwrites a newer edit", () => {
+  const scenario = expenseCases.find((s) =>
+    s.id.endsWith("mixed-documented-and-review"),
+  );
+  const start = { scenario, step: "review" };
+  const [first, second] = scenario.lines;
+  const remove = (state, line) =>
+    updateReview(state, { type: "removeLine", id: line.id });
+  const undo = (state) => updateReview(state, { type: "undoRemove" });
+  const one = remove(start, first);
+  const empty = remove(one, second);
+  assert.equal(empty.scenario.lines.length, 0);
+  assert.deepEqual(undo(empty).scenario.lines, [second]);
+  const editing = updateReview(one, { type: "editAmounts", id: second.id });
+  assert.equal(remove(editing, second), editing);
+  assert.equal(undo(editing), editing);
+  assert.deepEqual(
+    undo(updateReview(editing, { type: "cancel" })).scenario,
+    scenario,
+  );
+  const edited = updateReview(one, {
+    type: "document",
+    id: second.id,
+    documented: true,
+  });
+  assert.equal(undo(edited), edited);
+  const ack = updateReview(remove(start, second), { type: "acknowledge" });
+  const preview = updateReview(ack, { type: "open" });
+  assert.equal(undo(preview), preview);
+  assert.equal(remove(preview, first), preview);
+  assert.equal(undo(ack).step, "review");
+  assert.deepEqual(undo(ack).scenario, scenario);
+});

@@ -37,6 +37,8 @@ Choose **区分を確認する例** and change **サンプルの区分** on line
 
 To enter a new line, select the empty sample and choose **サンプル明細を追加**. Enter a synthetic payment of ¥4,000, a reimbursement of ¥500, the **診察** category and **サンプルの記録あり**. Choose **明細を追加** to review the ¥3,500 contribution. You can add more lines to the same sample. Cancelling the form discards that entry, and reloading discards all additions.
 
+To correct an extra line, choose **明細を取り除く** beside its ID. The subtotal and review status update immediately. **取り消して明細を戻す** restores the most recently removed line to its original position until the next applied line edit or sample change. Both removal and undo require a fresh acknowledgement.
+
 ### Native debug walkthrough
 
 Open **Expenses** in an iOS or Android debug build, select one of the ten Japanese samples and inspect its line amounts and reasons. Ready samples offer **注意事項を理解しました**, followed by **出力プレビューを表示**. The device preview lists the included lines. Closing it or returning to the case list clears acknowledgement. Review-required cases label the amount as a provisional subtotal. Empty cases explain why there are no details.

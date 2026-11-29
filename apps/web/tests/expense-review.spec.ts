@@ -309,8 +309,68 @@ test("enters synthetic expense lines from an empty case and previews their contr
   await expect(preview).toContainText("5,000");
   await expect(preview.getByRole("listitem")).toHaveCount(2);
   await preview.getByRole("button", { name: "プレビューを閉じる" }).click();
+  const addedLine = "SYNTH-LINE-WEB-2";
+  await ack.check();
+  await page
+    .getByRole("button", { name: `明細を取り除く（${addedLine}）` })
+    .click();
+  await expect(ack).not.toBeChecked();
+  await expect(page.getByRole("region", { name: "集計結果" })).toContainText(
+    "3,500",
+  );
+  await page
+    .getByRole("button", { name: `取り消して明細を戻す（${addedLine}）` })
+    .click();
+  await expect(page.getByRole("region", { name: "集計結果" })).toContainText(
+    "5,000",
+  );
+  await expect(
+    page.getByLabel(`サンプルの記録あり（${addedLine}）`),
+  ).toBeChecked();
   expect(requests).toEqual([]);
   await page.reload();
   await choose.selectOption("SYNTH-CASE-empty");
   await expect(page.getByRole("article")).toHaveCount(0);
+});
+
+test("removes and restores reviewed lines in source order with a fresh acknowledgement", async ({
+  page,
+}) => {
+  await page.goto("/expenses");
+  const samples = page.getByRole("combobox", {
+    name: "サンプルを選択",
+    exact: true,
+  });
+  await samples.selectOption("SYNTH-CASE-mixed-documented-and-review");
+  const result = page.getByRole("region", { name: "集計結果" });
+  const remove = (id: string) =>
+    page.getByRole("button", { name: `明細を取り除く（${id}）` });
+  const undo = page.getByRole("button", { name: /取り消して明細を戻す/ });
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  const first = "SYNTH-LINE-004",
+    second = "SYNTH-LINE-005";
+  await remove(second).click();
+  await expect(undo).toBeFocused();
+  await expect(result).toContainText("6,000");
+  await ack.check();
+  await undo.click();
+  await expect(remove(second)).toBeFocused();
+  await expect(result).toContainText("暫定小計");
+  await expect(ack).toHaveCount(0);
+  await expect(page.getByRole("article").getByRole("heading")).toHaveText([
+    first,
+    second,
+  ]);
+  await remove(first).click();
+  await remove(second).click();
+  await expect(
+    page.getByText("このサンプルには明細がありません。"),
+  ).toBeVisible();
+  await undo.click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(remove(second)).toBeFocused();
+  await samples.selectOption("SYNTH-CASE-empty");
+  await samples.selectOption("SYNTH-CASE-mixed-documented-and-review");
+  await expect(undo).toHaveCount(0);
+  await expect(page.getByRole("article")).toHaveCount(2);
 });
