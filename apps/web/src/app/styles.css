@@ -214,3 +214,23 @@ dialog::backdrop {
     padding: 0.55rem 0.6rem;
   }
 }
+
+.amount-input {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+.amount-input input,
+.secondary {
+  min-height: 2.75rem;
+  max-width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #668071;
+  border-radius: 0.35rem;
+  padding: 0.35rem 0.65rem;
+}
+.secondary {
+  cursor: pointer;
+}
