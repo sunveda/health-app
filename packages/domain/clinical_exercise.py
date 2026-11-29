@@ -1,5 +1,7 @@
 """In-memory clinical acceptance fixture. Object presence is a marker, never file content."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, replace
 
 
