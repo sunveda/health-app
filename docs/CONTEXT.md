@@ -33,7 +33,9 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-11-29)
+## Current status (2026-11-30)
+
+- **2026-11-30 · S7 review prototype.** The offline Japanese walkthrough now exercises synthetic partial history, empty results and loss of access during a read. Native device reads await S7 approval. [Draft PR #70](https://github.com/sunveda/health-app/pull/70)
 
 - [PR #69](https://github.com/sunveda/health-app/pull/69) adds an [offline Japanese S7 copy prototype](prototypes/wellness-purpose.html) for reviewing each measurement purpose and its dismissal before native integration.
 
