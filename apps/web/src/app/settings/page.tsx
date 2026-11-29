@@ -43,6 +43,31 @@ export default function Settings() {
           </div>
         )}
       </Section>
+      {adapters.identitySession.status === "not_configured" && (
+        <section className="card" aria-labelledby="account-session">
+          <h2 id="account-session">アカウントのログイン状況</h2>
+          <dl className="status-list">
+            <div>
+              <dt>このブラウザのログイン方法</dt>
+              <dd>ログインしていません</dd>
+            </div>
+            <div>
+              <dt>ログイン中の端末</dt>
+              <dd>アカウントに接続していないため確認できません</dd>
+            </div>
+          </dl>
+          <p>このブラウザではログアウトの操作は不要です。</p>
+          <details>
+            <summary>アカウントへのログインと本人確認の違い</summary>
+            <p>
+              パスキーやメールのワンタイムコードによるログインは、現在利用できません。
+              将来導入された場合も、確認できるのはこのアプリのアカウントへのアクセスだけです。
+              マイナンバーカードによる本人確認は別の手続きです。
+            </p>
+            <a href="#identity-availability">本人確認の準備状況を確認する</a>
+          </details>
+        </section>
+      )}
       <Section title="プライバシー">
         <StatusList
           rows={[
