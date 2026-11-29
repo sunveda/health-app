@@ -15,7 +15,8 @@ def transfer(*, size=8):
     exercise = ClinicalExercise(configured=True)
     exercise.switch_account(OWNER)
     grant = exercise.select(DOC, declared_size=8)
-    assert exercise.receive(grant, observed_size=size)
+    if not exercise.receive(grant, observed_size=size):
+        raise AssertionError("Expected the synthetic transfer to be received")
     return exercise, grant
 
 
@@ -48,6 +49,13 @@ class ClinicalAcceptance(unittest.TestCase):
         expired.expire_retention(DOC)
         expired.cleanup()
         self.assertEqual(expired.status(DOC), "removed")
+
+    def test_single_use_grant_does_not_replace_the_received_marker(self):
+        exercise, grant = transfer(size=7)
+        self.assertFalse(exercise.receive(grant, 8))
+        self.assertEqual(exercise.finalize(grant), "rejected")
+        self.assertEqual(exercise.finalize(grant), "rejected")
+        self.assertEqual(exercise.quarantine_writes, 0)
 
     def test_mismatch_scan_rejection_and_scanner_error_are_unreadable(self):
         for failure in ("size mismatch", "rejected", "scanner error"):
@@ -144,6 +152,23 @@ class ClinicalAcceptance(unittest.TestCase):
         exercise.cleanup()
         self.assertIsNone(exercise.document)
         self.assertEqual(exercise.status(DOC), "removed")
+
+    def test_restoring_older_metadata_preserves_pending_object_cleanup(self):
+        exercise = ClinicalExercise(configured=True)
+        exercise.switch_account(OWNER)
+        grant = exercise.select(DOC, 8)
+        before_transfer = exercise.backup()
+        self.assertTrue(exercise.receive(grant, 8))
+        self.assertTrue(exercise.delete(DOC))
+        exercise.cleanup(store_available=False)
+        exercise.restore_after_deletion(before_transfer, store_available=False)
+        self.assertEqual(exercise.status(DOC), "deleting")
+        self.assertTrue(exercise.document.object_present)
+        self.assertIsNone(exercise.open_review(DOC))
+        self.assertIsNone(exercise.finalize(grant))
+        exercise.cleanup()
+        self.assertEqual(exercise.status(DOC), "removed")
+        self.assertIsNone(exercise.document)
 
     def test_restore_walkthrough_reports_observed_access_and_object_presence(self):
         rows = list(rehearse_restore())

@@ -80,6 +80,8 @@ class ClinicalExercise:
     def receive(self, grant, observed_size):
         if not self._can_transfer(grant) or type(observed_size) is not int or observed_size < 0:
             return False
+        if self.document.received_size is not None:
+            return False
         self.document.received_size = observed_size
         self.document.object_present = True
         return True
@@ -150,8 +152,11 @@ class ClinicalExercise:
     def restore_after_deletion(self, image, *, store_available=True):
         if not image or (image.owner, image.ref) != self.erasure:
             raise ValueError("Expected a pre-deletion backup of this exercise document")
-        self.document = replace(image)
+        # A metadata restore cannot remove an object left by interrupted storage cleanup.
+        pending_object = self.document is not None and self.document.object_present
+        self.document = replace(image, object_present=image.object_present or pending_object)
         self.cleanup(store_available=store_available)
+
 
 def rehearse_restore():
     """Return each observed state from the deletion and restoration exercise."""
