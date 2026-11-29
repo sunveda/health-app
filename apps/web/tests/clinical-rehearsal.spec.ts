@@ -2,7 +2,13 @@ import { test, expect } from "@playwright/test";
 
 test("a reviewer can inspect a clean sample and retry interrupted deletion on a phone", async ({
   page,
+  browserName,
 }) => {
+  // macOS WebKit uses Option-Tab to include buttons and links.
+  const nextControl =
+    browserName === "webkit" && process.platform === "darwin"
+      ? "Alt+Tab"
+      : "Tab";
   const unexpected: string[] = [];
   page.on("filechooser", () => unexpected.push("file chooser"));
   page.on("request", (request) => {
@@ -30,7 +36,7 @@ test("a reviewer can inspect a clean sample and retry interrupted deletion on a 
   await expect(status).toContainText("隔離中");
   const nextActions = page.getByRole("group", { name: "次の操作" });
   await expect(nextActions).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextControl);
   await expect(
     page.getByRole("button", { name: "検査成功を試す" }),
   ).toBeFocused();
@@ -76,7 +82,7 @@ test("a reviewer can inspect a clean sample and retry interrupted deletion on a 
     ),
   ).toBe(true);
   await expect(nextActions).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextControl);
   await expect(
     page.getByRole("link", { name: "新しいサンプルでやり直す" }),
   ).toBeFocused();
@@ -109,4 +115,31 @@ test("failed scans and deletion while quarantined offer cleanup without opening 
   await expect(
     page.getByText("文書の取り込み", { exact: true }).locator("+ dd"),
   ).toHaveText("未設定");
+});
+
+test("retention expiry hides the revision and a late scan cannot reopen it", async ({
+  page,
+}) => {
+  for (const reviewOpen of [false, true]) {
+    await page.goto("/health/clinical-sample");
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const status = page.getByRole("status");
+    await button("架空の文書を隔離する").click();
+    if (reviewOpen) {
+      await button("検査成功を試す").click();
+      await button("サンプル文書を開く").click();
+      await expect(page.getByText("第1版")).toBeVisible();
+    }
+    await button("保管期限の経過を試す").click();
+    await expect(status).toContainText("保管期限が過ぎた");
+    await expect(page.getByText("第1版")).toHaveCount(0);
+    await button("遅れて届いた検査成功の結果を試す").click();
+    await expect(status).toContainText("検査結果は反映されません");
+    await expect(button("サンプル文書を開く")).toHaveCount(0);
+    await button("削除の中断を試す").click();
+    await expect(status).toContainText("削除は完了していません");
+    await button("削除を再試行する").click();
+    await expect(status).toContainText("削除が完了");
+  }
 });
