@@ -82,3 +82,72 @@ test("expiry immediately closes every active stage and late work cannot restore 
     }
   }
 });
+
+test("interrupted transfer, lost completion and status recovery all refer to one revision", () => {
+  const transfer = step(initialClinicalState, "beginTransfer");
+  const partial = step(transfer, "dropConnection");
+  assert.equal(partial.stage, "transferInterrupted");
+  assert.equal(partial.quarantineWrites, 0);
+  assert.deepEqual(step(partial, "resumeTransfer"), transfer);
+  const normal = step(transfer, "finishTransfer");
+  assert.equal(normal.quarantineWrites, 1);
+  const lost = step(transfer, "loseReceipt");
+  assert.equal(lost.stage, "receiptLost");
+  assert.equal(lost.quarantineWrites, 1);
+  const expired = step(lost, "expireGrant");
+  assert.equal(step(expired, "retryFinalize"), expired);
+  for (const result of [
+    step(lost, "retryFinalize"),
+    step(expired, "checkStatus"),
+  ]) {
+    assert.deepEqual(result, normal);
+    assert.equal(step(result, "retryFinalize"), result);
+    assert.equal(step(result, "finishTransfer"), result);
+    assert.equal(step(result, "open"), result);
+    assert.equal(step(step(result, "clean"), "open").stage, "reviewing");
+  }
+  for (const source of [transfer, partial, lost, expired]) {
+    for (const switchTo of ["other", "signedOut"]) {
+      const away = step(source, { switchTo });
+      assert.deepEqual(clinicalActions(away), []);
+      for (const action of [
+        "resumeTransfer",
+        "finishTransfer",
+        "retryFinalize",
+        "checkStatus",
+        "open",
+        "delete",
+      ]) {
+        assert.equal(step(away, action), away);
+      }
+      assert.deepEqual(step(away, { switchTo: "owner" }), source);
+    }
+  }
+});
+
+test("an expired transfer or size mismatch cannot enter quarantine, even on retry", () => {
+  const transfer = step(initialClinicalState, "beginTransfer");
+  const partial = step(transfer, "dropConnection");
+  for (const source of [transfer, partial]) {
+    const expired = step(source, "expireGrant");
+    assert.equal(expired.stage, "transferExpired");
+    assert.deepEqual(clinicalActions(expired), ["delete"]);
+    assert.equal(step(step(expired, "delete"), "cleanup").stage, "removed");
+    for (const stale of [
+      "beginTransfer",
+      "resumeTransfer",
+      "finishTransfer",
+      "retryFinalize",
+      "checkStatus",
+      "clean",
+      "open",
+    ])
+      assert.equal(step(expired, stale), expired);
+    assert.equal(expired.quarantineWrites, 0);
+  }
+  const mismatch = step(transfer, "sizeMismatch");
+  assert.equal(mismatch.stage, "rejected");
+  assert.equal(mismatch.quarantineWrites, 0);
+  assert.equal(step(mismatch, "clean"), mismatch);
+  assert.equal(step(step(mismatch, "interrupt"), "cleanup").stage, "removed");
+});

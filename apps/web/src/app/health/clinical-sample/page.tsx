@@ -7,7 +7,7 @@ export default function ClinicalSample() {
     <>
       <h1>臨床文書のサンプル</h1>
       <p className="intro">
-        架空の利用者と1件の見本で、隔離・確認・削除の流れを試せます。
+        架空の利用者と1件の見本で、転送・隔離・確認・削除の流れを試せます。
         実際のファイルやアカウントは使いません。再読み込みすると最初から始まります。
       </p>
       <ClinicalRehearsal />
