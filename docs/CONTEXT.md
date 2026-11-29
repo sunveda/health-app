@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-11-29)
 
+- [PR #65](https://github.com/sunveda/health-app/pull/65) adds year selection to the [web expense review](expense-preview.md#web-walkthrough) with separate 2024 and 2025 synthetic cases. Changing year resets the reviewed lines and acknowledgement. The native debug catalogs show the year before a sample is opened.
+
 - [PR #64](https://github.com/sunveda/health-app/pull/64) updates the [Japanese expense walkthrough](expense-preview.md#web-walkthrough) to link each unresolved synthetic line in the summary to the field that needs attention.
 
 - [PR #63](https://github.com/sunveda/health-app/pull/63) extends the [web expense review](expense-preview.md#web-walkthrough) with support for removing one synthetic line and undoing the last removal in its original position. The amount, status and preview acknowledgement follow the revised inputs.

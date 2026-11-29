@@ -141,6 +141,7 @@ export function ExpenseReview({
   cases: readonly NamedExpenseCase[];
 }) {
   const [caseId, setCaseId] = useState(cases[0].id);
+  const resetNote = useId();
   const [visit, setVisit] = useState(0);
   // A restored browser page must start a fresh review, including after Back.
   useEffect(() => {
@@ -151,22 +152,50 @@ export function ExpenseReview({
     return () => window.removeEventListener("pageshow", reset);
   }, []);
   const selected = cases.find((item) => item.id === caseId) ?? cases[0];
+  const years = [...new Set(cases.map((item) => item.taxYear))].sort(
+    (a, b) => a - b,
+  );
+  const annualCases = cases.filter((item) => item.taxYear === selected.taxYear);
   return (
     <>
+      <label className="case-select">
+        対象年
+        <select
+          autoComplete="off"
+          aria-describedby={resetNote}
+          value={selected.taxYear}
+          onChange={(event) => {
+            const first = cases.find(
+              (item) => item.taxYear === Number(event.target.value),
+            );
+            if (first) setCaseId(first.id);
+          }}
+        >
+          {years.map((year) => (
+            <option key={year} value={year}>
+              {year}年分
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="case-select">
         サンプルを選択
         <select
           autoComplete="off"
+          aria-describedby={resetNote}
           value={selected.id}
           onChange={(event) => setCaseId(event.target.value)}
         >
-          {cases.map((item) => (
+          {annualCases.map((item) => (
             <option key={item.id} value={item.id}>
               {item.titleJa}
             </option>
           ))}
         </select>
       </label>
+      <p id={resetNote}>
+        対象年やサンプルを切り替えると、編集内容はリセットされます。
+      </p>
       <CaseReview key={selected.id + visit} original={selected} />
     </>
   );

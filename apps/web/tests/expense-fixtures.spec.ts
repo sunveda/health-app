@@ -11,6 +11,7 @@ for (const sample of catalog.cases) {
     page,
   }) => {
     await page.goto("/expenses");
+    await page.getByLabel("対象年").selectOption(String(sample.taxYear));
     await page
       .getByRole("combobox", { name: "サンプルを選択", exact: true })
       .selectOption(sample.caseId);

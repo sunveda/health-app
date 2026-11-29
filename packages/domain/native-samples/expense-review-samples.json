@@ -219,6 +219,37 @@
       ],
       "titleJa": "全額が補填された例",
       "statusJa": "対象となる金額がありません"
+    },
+    {
+      "kind": "synthetic-expense-preview",
+      "caseId": "SYNTH-CASE-prescription-and-dental",
+      "taxYear": 2025,
+      "calculationStatus": "ready_for_export",
+      "eligibleAmountJpy": 12000,
+      "lines": [
+        {
+          "lineId": "SYNTH-LINE-012",
+          "amountJpy": 4500,
+          "reimbursedJpy": 500,
+          "eligibleAmountJpy": 4000,
+          "disposition": "included",
+          "reviewReason": null,
+          "dispositionJa": "集計対象",
+          "reasonJa": null
+        },
+        {
+          "lineId": "SYNTH-LINE-013",
+          "amountJpy": 9000,
+          "reimbursedJpy": 1000,
+          "eligibleAmountJpy": 8000,
+          "disposition": "included",
+          "reviewReason": null,
+          "dispositionJa": "集計対象",
+          "reasonJa": null
+        }
+      ],
+      "titleJa": "処方薬と歯科治療の記録",
+      "statusJa": "プレビューを確認できます"
     }
   ]
 }

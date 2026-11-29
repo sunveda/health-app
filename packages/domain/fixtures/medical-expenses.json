@@ -313,6 +313,49 @@
           }
         ]
       }
+    },
+    {
+      "id": "SYNTH-CASE-prescription-and-dental",
+      "titleJa": "処方薬と歯科治療の記録",
+      "taxYear": 2025,
+      "lines": [
+        {
+          "id": "SYNTH-LINE-012",
+          "category": "prescription",
+          "amountJpy": 4500,
+          "reimbursedJpy": 500,
+          "documented": true,
+          "payeeLabel": "Fixture Pharmacy Beta"
+        },
+        {
+          "id": "SYNTH-LINE-013",
+          "category": "dental_treatment",
+          "amountJpy": 9000,
+          "reimbursedJpy": 1000,
+          "documented": true,
+          "payeeLabel": "Fixture Dental Gamma"
+        }
+      ],
+      "expected": {
+        "eligibleAmountJpy": 12000,
+        "calculationStatus": "ready_for_export",
+        "reviewReasons": [],
+        "contributingLineIds": ["SYNTH-LINE-012", "SYNTH-LINE-013"],
+        "lineAssessments": [
+          {
+            "lineId": "SYNTH-LINE-012",
+            "disposition": "included",
+            "eligibleAmountJpy": 4000,
+            "reviewReason": null
+          },
+          {
+            "lineId": "SYNTH-LINE-013",
+            "disposition": "included",
+            "eligibleAmountJpy": 8000,
+            "reviewReason": null
+          }
+        ]
+      }
     }
   ]
 }

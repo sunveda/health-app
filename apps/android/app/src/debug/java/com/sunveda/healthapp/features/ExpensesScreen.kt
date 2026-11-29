@@ -80,7 +80,7 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
                     TextButton(onClick = { selected = item }, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
-                            Text(item.statusLabel)
+                            Text("${item.year}年 ｜ ${item.statusLabel}")
                         }
                     }
                 }

@@ -438,3 +438,53 @@ test("navigates from a provisional subtotal to each outstanding correction", asy
     page.getByRole("button", { name: "出力プレビューを表示" }),
   ).toBeDisabled();
 });
+
+test("changing the year clears acknowledgement even when the two totals match", async ({
+  page,
+}) => {
+  await page.goto("/expenses");
+  const years = page.getByRole("combobox", { name: "対象年", exact: true });
+  const cases = page.getByLabel("サンプルを選択");
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  const open = page.getByRole("button", { name: "出力プレビューを表示" });
+  const summary = page.getByRole("region", { name: "集計結果" });
+  const ids = page.getByRole("article").getByRole("heading");
+
+  await expect(years.locator("option")).toHaveText(["2024年分", "2025年分"]);
+  await expect(summary).toContainText("12,000");
+  await expect(ids).toHaveText(["SYNTH-LINE-001"]);
+  await ack.check();
+  await years.selectOption("2025");
+  await expect(cases.locator("option")).toHaveText(["処方薬と歯科治療の記録"]);
+  await expect(summary).toContainText("2025年分");
+  await expect(summary).toContainText("12,000");
+  await expect(ids).toHaveText(["SYNTH-LINE-012", "SYNTH-LINE-013"]);
+  await expect(ack).not.toBeChecked();
+  await expect(open).toBeDisabled();
+
+  await ack.check();
+  await open.click();
+  const preview = page.getByRole("dialog");
+  await expect(preview).toContainText("2025年分");
+  await expect(preview.getByRole("listitem")).toHaveText([
+    "SYNTH-LINE-012　￥4,000",
+    "SYNTH-LINE-013　￥8,000",
+  ]);
+  await preview.getByRole("button", { name: "プレビューを閉じる" }).click();
+
+  await page
+    .getByRole("button", { name: "明細を取り除く（SYNTH-LINE-012）" })
+    .click();
+  await expect(summary).toContainText("8,000");
+  await ack.check();
+  await years.selectOption("2024");
+  await expect(ids).toHaveText(["SYNTH-LINE-001"]);
+  await expect(ack).not.toBeChecked();
+  await expect(
+    page.getByRole("button", { name: /取り消して明細を戻す/ }),
+  ).toHaveCount(0);
+  await years.selectOption("2025");
+  await expect(ids).toHaveText(["SYNTH-LINE-012", "SYNTH-LINE-013"]);
+  await expect(summary).toContainText("12,000");
+  await expect(open).toBeDisabled();
+});

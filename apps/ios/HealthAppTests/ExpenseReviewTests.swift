@@ -5,7 +5,8 @@ import XCTest
 final class ExpenseReviewTests: XCTestCase {
     func testPackagedSamplesRequireTwoActionsAndRetainOnlyIncludedLines() throws {
         let samples = try ExpenseSampleCatalog.bundled()
-        XCTAssertEqual(samples.cases.count, 10)
+        XCTAssertEqual(samples.cases.count, 11)
+        XCTAssertEqual(Set(samples.cases.map(\.taxYear)), [2024, 2025])
         let ready = try XCTUnwrap(samples.cases.first { $0.caseId == "SYNTH-CASE-ineligible-does-not-block" })
         var step = ExpenseReviewStep.review
         step.openPreview(ready)
