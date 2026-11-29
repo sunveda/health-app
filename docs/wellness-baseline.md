@@ -37,14 +37,14 @@ If a later slice adds real reads, start with the smallest publicly documented pl
 
 Do not add write scopes, background delivery, or a “full dump” read by default. Additional types (sleep, energy, workouts, and so on) need their own purpose, minimization review, and tests. Do not invent product-specific Apple or Google permission strings.
 
-Future iOS usage descriptions, when entitlements are actually added, are the standard keys `NSHealthShareUsageDescription` and `NSHealthUpdateUsageDescription`. They are not present in the current Info.plist. Future Android Health Connect permission declarations belong in the app manifest only when that slice is approved. Neither is claimed done here.
+For the proposed read-only iOS flow, `NSHealthShareUsageDescription` explains reading. Apple reserves `NSHealthUpdateUsageDescription` for writing. [HealthKit authorization guidance](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data) Future Android Health Connect permission declarations belong in the app manifest only when that slice is approved. Neither is claimed done here.
 
 ## Permission minimization (exit criteria for the real Wellness stage)
 
 When kit wiring is implemented, exit criteria are:
 
 1. Request only the read scopes required for a named purpose (`purpose.health.measurements-display` today).
-2. Explain the purpose in-app before the system prompt; honor denial, restriction, and not-determined states.
+2. Explain the purpose before a user-initiated system prompt. Present only the permission information the platform makes observable for that type.
 3. Keep adapters behind CompositionRoot; feature screens never import HealthKit or Health Connect.
 4. Keep the feature flag off in shipping builds until those adapters pass platform tests.
 5. Log event names only; never log raw samples (see privacy baseline).
@@ -56,7 +56,7 @@ This stub slice records those criteria. It does not satisfy them by pretending t
 `packages/contracts` `wellnessSync.status` values remain `not_connected`, `connected`, `permission_denied`, and `error`. Pure mappers translate adapter snapshots to that contract:
 
 - Not configured → `not_connected`
-- Permission denied → `permission_denied`
+- Explicitly established denial → `permission_denied`. A HealthKit read with zero records supplies no evidence of denial.
 - Unavailable (or an unavailable failure) → `error`
 - Ready, authorized, and a last-synced timestamp → `connected`
 - Otherwise → `not_connected`
@@ -66,3 +66,33 @@ Stubs therefore map to `not_connected`. No backend sync client is implied.
 ## UI
 
 Health and Settings shells read adapter status (and the disabled feature flag) and show “Not configured”. Tab structure is unchanged. Do not infer kit availability from device APIs.
+
+## S7 · Reading steps and heart rate on demand
+
+**Draft acceptance criteria, 2026-11-29.** The intended purpose is to display the measure the person chooses on their device. Opening Health or Home only shows capability status. Choosing steps explains the step display and asks for the corresponding read type. Choosing heart rate later explains that display separately. A person may dismiss either explanation and keep using the rest of the portal. These actions cover foreground display on that device. Sending data to a server would need a separate purpose, consent flow and approved sync contract. [Privacy baseline](privacy-baseline.md) · [Shared contract plan](contract-expansion-plan.md)
+
+### What the platform can establish
+
+| Observation | Expected presentation and behavior |
+| --- | --- |
+| iOS completes the authorization request | Treat completion as the end of the request sheet. Keep per-type grant and denial unknown where HealthKit withholds them. A write-authorization query cannot establish read access. |
+| A HealthKit read returns an empty result | Show a neutral empty state for the selected metric and date range. For example, the draft Japanese copy is 「この期間に表示できるデータはありません」. Leave missing steps and heart-rate values empty. A measured step count of zero is a separate result. |
+| HealthKit returns records for the selected interval | Display only the available records. A person may have allowed a limited history. A successful read says nothing about another metric, complete coverage of earlier dates or consent to upload. |
+| Android has granted steps access only | Query the current Health Connect grants before reading. Display steps when available and offer a separate heart-rate access action when the person selects that metric. A missing grant establishes lack of current access. It does not establish whether the person declined a prompt. |
+| A grant changes while the app is open | Recheck before the next Android read and handle loss of access during a read. Clear the affected metric from the current view when loss is known. On iOS, refresh from the data HealthKit returns for the selection and apply the neutral empty state where appropriate. |
+
+Apple documents limits on observing read authorization and the possibility of limited history. Android documents checking grants before use because permissions can change at any time. [Apple HealthKit authorization](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data) · [Android Health Connect permissions](https://developer.android.com/health-and-fitness/health-connect/get-started)
+
+### Acceptance checks for an approved implementation
+
+| Synthetic scenario | Pass condition |
+| --- | --- |
+| Open Home, Health and Settings on a fresh install with the shipping flag disabled | Neither native client requests a system permission or performs a read. The contract remains `not_connected`, and the UI shows no successful sync time. |
+| Select steps, dismiss the explanation, then revisit the tab | Dismissal opens no system sheet. Revisiting the tab leaves the choice with the user. |
+| Supply an empty iOS result for both an authorized empty store and a store that withholds read access | Both display the same empty state. Neither indicates refusal, zero steps or a successful sync. |
+| Return only recent iOS records for a longer requested interval | The display reflects the available period. Earlier missing days remain empty. |
+| Select Android steps, with heart-rate permission missing | Only the steps read is attempted. The heart-rate screen can explain how to request its own permission. |
+| Remove Android steps access between the permission check and read | Handle the failed read without displaying stale metrics or updating a success timestamp. Returning later rechecks current access. |
+| Open the same feature on web | Show the web capability state. No native permission prompt appears and opening the screen creates no wellness-sync event. |
+
+Use synthetic adapter outcomes for these checks. Before wiring real clients, review how to represent per-metric and unknown read access with the S3 contract owner. The current aggregate status serves the shipping stubs. Foreground reads and system-sheet completion do not create a backend `lastSyncedAt` value.

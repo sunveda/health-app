@@ -11,7 +11,7 @@ Use Japanese resources for visible text, control names, hints and status announc
 | Four tabs | ホーム・健康・医療費・設定 | The accessible name of each tab matches its visible label. The selected state is available to assistive technology. |
 | Identity adapter disabled | 本人確認機能はまだ利用できません | No verified identity or successful sign-in is implied. |
 | Wellness disconnected | 健康データは接続されていません | A first visit shows neither a sync time nor a permission refusal. |
-| Wellness permission denied | 健康データの読み取りが許可されていません | Name the affected permission. Denial alone says nothing about consent to other uses. |
+| Wellness permission denied | 健康データの読み取りが許可されていません | Use only for an established denial. For empty HealthKit reads use the [neutral, metric-specific empty state](wellness-baseline.md). |
 | Clinical upload disabled | 書類のアップロードはまだ利用できません | The explanation is readable without activating a disabled control. |
 | Expense review required | 医療費の内容を確認してください | Opening the review preserves the draft. Sending or exporting requires the separate confirmation described in the screen inventory. |
 
