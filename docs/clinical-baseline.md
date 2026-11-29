@@ -35,6 +35,38 @@ When a later slice implements the pipeline, the intended order is:
 
 Server-side malware scanning, redaction, and extraction are backend concerns. This note does not pick a scanner product or a bucket name.
 
+## Proposed document status and review
+
+S8 draft for owner and security review, 2026-11-29. Home and Settings show capability availability. Once Clinical is enabled, Health can also show the signed-in owner's individual document status. A capability can be ready while a particular document is still awaiting a scan. Keep these two states separate when designing the future contract. The descriptions below are observable outcomes, with transport names still open. [Shared contract expansion plan](contract-expansion-plan.md) · [Planned API rules](architecture/api-contracts.md#9-clinical-upload-contract-rules-web-and-native)
+
+| Event | What the owner sees | What the service may do |
+| --- | --- | --- |
+| Cancel selection or fail local validation | Return to Health, or explain that the selected file cannot be accepted | Discard transient selection. No upload session is needed. |
+| Authorized transfer starts, then the connection drops | Show incomplete transfer and a retry action while the session is valid | Bind the retry to the same owner and document. Discard abandoned partial data under the agreed cleanup policy. |
+| Transfer completes and the server accepts its size and type | Show that checks are in progress | Finalize once into private quarantine. A repeated finalize returns the existing outcome. Only validation and scanning components may access quarantined bytes. |
+| Scan rejects the document or returns an error | Show a generic failure with no preview | Delete the quarantined object. Keep access closed if cleanup needs a retry. |
+| Scan succeeds for this exact object revision | Offer the owner a review action | Recheck session and ownership before issuing private read access. A clean scan alone grants no downstream processing permission. |
+| Owner explicitly confirms review | Show reviewed status on subsequent visits | Save one confirmation for the reviewed revision. An interrupted confirmation can be retried. Extraction requires its own approved purpose. AI is deferred. |
+| Owner requests deletion, or retention expires | Remove access immediately. Distinguish cleanup in progress from completed removal. | Invalidate access, cancel pending work, and remove active objects, partial copies, metadata and any derived records. Retry partial cleanup. A late scan or confirmation must never restore access. |
+
+Deletion includes outstanding read authorizations. The delivery design must demonstrate that a previously issued read handle stops serving the document after deletion starts. Where a private storage provider cannot revoke a signed read URL, use authenticated streaming with a fresh access check. Backup expiry and any deletion handling after restoration need a documented policy before making a promise about erasure from backups. [Clinical threat model](security/threat-model.md#25-clinical-upload-web-and-native-in-mvp-scope-fail-closed-until-security-review)
+
+## Synthetic acceptance scenarios
+
+Run these scenarios on iOS, Android and the planned web client when the corresponding adapters exist. Use opaque test references such as `doc-a`, two synthetic accounts and simulated scan outcomes. The cases require no patient file.
+
+| Scenario | Observation required |
+| --- | --- |
+| Disabled capability | Open Health and request selection. No picker, permission prompt, network request or document reference appears. |
+| Interrupted transfer | Lose the finalize response and retry. Exactly one document enters quarantine. An expired upload authorization cannot extend or finalize a transfer. |
+| Validation or scanner failure | Simulate a size mismatch, a rejected scan and a scanner error separately. Each leaves the file unreadable. Rejected bytes are removed, with cleanup retried on failure. |
+| Review and ownership | Before the scan completes, neither account can open the document. After a clean scan, only the owner can view and confirm the exact revision. The other account cannot discover it through status, download, confirmation or deletion. |
+| Session change | Sign out with a review screen open and sign in as the other account. The previous document disappears, and opening the old handle grants no access. |
+| Delete during scanning | Delete, then deliver a delayed clean result and repeat the deletion request. Access stays closed and cleanup converges on one removal. Repeat with retention expiry as the initiating event. |
+| Partial removal | Simulate an object-store deletion failure after access has closed. The UI cannot report completion prematurely. Retry removes the remaining object. A restore exercise must verify that deleted documents do not reappear in the active service. |
+
+Product and security still need to choose allowed types, byte limits and the scan service. Product and legal still need to agree on retention for partial transfers, active documents and backups, and the wording shown during deletion. Record the decisions with the owner before enabling the adapters. [Product open questions](product-spec.md) · [Privacy baseline](privacy-baseline.md)
+
 ## NotConfigured posture
 
 `ClinicalDocumentPipeline.requestDocumentSelection` fails with not configured / unavailable and must not present a system picker or request permissions. `FileValidation.validate`, `QuarantineStore` writes and lists, `ReportUploadClient.upload`, and pipeline review/delete fail the same way.
