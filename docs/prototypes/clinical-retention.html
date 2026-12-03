@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文書の保存期限と復元（見本）</title>
+<style>
+  :root { font: 100%/1.65 system-ui, sans-serif; color: #19362e; background: #f3f6f2; }
+  * { box-sizing: border-box; }
+  main { max-width: 42rem; margin: 1rem auto; padding: clamp(1rem, 4vw, 2rem); background: white; }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.2rem; }
+  section { border-top: 1px solid #b7c9bc; margin-top: 1rem; }
+  button { font: inherit; min-height: 2.75rem; margin: .2rem; }
+  :focus-visible { outline: 3px solid #16684f; outline-offset: 2px; }
+</style>
+<main>
+  <h1>文書の保存期限と復元（見本）</h1>
+  <p>架空の文書 A の保存期限を過ぎたあと、古いバックアップを復元したときの閲覧状態を確認できます。再読み込みすると最初に戻ります。</p>
+  <section aria-labelledby="documents">
+    <h2 id="documents">現在の文書</h2>
+    <p>文書 A · <span id="state-a"></span> <button id="open-a">文書 A を開く</button></p>
+    <p>文書 B · <span id="state-b"></span> <button id="open-b">文書 B を開く</button></p>
+    <p id="contents" hidden></p>
+  </section>
+  <section aria-labelledby="events">
+    <h2 id="events">見本で試す操作</h2>
+    <button id="scan">文書 A の検査成功を通知する</button>
+    <button id="expire">文書 A の保存期限を過ぎる</button>
+    <button id="restore">期限前のバックアップを復元する</button>
+    <button id="interrupt">削除の中断を試す</button>
+    <button id="finish">削除処理を完了する</button>
+    <p role="status" id="result"></p>
+  </section>
+</main>
+<script>
+  const backup = new Map([['A', 'quarantined'], ['B', 'ready']]);
+  let active = new Map(backup);
+  // This record survives restoring the older document snapshot during the exercise.
+  const removals = new Map();
+  let opened = null;
+  const byId = id => document.getElementById(id);
+  const labels = { quarantined: '隔離中', ready: '閲覧可能', pending: '削除処理中', failed: '削除の再試行待ち', removed: '削除済み' };
+
+  function render(message) {
+    for (const id of backup.keys()) {
+      const stage = removals.get(id) ?? active.get(id);
+      byId('state-' + id.toLowerCase()).textContent = labels[stage];
+      byId('open-' + id.toLowerCase()).disabled = stage !== 'ready';
+    }
+    if (active.get(opened) !== 'ready') opened = null;
+    byId('contents').hidden = opened === null;
+    byId('contents').textContent = opened === null ? '' : '文書 ' + opened + ' の見本内容';
+    byId('expire').disabled = removals.has('A');
+    const cleanup = removals.get('A');
+    byId('interrupt').disabled = cleanup !== 'pending';
+    byId('finish').disabled = cleanup !== 'pending' && cleanup !== 'failed';
+    byId('finish').textContent = cleanup === 'failed' ? '削除を再試行する' : '削除処理を完了する';
+    byId('result').textContent = message;
+  }
+
+  for (const id of backup.keys()) {
+    byId('open-' + id.toLowerCase()).onclick = () => {
+      if (active.get(id) !== 'ready') return;
+      opened = id;
+      render('文書 ' + id + ' を開きました。');
+    };
+  }
+  byId('scan').onclick = () => {
+    if (active.get('A') !== 'quarantined') {
+      render('検査通知による変更はありません。');
+      return;
+    }
+    active.set('A', 'ready');
+    render('文書 A の検査が完了しました。');
+  };
+  byId('expire').onclick = () => {
+    removals.set('A', 'pending');
+    active.delete('A');
+    render('文書 A の閲覧を停止しました。');
+    byId('restore').focus();
+  };
+  byId('restore').onclick = () => {
+    active = new Map([...backup].filter(([id]) => !removals.has(id)));
+    render('削除記録を確認し、期限前のバックアップを復元しました。');
+  };
+  byId('interrupt').onclick = () => {
+    removals.set('A', 'failed');
+    render('削除はまだ完了していません。');
+    byId('finish').focus();
+  };
+  byId('finish').onclick = () => {
+    removals.set('A', 'removed');
+    render('文書 A の削除が完了しました。');
+    byId('restore').focus();
+  };
+  render('');
+</script>
+</html>
