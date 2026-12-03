@@ -27,6 +27,22 @@ class WellnessSampleTest {
     }
 
     @Test
+    fun startingWithoutAccessAllowsEitherMetricToBeGrantedIndependently() {
+        for (metric in SampleMetric.entries) {
+            val other = SampleMetric.entries.single { it != metric }
+            val start = WellnessSample(SampleScenario.NONE)
+            assertNull(start.result)
+            assertEquals(ReadOutcome.NEEDS_ACCESS, start.read(metric).result?.outcome)
+            val allowed = start.grant(metric)
+            assertEquals(setOf(metric), allowed.grants)
+            assertEquals(ReadOutcome.GRANTED, allowed.result?.outcome)
+            assertEquals(ReadOutcome.RECORDS, allowed.read(metric).result?.outcome)
+            assertEquals(ReadOutcome.NEEDS_ACCESS, allowed.read(other).result?.outcome)
+            assertEquals(emptySet<SampleMetric>(), WellnessSample(allowed.scenario).grants)
+        }
+    }
+
+    @Test
     fun resettingTheScenarioDropsReadsAndRestoresItsOriginalGrants() {
         val steps = SampleMetric.STEPS
         val heart = SampleMetric.HEART_RATE

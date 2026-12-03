@@ -29,6 +29,7 @@
       <option value="ios-limited">iOS：一部の期間のみ</option>
     </optgroup>
     <optgroup label="Android">
+      <option value="android-none">Android：どちらも未許可</option>
       <option value="android-steps">Android：歩数のみ許可</option>
       <option value="android-both">Android：両方を許可</option>
     </optgroup>
@@ -97,7 +98,7 @@
 
   function resetScenario() {
     grants.clear();
-    if (fixture.value.startsWith('android-')) grants.add('steps');
+    if (fixture.value === 'android-steps' || fixture.value === 'android-both') grants.add('steps');
     if (fixture.value === 'android-both') grants.add('heart-rate');
     clearResult();
   }
