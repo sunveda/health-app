@@ -93,6 +93,13 @@ test("an empty iOS refresh replaces only the selected metric's records", async (
 		await expect(result(page)).toContainText(
 			"この期間に表示できるデータはありません",
 		);
+		await period.selectOption("1");
+		await read(page, metric);
+		await result(page)
+			.getByRole("button", { name: "もう一度読み取る（見本）" })
+			.click();
+		await expect(result(page)).toContainText("再読み取り済み");
+		await expect(result(page).getByRole("listitem")).toHaveCount(0);
 		await period.selectOption("3");
 		await read(page, other);
 		await expect(result(page).getByRole("listitem")).toHaveCount(1);
