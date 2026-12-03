@@ -202,19 +202,21 @@ test("starting without Android access lets either metric be the first grant", as
 		await scenario.selectOption("android-none");
 		for (const choice of [other, metric]) {
 			await read(page, choice);
-			await expect(result(page)).toContainText(choice + "を読み取るには");
+			await expect(result(page)).toContainText(`${choice}を読み取るには`);
 			await expect(result(page).getByRole("listitem")).toHaveCount(0);
 		}
 		await result(page)
-			.getByRole("button", { name: metric + "の読み取り許可を試す" })
+			.getByRole("button", { name: `${metric}の読み取り許可を試す` })
 			.click();
-		await page.getByRole("button", { name: metric + "だけ許可する" }).click();
+		await page.getByRole("button", { name: `${metric}だけ許可する` }).click();
 		await expect(result(page).getByRole("listitem")).toHaveCount(0);
-		await read(page, metric);
+		await result(page)
+			.getByRole("button", { name: `架空の${metric}を表示` })
+			.click();
 		await expect(result(page).getByRole("listitem")).toHaveCount(
 			metric === "歩数" ? 2 : 1,
 		);
 		await read(page, other);
-		await expect(result(page)).toContainText(other + "を読み取るには");
+		await expect(result(page)).toContainText(`${other}を読み取るには`);
 	}
 });
