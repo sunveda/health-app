@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-03)
 
+- The [offline S8 recovery exercise](clinical-baseline.md#rehearse-retention-expiry-and-recovery-from-an-older-backup) tests document access after simulated expiry, interrupted cleanup and restore. [Draft PR #86](https://github.com/sunveda/health-app/pull/86)
+
 - The [S7 walkthrough](wellness-baseline.md#try-the-japanese-purpose-explanations) can replace a previously visible iOS sample with a neutral empty read, independently for steps and heart rate. [Draft PR #85](https://github.com/sunveda/health-app/pull/85)
 
 - The offline S7 browser and Android debug walkthroughs let a reviewer start with neither metric granted and choose which synthetic read to allow first. [Draft PR #84](https://github.com/sunveda/health-app/pull/84)

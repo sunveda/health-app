@@ -109,4 +109,10 @@ Health and Settings shells (and a Home status line) read adapter status and show
 
 Under **健康 → 架空の文書で確認と削除を試す**, start with a single quarantined sample. Try a successful scan, open revision 1 as the sample owner, then switch to the other viewer. Returning to the owner requires reopening the revision before confirming review. The owner can reopen the confirmed revision for reading until deletion starts. A rejected scan or scanner error offers cleanup with the same generic message. Requesting deletion closes review immediately. Interrupt cleanup to see the pending status, then retry to complete removal.
 
-The exercise holds a stage and a sample viewer in page memory. Reloading starts a fresh exercise. It uses no file bytes, credentials or delivery service. The Health tab continues to show the configured adapter status. Transfer authorization, retention expiry, restored backups and provider integration require separate acceptance checks.
+The exercise holds a stage and a sample viewer in page memory. Reloading starts a fresh exercise. It uses no file bytes, credentials or delivery service. The Health tab continues to show the configured adapter status. Transfer authorization and provider integration require separate acceptance checks. The offline exercise below covers expiry and restore using a synthetic backup.
+
+### Rehearse retention expiry and recovery from an older backup
+
+Open the [offline Japanese retention and restore exercise](prototypes/clinical-retention.html). The synthetic backup contains two documents from before expiry. A is awaiting a scan and B is already available. Complete A’s scan and open it, then simulate expiry. Its contents disappear immediately and cleanup remains pending. You can also expire A while its scan is pending.
+
+Restore the older backup and deliver the scan result again. The exercise checks a separate deletion record before publishing the restored rows or accepting the result. A stays inaccessible, B remains available, and a failed cleanup still needs a retry. Repeat the restore after cleanup succeeds. Reloading starts the exercise again. The exercise uses page memory and fictional labels. It sets no retention duration or backup-erasure deadline.
