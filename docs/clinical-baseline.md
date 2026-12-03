@@ -116,3 +116,10 @@ The exercise holds a stage and a sample viewer in page memory. Reloading starts 
 Open the [offline Japanese retention and restore exercise](prototypes/clinical-retention.html). The synthetic backup contains two documents from before expiry. A is awaiting a scan and B is already available. Complete A’s scan and open it, then simulate expiry. Its contents disappear immediately and cleanup remains pending. You can also expire A while its scan is pending.
 
 Restore the older backup and deliver the scan result again. The exercise checks a separate deletion record before publishing the restored rows or accepting the result. A stays inaccessible, B remains available, and a failed cleanup still needs a retry. Repeat the restore after cleanup succeeds. Reloading starts the exercise again. The exercise uses page memory and fictional labels. It sets no retention duration or backup-erasure deadline.
+
+
+### Rehearse an interrupted transfer confirmation
+
+Open the [offline Japanese transfer exercise](prototypes/clinical-transfer.html). It starts with a fictional transfer whose bytes have already arrived. Simulate losing the reply to finalization, then confirm the same transfer again. The exercise keeps the receiver’s quarantine receipt separate from the reply on screen. The first accepted request creates one quarantine entry. Retries with valid authorization recover the same receipt.
+
+Expire the permission and try confirming again. The old permission cannot create an entry or retrieve the receipt. Reload and expire the permission before the first confirmation to verify the count stays at zero. The count is visible to the exercise reviewer for inspection. The page uses no file, network request, credential or provider API.

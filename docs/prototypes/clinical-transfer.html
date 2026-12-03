@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文書の送信完了を再試行する（見本）</title>
+<style>
+  :root { font: 100%/1.65 system-ui, sans-serif; color: #19362e; background: #f3f6f2; }
+  * { box-sizing: border-box; }
+  main { max-width: 42rem; margin: 1rem auto; padding: clamp(1rem, 4vw, 2rem); background: white; }
+  h1 { font-size: 1.6rem; }
+  button { font: inherit; min-height: 2.75rem; margin: .2rem; }
+  :focus-visible { outline: 3px solid #16684f; outline-offset: 2px; }
+</style>
+<main>
+  <h1>文書の送信完了を再試行する（見本）</h1>
+  <p>架空の文書 A の転送が終わったところから始めます。応答が届かない場合の再試行と、有効期限を過ぎた送信許可の扱いを確認できます。再読み込みで最初に戻ります。</p>
+  <p>送信許可 · <span id="permission">有効</span></p>
+  <p>隔離中の文書数（検証用） · <span id="count">0</span></p>
+  <button id="lost">完了通知の応答が届かない状態を試す</button>
+  <button id="finish">送信完了を確認する</button>
+  <button id="expire">送信許可の期限を過ぎる</button>
+  <p role="status"></p>
+</main>
+<script>
+  // One synthetic transfer. Its recorded receipt and the visible reply are independent.
+  let authorized = true;
+  let receipt = null;
+  const result = document.querySelector('[role="status"]');
+  const finish = document.getElementById('finish');
+  function finalize(dropReply) {
+    if (!authorized) {
+      result.textContent = '送信許可の期限が切れています。新しい許可が必要です。';
+      return;
+    }
+    if (receipt === null) {
+      receipt = '見本文書 A';
+      document.getElementById('count').textContent = '1';
+    }
+    result.textContent = dropReply
+      ? '応答が届きませんでした。同じ送信の完了をもう一度確認してください。'
+      : receipt + ' の隔離を確認しました。検査待ちです。';
+    if (dropReply) finish.focus();
+  }
+  document.getElementById('lost').onclick = () => finalize(true);
+  finish.onclick = () => finalize(false);
+  document.getElementById('expire').onclick = event => {
+    authorized = false;
+    event.currentTarget.disabled = true;
+    document.getElementById('permission').textContent = '期限切れ';
+    result.textContent = '送信許可の期限が切れました。';
+    finish.focus();
+  };
+</script>
+</html>
