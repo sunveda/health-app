@@ -126,6 +126,33 @@ test("an empty iOS refresh replaces only the selected metric's records", async (
 	}
 });
 
+test("an iOS refresh changes only the dates included in that read", async ({
+	page,
+}) => {
+	const period = page.getByLabel("対象期間（2026年11月）");
+	const clear = result(page).getByRole("button", {
+		name: "空の読み取り結果で更新する（見本）",
+	});
+	const retry = result(page).getByRole("button", {
+		name: "もう一度読み取る（見本）",
+	});
+	const rows = result(page).getByRole("listitem");
+	await page.getByLabel("確認用のシナリオ").selectOption("ios-limited");
+	await period.selectOption("2");
+	await read(page, "歩数");
+	await clear.click();
+	await period.selectOption("all");
+	await read(page, "歩数");
+	await expect(rows).toHaveText(["11月3日：600歩"]);
+	await clear.click();
+	await period.selectOption("2");
+	await read(page, "歩数");
+	await retry.click();
+	await period.selectOption("all");
+	await read(page, "歩数");
+	await expect(rows).toHaveText(["11月2日：0歩"]);
+});
+
 test("Android rechecks each metric and drops stale records on access loss", async ({
 	page,
 }) => {

@@ -96,10 +96,10 @@
   const access = document.getElementById('access');
   const grant = document.getElementById('grant');
 
-  const emptyMetrics = new Set();
+  const hiddenSamples = new Set();
 
   function resetScenario() {
-    emptyMetrics.clear();
+    hiddenSamples.clear();
     grants.clear();
     if (fixture.value === 'android-steps' || fixture.value === 'android-both') grants.add('steps');
     if (fixture.value === 'android-both') grants.add('heart-rate');
@@ -153,9 +153,11 @@
       offerAccess(metric, '読み取り中に権限が変更されました。');
     } else {
       const selected = samples[metric].filter(record => period.value === 'all' || record.day === Number(period.value));
-      if (retry && fixture.value === 'ios-limited' && selected.length) emptyMetrics.delete(metric);
-      const available = android || (fixture.value === 'ios-limited' && !emptyMetrics.has(metric));
-      const rows = available ? selected : [];
+      if (retry && fixture.value === 'ios-limited') {
+        for (const record of selected) hiddenSamples.delete(record);
+      }
+      const available = android || fixture.value === 'ios-limited';
+      const rows = available ? selected.filter(record => !hiddenSamples.has(record)) : [];
       if (rows.length) {
         const list = document.createElement('ul');
         for (const record of rows) {
@@ -166,7 +168,7 @@
         observations.append(list);
         if (!android) {
           observations.append(action('空の読み取り結果で更新する（見本）', () => {
-            emptyMetrics.add(metric);
+            for (const record of selected) hiddenSamples.add(record);
             showRead(metric);
           }));
         }
