@@ -194,7 +194,10 @@ test("Android offers a separate purpose and access decision only for the missing
 
 	await scenario.selectOption("ios-withheld");
 	await read(page, "心拍数");
-	await expect(result(page).getByRole("button")).toHaveCount(0);
+	await expect(ask).toHaveCount(0);
+	await expect(
+		result(page).getByRole("button", { name: "もう一度読み取る（見本）" }),
+	).toBeVisible();
 	await scenario.selectOption("android-steps");
 	await read(page, "心拍数");
 	await expect(ask).toBeVisible();
