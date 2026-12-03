@@ -66,7 +66,7 @@ xcodebuild -project HealthApp.xcodeproj -scheme HealthApp -sdk iphonesimulator \
   -destination "${DESTINATION}" CODE_SIGNING_ALLOWED=NO test
 ```
 
-The simulator requires a concrete device destination. In GitHub Actions, the iOS job writes an Xcode result bundle and reads it with `xcresulttool`. The run summary shows passed, failed and skipped counts. The job requires a successful build, at least one passing test and zero failures. A missing or unreadable result bundle fails the check.
+The simulator helper chooses an available iPhone on an iOS runtime. It prefers the iPhone 15 model even if someone renamed the simulator. Older inventories without a device type use the display name. In GitHub Actions, the iOS job writes an Xcode result bundle and reads it with `xcresulttool`. The run summary shows passed, failed and skipped counts. The job requires a successful build, at least one passing test and zero failures. A missing or unreadable result bundle fails the check.
 
 ### Workspace scripts
 

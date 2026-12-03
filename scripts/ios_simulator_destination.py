@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
 """Resolve a concrete iOS Simulator destination for xcodebuild test.
 
-macos-14 GitHub-hosted images have drifted: some ship an `iPhone 15` runtime,
-later images may omit that exact name or list several OS versions under it.
-Matching `name=iPhone 15` alone is therefore flaky.
-
-This script prefers an available device named exactly `iPhone 15`, then any
-other available iPhone, and prints `platform=iOS Simulator,id=<udid>` so tests
-still run on a real simulator. It never falls back to
-`generic/platform=iOS Simulator`, which cannot execute tests.
+Prefer the iPhone 15 model, then the newest available iPhone runtime. Use
+CoreSimulator device types when present and display names for older inventories.
+Print the selected UDID for xcodebuild test.
 """
 
 from __future__ import annotations
@@ -21,8 +16,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-PREFERRED_DEVICE_NAME = "iPhone 15"
-IPHONE_NAME = re.compile(r"^iPhone")
+DEVICE_TYPE_PREFIX = "com.apple.CoreSimulator.SimDeviceType."
+IOS_RUNTIME_PREFIX = "com.apple.CoreSimulator.SimRuntime.iOS-"
 RUNTIME_VERSION = re.compile(r"(\d+)[^\d]+(\d+)(?:[^\d]+(\d+))?")
 
 
@@ -34,35 +29,33 @@ def runtime_sort_key(runtime_id: str) -> tuple[int, int, int]:
     return (int(major), int(minor), int(patch))
 
 
-def available_iphones(payload: dict[str, Any]) -> list[tuple[tuple[int, int, int], str, str, str]]:
-    """Return (runtime_version, name, udid, runtime_id) for available iPhones."""
-    found: list[tuple[tuple[int, int, int], str, str, str]] = []
-    devices = payload.get("devices") or {}
-    for runtime_id, entries in devices.items():
-        version = runtime_sort_key(str(runtime_id))
-        for entry in entries or []:
-            name = str(entry.get("name") or "")
-            udid = str(entry.get("udid") or "")
-            if not name or not udid:
-                continue
-            if not IPHONE_NAME.match(name):
-                continue
-            if entry.get("isAvailable") is False:
-                continue
-            found.append((version, name, udid, str(runtime_id)))
-    return found
-
-
 def select_udid(payload: dict[str, Any]) -> tuple[str, str, str]:
-    """Return (name, runtime_id, udid)."""
-    iphones = available_iphones(payload)
-    if not iphones:
-        raise SystemExit("No available iPhone simulator was found.")
+    """Return the selected simulator's display name, runtime identifier and UDID."""
+    candidates = []
+    for runtime_id, entries in (payload.get("devices") or {}).items():
+        if not runtime_id.startswith(IOS_RUNTIME_PREFIX):
+            continue
+        version = runtime_sort_key(runtime_id)
+        for entry in entries or []:
+            name = entry.get("name")
+            udid = entry.get("udid")
+            if not name or not udid or entry.get("isAvailable") is False:
+                continue
+            device_type = entry.get("deviceTypeIdentifier")
+            if device_type:
+                if not device_type.startswith(DEVICE_TYPE_PREFIX + "iPhone-"):
+                    continue
+                preferred = device_type == DEVICE_TYPE_PREFIX + "iPhone-15"
+            else:
+                if not name.startswith("iPhone"):
+                    continue
+                preferred = name == "iPhone 15"
+            candidates.append((preferred, version, name, udid, runtime_id))
 
-    preferred = [item for item in iphones if item[1] == PREFERRED_DEVICE_NAME]
-    pool = preferred or iphones
-    # Highest runtime version, then stable name, then udid.
-    _, name, udid, runtime_id = max(pool, key=lambda item: (item[0], item[1], item[2]))
+    if not candidates:
+        raise SystemExit("No available iPhone simulator was found.")
+    # Prefer the target model, then runtime, with stable display name and UDID ties.
+    _, _, name, udid, runtime_id = max(candidates)
     return name, runtime_id, udid
 
 
