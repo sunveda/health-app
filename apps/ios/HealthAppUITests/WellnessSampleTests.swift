@@ -31,6 +31,10 @@ final class WellnessSampleTests: XCTestCase {
             readSteps.tap()
             XCTAssertTrue(empty.waitForExistence(timeout: 5))
             XCTAssertFalse(recordedZero.exists)
+            tapRow("もう一度読み取る（見本）", in: app)
+            XCTAssertTrue(app.staticTexts["再読み取り済み"].waitForExistence(timeout: 5))
+            XCTAssertTrue(empty.exists)
+            XCTAssertFalse(recordedZero.exists)
             close.tap()
         }
         tapRow("一部の期間のみ", in: app, towardTop: true)
@@ -71,6 +75,10 @@ final class WellnessSampleTests: XCTestCase {
         app.buttons["架空の歩数を表示"].tap()
         XCTAssertTrue(empty.waitForExistence(timeout: 5))
         XCTAssertFalse(recordedZero.exists)
+        tapRow("もう一度読み取る（見本）", in: app)
+        XCTAssertTrue(recordedZero.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["11月3日：600歩"].exists)
+        XCTAssertFalse(empty.exists)
     }
 
     func testChangingDayRequiresANewReadAndDistinguishesZero() {

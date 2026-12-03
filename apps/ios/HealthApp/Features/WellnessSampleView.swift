@@ -95,6 +95,7 @@ private struct SampleMetricView: View {
     @Binding var emptyMetrics: Set<SampleMetric>
     @Environment(\.dismiss) private var dismiss
     @State private var showRecords = false
+    @State private var didRetry = false
 
     var body: some View {
         List {
@@ -103,9 +104,19 @@ private struct SampleMetricView: View {
                     let records = scenario == .limited && !emptyMetrics.contains(metric) ? metric.records(in: period) : []
                     if records.isEmpty {
                         Text("この期間に表示できるデータはありません")
+                        if didRetry { Text("再読み取り済み") }
+                        Button("もう一度読み取る（見本）") {
+                            didRetry = true
+                            if scenario == .limited && !metric.records(in: period).isEmpty {
+                                emptyMetrics.remove(metric)
+                            }
+                        }
                     } else {
                         ForEach(records, id: \.self) { record in Text(record) }
-                        Button("空の読み取り結果で更新する（見本）") { emptyMetrics.insert(metric) }
+                        Button("空の読み取り結果で更新する（見本）") {
+                            didRetry = false
+                            emptyMetrics.insert(metric)
+                        }
                     }
                 }
             } else {

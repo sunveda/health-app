@@ -49,6 +49,11 @@ test("both iOS empty scenarios produce the same per-metric result", async ({
 		await expect(result(page)).toHaveCount(0);
 		await read(page, metric);
 		expect(await result(page).textContent()).toBe(empty);
+		await result(page)
+			.getByRole("button", { name: "もう一度読み取る（見本）" })
+			.click();
+		await expect(result(page)).toContainText("再読み取り済み");
+		await expect(result(page).getByRole("listitem")).toHaveCount(0);
 	}
 });
 
@@ -102,6 +107,13 @@ test("an empty iOS refresh replaces only the selected metric's records", async (
 			.getByRole("button", { name: "空の読み取り結果で更新する（見本）" })
 			.click();
 		expect(await result(page).textContent()).toBe(neutral);
+		await result(page)
+			.getByRole("button", { name: "もう一度読み取る（見本）" })
+			.click();
+		await expect(result(page)).toBeFocused();
+		await expect(result(page).getByRole("listitem")).toHaveText(
+			original.slice(-1),
+		);
 		await scenario.selectOption("ios-empty");
 		await period.selectOption("all");
 	}
