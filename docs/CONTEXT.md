@@ -35,7 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-03)
 
-- The [S8 interrupted transfer exercise](clinical-baseline.md#rehearse-an-interrupted-transfer-confirmation) models a lost reply, repeat finalization and an expired permission using one fictional transfer.
+- The [S8 interrupted transfer exercise](clinical-baseline.md#rehearse-an-interrupted-transfer-confirmation) models a lost reply, repeat finalization and an expired permission using one fictional transfer. [Draft PR #87](https://github.com/sunveda/health-app/pull/87)
 
 - The [offline S8 recovery exercise](clinical-baseline.md#rehearse-retention-expiry-and-recovery-from-an-older-backup) tests document access after simulated expiry, interrupted cleanup and restore. [Draft PR #86](https://github.com/sunveda/health-app/pull/86)
 
