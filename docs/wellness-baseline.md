@@ -79,6 +79,8 @@ To rehearse a read, choose a scenario from 確認用のシナリオ, open a metr
 
 In **Android：歩数のみ許可**, open 心拍数の利用目的 and choose 架空の心拍数を表示. The missing-access message offers 心拍数の読み取り許可を試す. Review the purpose and choose 今は許可しない to keep access as it was, or 心拍数だけ許可する to change the simulated heart-rate grant. Choose 架空の心拍数を表示 to read the synthetic record. The same steps let you restore a single metric after the interrupted-read exercise.
 
+**Try a date range.** In the offline prototype or a native debug sample, select the full November 1–3 period or a single day before choosing a metric. In the limited-history iOS or authorized Android scenario, November 1 has no step record, November 2 has a recorded zero, and November 3 has 600 steps and a heart-rate record. November 2 has no heart-rate record. On native, return to the sample’s selection screen to change dates. Changing the period clears the previous result and preserves simulated Android access. Choose the metric and read again to see the selected period.
+
 The prototype runs offline. All observations and permission changes are synthetic and live only in the page.
 
 ### Rehearse the native debug screens

@@ -37,4 +37,28 @@ final class WellnessSampleTests: XCTestCase {
         XCTAssertFalse(recordedZero.exists)
         close.tap()
     }
+    func testChangingDayRequiresANewReadAndDistinguishesZero() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Health"].tap()
+        app.buttons["wellness-sample-entry"].tap()
+        app.buttons["一部の期間のみ"].tap()
+        let picker = app.buttons["wellness-sample-period"]
+        let empty = app.staticTexts["この期間に表示できるデータはありません"]
+        let zero = app.staticTexts["11月2日：0歩"]
+        for (day, metric, hasZero) in [("11月1日", "歩数", false), ("11月2日", "歩数", true), ("11月2日", "心拍数", false)] {
+            picker.tap()
+            app.buttons[day].tap()
+            XCTAssertFalse(zero.exists)
+            app.buttons[metric + "の利用目的"].tap()
+            let read = app.buttons["架空の" + metric + "を表示"]
+            XCTAssertFalse(empty.exists)
+            read.tap()
+            XCTAssertTrue((hasZero ? zero : empty).waitForExistence(timeout: 5))
+            XCTAssertFalse((hasZero ? empty : zero).exists)
+            XCTAssertFalse(app.staticTexts["11月3日：600歩"].exists)
+            app.buttons["閉じる"].tap()
+        }
+    }
+
 }

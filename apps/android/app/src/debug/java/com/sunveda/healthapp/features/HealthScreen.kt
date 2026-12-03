@@ -2,11 +2,14 @@ package com.sunveda.healthapp.features
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -60,17 +63,33 @@ private fun WellnessSampleScreen(modifier: Modifier, close: () -> Unit) {
                 Text("この見本では端末の健康データにアクセスしません。すべての記録は架空です。")
                 Text("開始時のシナリオ：" + sample.scenario.label)
                 for (scenario in SampleScenario.entries) {
-                    TextButton(onClick = { sample = WellnessSample(scenario) }) { Text(scenario.label) }
+                    TextButton(onClick = { sample = WellnessSample(scenario, period = sample.period) }) { Text(scenario.label) }
+                }
+                var periodMenu by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { periodMenu = true }) {
+                        Text("対象期間：2026年" + sample.period.label)
+                    }
+                    DropdownMenu(expanded = periodMenu, onDismissRequest = { periodMenu = false }) {
+                        for (period in SamplePeriod.entries) {
+                            DropdownMenuItem(text = { Text(period.label) }, onClick = {
+                                sample = sample.copy(period = period)
+                                periodMenu = false
+                            })
+                        }
+                    }
                 }
                 for (metric in SampleMetric.entries) {
                     Button(onClick = { prompt = SamplePrompt(metric) }) { Text(metric.label + "の利用目的") }
                 }
             } else {
                 val metric = result.metric
-                Text("対象期間：2026年11月1日〜3日")
+                Text("対象期間：2026年" + sample.period.label)
                 when (result.outcome) {
                     ReadOutcome.RECORDS -> {
-                        for (record in metric.records) Text(record)
+                        val records = metric.records(sample.period)
+                        if (records.isEmpty()) Text("この期間に表示できるデータはありません", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        for (record in records) Text(record)
                         Button(onClick = { sample = sample.interrupt(metric) }) { Text("読み取り中の権限取り消しを試す") }
                     }
                     ReadOutcome.NEEDS_ACCESS, ReadOutcome.INTERRUPTED -> {

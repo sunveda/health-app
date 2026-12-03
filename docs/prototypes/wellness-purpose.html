@@ -33,13 +33,20 @@
       <option value="android-both">Android：両方を許可</option>
     </optgroup>
   </select>
+  <label for="period">対象期間（2026年11月）</label>
+  <select id="period" autocomplete="off">
+    <option value="all">11月1日〜3日</option>
+    <option value="1">11月1日</option>
+    <option value="2">11月2日</option>
+    <option value="3">11月3日</option>
+  </select>
   <div class="actions">
     <button type="button" data-dialog="steps" aria-haspopup="dialog">歩数の利用目的</button>
     <button type="button" data-dialog="heart-rate" aria-haspopup="dialog">心拍数の利用目的</button>
   </div>
   <section id="result" aria-labelledby="result-title" tabindex="-1" hidden>
     <h2 id="result-title"></h2>
-    <p>対象期間：2026年11月1日〜3日</p>
+    <p id="read-period"></p>
     <div id="observations"></div>
   </section>
 </main>
@@ -79,9 +86,10 @@
   const result = document.getElementById('result');
   const observations = document.getElementById('observations');
   const labels = { steps: '歩数', 'heart-rate': '心拍数' };
+  const period = document.getElementById('period');
   const samples = {
-    steps: ['11月2日：0歩', '11月3日：600歩'],
-    'heart-rate': ['11月3日：72回/分'],
+    steps: [{ day: 2, value: '0歩' }, { day: 3, value: '600歩' }],
+    'heart-rate': [{ day: 3, value: '72回/分' }],
   };
   const grants = new Set();
   const access = document.getElementById('access');
@@ -91,8 +99,13 @@
     grants.clear();
     if (fixture.value.startsWith('android-')) grants.add('steps');
     if (fixture.value === 'android-both') grants.add('heart-rate');
+    clearResult();
+  }
+
+  function clearResult() {
     result.hidden = true;
     observations.replaceChildren();
+    document.getElementById('read-period').textContent = '';
   }
 
   function action(text, onClick) {
@@ -128,21 +141,26 @@
     const android = fixture.value.startsWith('android-');
     observations.replaceChildren();
     document.getElementById('result-title').textContent = labels[metric] + '（架空の記録）';
+    document.getElementById('read-period').textContent = '対象期間：2026年' + period.selectedOptions[0].textContent;
     if (android && !grants.has(metric)) {
       offerAccess(metric, labels[metric] + 'を読み取るには、この項目の読み取り権限が必要です。');
     } else if (android && revokeDuringRead) {
       grants.delete(metric);
       offerAccess(metric, '読み取り中に権限が変更されました。');
-    } else if (fixture.value === 'ios-empty' || fixture.value === 'ios-withheld') {
-      observations.textContent = 'この期間に表示できるデータはありません';
     } else {
-      const list = document.createElement('ul');
-      for (const record of samples[metric]) {
-        const item = document.createElement('li');
-        item.textContent = record;
-        list.append(item);
+      const available = android || fixture.value === 'ios-limited';
+      const rows = available ? samples[metric].filter(record => period.value === 'all' || record.day === Number(period.value)) : [];
+      if (rows.length) {
+        const list = document.createElement('ul');
+        for (const record of rows) {
+          const item = document.createElement('li');
+          item.textContent = '11月' + record.day + '日：' + record.value;
+          list.append(item);
+        }
+        observations.append(list);
+      } else {
+        observations.textContent = 'この期間に表示できるデータはありません';
       }
-      observations.append(list);
       if (android) {
         observations.append(action('読み取り中の権限取り消しを試す', () => showRead(metric, true)));
       }
@@ -152,6 +170,8 @@
   }
 
   fixture.selectedIndex = 0;
+  period.selectedIndex = 0;
+  period.addEventListener('change', clearResult);
   resetScenario();
   fixture.addEventListener('change', resetScenario);
   for (const button of document.querySelectorAll('button[data-read]')) {

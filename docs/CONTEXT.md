@@ -33,7 +33,9 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-11-30)
+## Current status (2026-12-03)
+
+- The offline Japanese S7 walkthrough and native debug Health screens let reviewers choose the three-day sample period or one day, including a day with a recorded zero and a day without records. [Draft PR #83](https://github.com/sunveda/health-app/pull/83)
 
 - [Draft PR #78](https://github.com/sunveda/health-app/pull/78) brings the synthetic S7 cases to the native debug Health tabs, including neutral iOS empty reads and isolated Android grants. Device access remains pending S7 review.
 
