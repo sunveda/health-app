@@ -147,3 +147,45 @@ test("Android offers a separate purpose and access decision only for the missing
 	await read(page, "心拍数");
 	await expect(ask).toBeVisible();
 });
+
+test("date selection clears the last read and keeps Android access separate from empty data", async ({
+	page,
+}) => {
+	const period = page.getByLabel("対象期間（2026年11月）");
+	const scenario = page.getByLabel("確認用のシナリオ");
+	for (const fixture of ["ios-limited", "android-both"]) {
+		await scenario.selectOption(fixture);
+		for (const [day, metric, expected] of [
+			["1", "歩数", []],
+			["2", "歩数", ["11月2日：0歩"]],
+			["3", "心拍数", ["11月3日：72回/分"]],
+			["2", "心拍数", []],
+		] as const) {
+			await period.selectOption(day);
+			await expect(result(page)).toHaveCount(0);
+			await read(page, metric);
+			await expect(result(page)).toContainText(`対象期間：2026年11月${day}日`);
+			await expect(result(page).getByRole("listitem")).toHaveText([
+				...expected,
+			]);
+			if (!expected.length)
+				await expect(result(page)).toContainText(
+					"この期間に表示できるデータはありません",
+				);
+		}
+	}
+	await result(page)
+		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
+		.click();
+	await period.selectOption("3");
+	await read(page, "心拍数");
+	await expect(result(page)).toContainText("心拍数を読み取るには");
+	await expect(result(page).getByRole("listitem")).toHaveCount(0);
+	await read(page, "歩数");
+	await expect(result(page).getByRole("listitem")).toHaveText([
+		"11月3日：600歩",
+	]);
+	await page.reload();
+	await expect(period).toHaveValue("all");
+	await expect(result(page)).toHaveCount(0);
+});

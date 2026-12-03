@@ -7,6 +7,13 @@ private enum SampleScenario: String, CaseIterable {
     case limited = "一部の期間のみ"
 }
 
+private enum SamplePeriod: String, CaseIterable {
+    case all = "11月1日〜3日"
+    case first = "11月1日"
+    case second = "11月2日"
+    case third = "11月3日"
+}
+
 private enum SampleMetric: String, CaseIterable {
     case steps = "歩数"
     case heartRate = "心拍数"
@@ -18,16 +25,23 @@ private enum SampleMetric: String, CaseIterable {
         }
     }
 
-    var records: [String] {
+    func records(in period: SamplePeriod) -> [String] {
+        let observations: [(SamplePeriod, String)]
         switch self {
-        case .steps: return ["11月2日：0歩", "11月3日：600歩"]
-        case .heartRate: return ["11月3日：72回/分"]
+        case .steps: observations = [(.second, "0歩"), (.third, "600歩")]
+        case .heartRate: observations = [(.third, "72回/分")]
+        }
+        return observations.compactMap { day, value in
+            guard period == .all || day == period else { return nil }
+            return day.rawValue + "：" + value
         }
     }
 }
 
 struct WellnessSampleView: View {
     @State private var scenario = SampleScenario.empty
+    @State private var period = SamplePeriod.all
+    @State private var choosingPeriod = false
 
     var body: some View {
         List {
@@ -46,11 +60,24 @@ struct WellnessSampleView: View {
                     .accessibilityAddTraits(scenario == item ? .isSelected : [])
                 }
             }
+            Button {
+                choosingPeriod = true
+            } label: {
+                LabeledContent("対象期間（2026年11月）", value: period.rawValue)
+            }
+            .accessibilityIdentifier("wellness-sample-period")
+            .confirmationDialog("対象期間（2026年11月）", isPresented: $choosingPeriod, titleVisibility: .visible) {
+                ForEach(SamplePeriod.allCases, id: \.self) { day in
+                    Button(day.rawValue) { period = day }
+                }
+                Button("キャンセル", role: .cancel) {}
+            }
             Section("利用目的") {
                 ForEach(SampleMetric.allCases, id: \.self) { metric in
                     NavigationLink(metric.rawValue + "の利用目的") {
-                        SampleMetricView(metric: metric, scenario: scenario)
+                        SampleMetricView(metric: metric, scenario: scenario, period: period)
                     }
+                    .accessibilityIdentifier("wellness-purpose-" + metric.rawValue)
                 }
             }
         }
@@ -62,17 +89,19 @@ struct WellnessSampleView: View {
 private struct SampleMetricView: View {
     let metric: SampleMetric
     let scenario: SampleScenario
+    let period: SamplePeriod
     @Environment(\.dismiss) private var dismiss
     @State private var showRecords = false
 
     var body: some View {
         List {
             if showRecords {
-                Section("対象期間：2026年11月1日〜3日") {
-                    if scenario == .limited {
-                        ForEach(metric.records, id: \.self) { record in Text(record) }
-                    } else {
+                Section("対象期間：2026年" + period.rawValue) {
+                    let records = scenario == .limited ? metric.records(in: period) : []
+                    if records.isEmpty {
                         Text("この期間に表示できるデータはありません")
+                    } else {
+                        ForEach(records, id: \.self) { record in Text(record) }
                     }
                 }
             } else {

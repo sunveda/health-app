@@ -56,4 +56,34 @@ class WellnessSampleScreenTest {
         compose.onNodeWithText("11月2日：0歩").assertExists()
         compose.onNodeWithText("11月3日：600歩").assertExists()
     }
+    @Test
+    fun changingTheDayShowsOnlyThatDaysRecordsAndPreservesMetricAccess() {
+        fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun tap(label: String) = compose.onNodeWithText(label).performClick()
+        val empty = compose.onNodeWithText("この期間に表示できるデータはありません")
+        val zero = compose.onNodeWithText("11月2日：0歩")
+        tap("Health")
+        go("健康データの読み取り（見本）")
+        go("対象期間：2026年11月1日〜3日")
+        tap("11月1日")
+        go("歩数の利用目的")
+        tap("架空の歩数を表示")
+        empty.assertExists()
+        zero.assertDoesNotExist()
+        go("シナリオに戻る")
+        go("対象期間：2026年11月1日")
+        tap("11月2日")
+        empty.assertDoesNotExist()
+        zero.assertDoesNotExist()
+        go("歩数の利用目的")
+        tap("架空の歩数を表示")
+        zero.assertExists()
+        compose.onNodeWithText("11月3日：600歩").assertDoesNotExist()
+        go("シナリオに戻る")
+        go("心拍数の利用目的")
+        tap("架空の心拍数を表示")
+        compose.onNodeWithText("心拍数を読み取るには、この項目の読み取り権限が必要です。").assertExists()
+        empty.assertDoesNotExist()
+    }
+
 }

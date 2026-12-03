@@ -22,8 +22,8 @@ class WellnessSampleTest {
         assertEquals(SampleRead(heart, ReadOutcome.INTERRUPTED), interrupted.result)
         assertEquals(SampleRead(heart, ReadOutcome.NEEDS_ACCESS), interrupted.read(heart).result)
         assertEquals(SampleRead(steps, ReadOutcome.RECORDS), interrupted.read(steps).result)
-        assertEquals(listOf("11月2日：0歩", "11月3日：600歩"), steps.records)
-        assertEquals(listOf("11月3日：72回/分"), heart.records)
+        assertEquals(listOf("11月2日：0歩", "11月3日：600歩"), steps.records(SamplePeriod.ALL))
+        assertEquals(listOf("11月3日：72回/分"), heart.records(SamplePeriod.ALL))
     }
 
     @Test
