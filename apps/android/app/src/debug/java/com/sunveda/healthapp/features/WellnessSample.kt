@@ -14,6 +14,7 @@ internal enum class SampleMetric(val label: String, val purpose: String, private
 }
 
 internal enum class SampleScenario(val label: String, val grants: Set<SampleMetric>) {
+    NONE("どちらも未許可", emptySet()),
     STEPS_ONLY("歩数のみ許可", setOf(SampleMetric.STEPS)),
     BOTH("両方を許可", SampleMetric.entries.toSet()),
 }

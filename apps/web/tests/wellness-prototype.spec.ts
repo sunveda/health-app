@@ -189,3 +189,32 @@ test("date selection clears the last read and keeps Android access separate from
 	await expect(period).toHaveValue("all");
 	await expect(result(page)).toHaveCount(0);
 });
+
+test("starting without Android access lets either metric be the first grant", async ({
+	page,
+}) => {
+	const scenario = page.getByLabel("確認用のシナリオ");
+	for (const [metric, other] of [
+		["歩数", "心拍数"],
+		["心拍数", "歩数"],
+	] as const) {
+		await scenario.selectOption("android-both");
+		await scenario.selectOption("android-none");
+		for (const choice of [other, metric]) {
+			await read(page, choice);
+			await expect(result(page)).toContainText(choice + "を読み取るには");
+			await expect(result(page).getByRole("listitem")).toHaveCount(0);
+		}
+		await result(page)
+			.getByRole("button", { name: metric + "の読み取り許可を試す" })
+			.click();
+		await page.getByRole("button", { name: metric + "だけ許可する" }).click();
+		await expect(result(page).getByRole("listitem")).toHaveCount(0);
+		await read(page, metric);
+		await expect(result(page).getByRole("listitem")).toHaveCount(
+			metric === "歩数" ? 2 : 1,
+		);
+		await read(page, other);
+		await expect(result(page)).toContainText(other + "を読み取るには");
+	}
+});

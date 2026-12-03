@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-03)
 
+- The offline S7 browser and Android debug walkthroughs let a reviewer start with neither metric granted and choose which synthetic read to allow first. [Draft PR #84](https://github.com/sunveda/health-app/pull/84)
+
 - The offline Japanese S7 walkthrough and native debug Health screens let reviewers choose the three-day sample period or one day, including a day with a recorded zero and a day without records. The iOS sample uses a date selection dialog, and the UI tests scroll to the selected metric on compact screens. [Draft PR #83](https://github.com/sunveda/health-app/pull/83)
 
 - [Draft PR #78](https://github.com/sunveda/health-app/pull/78) brings the synthetic S7 cases to the native debug Health tabs, including neutral iOS empty reads and isolated Android grants. Device access remains pending S7 review.
