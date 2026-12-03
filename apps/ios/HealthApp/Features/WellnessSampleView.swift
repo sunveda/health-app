@@ -41,6 +41,7 @@ private enum SampleMetric: String, CaseIterable {
 struct WellnessSampleView: View {
     @State private var scenario = SampleScenario.empty
     @State private var period = SamplePeriod.all
+    @State private var choosingPeriod = false
 
     var body: some View {
         List {
@@ -59,18 +60,24 @@ struct WellnessSampleView: View {
                     .accessibilityAddTraits(scenario == item ? .isSelected : [])
                 }
             }
-            Picker("対象期間（2026年11月）", selection: $period) {
-                ForEach(SamplePeriod.allCases, id: \.self) { day in
-                    Text(day.rawValue).tag(day)
-                }
+            Button {
+                choosingPeriod = true
+            } label: {
+                LabeledContent("対象期間（2026年11月）", value: period.rawValue)
             }
-            .pickerStyle(.menu)
             .accessibilityIdentifier("wellness-sample-period")
+            .confirmationDialog("対象期間（2026年11月）", isPresented: $choosingPeriod, titleVisibility: .visible) {
+                ForEach(SamplePeriod.allCases, id: \.self) { day in
+                    Button(day.rawValue) { period = day }
+                }
+                Button("キャンセル", role: .cancel) {}
+            }
             Section("利用目的") {
                 ForEach(SampleMetric.allCases, id: \.self) { metric in
                     NavigationLink(metric.rawValue + "の利用目的") {
                         SampleMetricView(metric: metric, scenario: scenario, period: period)
                     }
+                    .accessibilityIdentifier("wellness-purpose-" + metric.rawValue)
                 }
             }
         }
