@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-03)
 
+- [Draft PR #89](https://github.com/sunveda/health-app/pull/89) checks the simulator result bundle and adds passed, failed and skipped counts to the Native CI run summary.
+
 - GitHub cancelled the [iOS job on dependency PR #82](https://github.com/sunveda/health-app/actions/runs/46586054944/job/142432151996) before assigning a runner. [Draft PR #88](https://github.com/sunveda/health-app/pull/88) brings the macOS 15 change from #40 to the main branch independently of the contract specifications.
 
 ## Previous status (2026-09-29)

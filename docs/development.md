@@ -37,8 +37,8 @@ python3 scripts/check-forbidden-patterns.py
 # domain eligibility tests
 python3 -m unittest discover -s packages/domain -t packages/domain -p 'test_*.py'
 
-# iOS simulator destination resolver tests
-python3 -m unittest discover -s scripts -t scripts -p 'test_ios_simulator_destination.py'
+# iOS simulator helper tests
+python3 -m unittest discover -s scripts -t scripts -p 'test_ios_*.py'
 
 # web gates (pass with "apps/web not present" until the app exists)
 python3 -m unittest discover -s scripts -t scripts -p 'test_check_web_patterns.py'
@@ -66,7 +66,7 @@ xcodebuild -project HealthApp.xcodeproj -scheme HealthApp -sdk iphonesimulator \
   -destination "${DESTINATION}" CODE_SIGNING_ALLOWED=NO test
 ```
 
-Never use `generic/platform=iOS Simulator` for tests; it cannot run them.
+The simulator requires a concrete device destination. In GitHub Actions, the iOS job writes an Xcode result bundle and reads it with `xcresulttool`. The run summary shows passed, failed and skipped counts. The job requires a successful build, at least one passing test and zero failures. A missing or unreadable result bundle fails the check.
 
 ### Workspace scripts
 

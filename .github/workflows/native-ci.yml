@@ -44,9 +44,9 @@ jobs:
         shell: bash
         run: python3 -m unittest discover -s packages/domain -t packages/domain -p 'test_*.py'
 
-      - name: Test iOS simulator destination resolver
+      - name: Test iOS simulator helpers
         shell: bash
-        run: python3 -m unittest discover -s scripts -t scripts -p 'test_ios_simulator_destination.py'
+        run: python3 -m unittest discover -s scripts -t scripts -p 'test_ios_*.py'
 
   android:
     name: Android build and test
@@ -95,6 +95,7 @@ jobs:
         run: xcodegen generate --spec project.yml
 
       - name: Build and test iOS app
+        id: simulator
         shell: bash
         run: |
           set -euo pipefail
@@ -107,5 +108,15 @@ jobs:
             -scheme HealthApp \
             -sdk iphonesimulator \
             -destination "${DESTINATION}" \
+            -resultBundlePath "$RUNNER_TEMP/HealthApp.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
             test
+
+      - name: Verify simulator test results
+        if: ${{ !cancelled() && steps.simulator.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/HealthApp.xcresult" |
+            python3 ../../scripts/ios_test_summary.py |
+            tee -a "$GITHUB_STEP_SUMMARY"
