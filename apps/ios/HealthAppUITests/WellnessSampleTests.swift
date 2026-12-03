@@ -46,6 +46,33 @@ final class WellnessSampleTests: XCTestCase {
         XCTAssertFalse(recordedZero.exists)
         close.tap()
     }
+    func testEmptyRefreshReplacesOnlyTheSelectedMetric() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Health"].tap()
+        app.buttons["wellness-sample-entry"].tap()
+        tapRow("一部の期間のみ", in: app)
+        tapRow("wellness-purpose-歩数", in: app)
+        app.buttons["架空の歩数を表示"].tap()
+        let recordedZero = app.staticTexts["11月2日：0歩"]
+        let empty = app.staticTexts["この期間に表示できるデータはありません"]
+        XCTAssertTrue(recordedZero.waitForExistence(timeout: 5))
+        tapRow("空の読み取り結果で更新する（見本）", in: app)
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(recordedZero.exists)
+        XCTAssertFalse(app.staticTexts["11月3日：600歩"].exists)
+        app.buttons["閉じる"].tap()
+
+        tapRow("wellness-purpose-心拍数", in: app)
+        app.buttons["架空の心拍数を表示"].tap()
+        XCTAssertTrue(app.staticTexts["11月3日：72回/分"].waitForExistence(timeout: 5))
+        app.buttons["閉じる"].tap()
+        tapRow("wellness-purpose-歩数", in: app)
+        app.buttons["架空の歩数を表示"].tap()
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(recordedZero.exists)
+    }
+
     func testChangingDayRequiresANewReadAndDistinguishesZero() {
         let app = XCUIApplication()
         app.launch()

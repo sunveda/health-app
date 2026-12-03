@@ -42,6 +42,7 @@ struct WellnessSampleView: View {
     @State private var scenario = SampleScenario.empty
     @State private var period = SamplePeriod.all
     @State private var choosingPeriod = false
+    @State private var emptyMetrics: Set<SampleMetric> = []
 
     var body: some View {
         List {
@@ -49,6 +50,7 @@ struct WellnessSampleView: View {
             Section("確認用のシナリオ") {
                 ForEach(SampleScenario.allCases, id: \.self) { item in
                     Button {
+                        if scenario != item { emptyMetrics.removeAll() }
                         scenario = item
                     } label: {
                         HStack {
@@ -75,7 +77,7 @@ struct WellnessSampleView: View {
             Section("利用目的") {
                 ForEach(SampleMetric.allCases, id: \.self) { metric in
                     NavigationLink(metric.rawValue + "の利用目的") {
-                        SampleMetricView(metric: metric, scenario: scenario, period: period)
+                        SampleMetricView(metric: metric, scenario: scenario, period: period, emptyMetrics: $emptyMetrics)
                     }
                     .accessibilityIdentifier("wellness-purpose-" + metric.rawValue)
                 }
@@ -90,6 +92,7 @@ private struct SampleMetricView: View {
     let metric: SampleMetric
     let scenario: SampleScenario
     let period: SamplePeriod
+    @Binding var emptyMetrics: Set<SampleMetric>
     @Environment(\.dismiss) private var dismiss
     @State private var showRecords = false
 
@@ -97,11 +100,12 @@ private struct SampleMetricView: View {
         List {
             if showRecords {
                 Section("対象期間：2026年" + period.rawValue) {
-                    let records = scenario == .limited ? metric.records(in: period) : []
+                    let records = scenario == .limited && !emptyMetrics.contains(metric) ? metric.records(in: period) : []
                     if records.isEmpty {
                         Text("この期間に表示できるデータはありません")
                     } else {
                         ForEach(records, id: \.self) { record in Text(record) }
+                        Button("空の読み取り結果で更新する（見本）") { emptyMetrics.insert(metric) }
                     }
                 }
             } else {

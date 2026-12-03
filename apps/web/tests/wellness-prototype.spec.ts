@@ -67,6 +67,46 @@ test("limited history preserves a measured zero and omits missing dates", async 
 	]);
 });
 
+test("an empty iOS refresh replaces only the selected metric's records", async ({
+	page,
+}) => {
+	const scenario = page.getByLabel("確認用のシナリオ");
+	const period = page.getByLabel("対象期間（2026年11月）");
+	for (const [metric, other] of [
+		["歩数", "心拍数"],
+		["心拍数", "歩数"],
+	] as const) {
+		await scenario.selectOption("ios-limited");
+		await read(page, metric);
+		const original = await result(page).getByRole("listitem").allTextContents();
+		expect(original.length).toBeGreaterThan(0);
+		await result(page)
+			.getByRole("button", { name: "空の読み取り結果で更新する（見本）" })
+			.click();
+		await expect(result(page)).toBeFocused();
+		await expect(result(page).getByRole("listitem")).toHaveCount(0);
+		await expect(result(page)).toContainText(
+			"この期間に表示できるデータはありません",
+		);
+		await period.selectOption("3");
+		await read(page, other);
+		await expect(result(page).getByRole("listitem")).toHaveCount(1);
+		await read(page, metric);
+		await expect(result(page).getByRole("listitem")).toHaveCount(0);
+		await scenario.selectOption("ios-empty");
+		await read(page, metric);
+		const neutral = await result(page).textContent();
+		await scenario.selectOption("ios-limited");
+		await read(page, metric);
+		await result(page)
+			.getByRole("button", { name: "空の読み取り結果で更新する（見本）" })
+			.click();
+		expect(await result(page).textContent()).toBe(neutral);
+		await scenario.selectOption("ios-empty");
+		await period.selectOption("all");
+	}
+});
+
 test("Android rechecks each metric and drops stale records on access loss", async ({
 	page,
 }) => {

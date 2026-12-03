@@ -96,7 +96,10 @@
   const access = document.getElementById('access');
   const grant = document.getElementById('grant');
 
+  const emptyMetrics = new Set();
+
   function resetScenario() {
+    emptyMetrics.clear();
     grants.clear();
     if (fixture.value === 'android-steps' || fixture.value === 'android-both') grants.add('steps');
     if (fixture.value === 'android-both') grants.add('heart-rate');
@@ -149,7 +152,7 @@
       grants.delete(metric);
       offerAccess(metric, '読み取り中に権限が変更されました。');
     } else {
-      const available = android || fixture.value === 'ios-limited';
+      const available = android || (fixture.value === 'ios-limited' && !emptyMetrics.has(metric));
       const rows = available ? samples[metric].filter(record => period.value === 'all' || record.day === Number(period.value)) : [];
       if (rows.length) {
         const list = document.createElement('ul');
@@ -159,6 +162,12 @@
           list.append(item);
         }
         observations.append(list);
+        if (!android) {
+          observations.append(action('空の読み取り結果で更新する（見本）', () => {
+            emptyMetrics.add(metric);
+            showRead(metric);
+          }));
+        }
       } else {
         observations.textContent = 'この期間に表示できるデータはありません';
       }
