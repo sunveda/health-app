@@ -33,7 +33,11 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-12-03)
+## Current status (2026-12-04)
+
+- [PR #81](https://github.com/sunveda/health-app/pull/81) tests Android Gradle plugin 9.5.3 with the Gradle 9.7.1 wrapper. It uses the macOS 15 runner from #88 for the iOS regression tests.
+
+## Previous status (2026-12-03)
 
 - GitHub cancelled the [iOS job on dependency PR #82](https://github.com/sunveda/health-app/actions/runs/46586054944/job/142432151996) before assigning a runner. [Draft PR #88](https://github.com/sunveda/health-app/pull/88) brings the macOS 15 change from #40 to the main branch independently of the contract specifications.
 
