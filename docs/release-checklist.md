@@ -53,7 +53,7 @@ Complete before promoting an App Bundle. Play Console ownership is TBD with the 
 
 GitHub-hosted `macos-14` images have drifted between Xcode 15 runtimes (`iPhone 15`) and later images that may omit that exact device name, or advertise several OS versions under the same name. A hardcoded `-destination 'platform=iOS Simulator,name=iPhone 15'` can fail destination matching even when simulators exist.
 
-**Mitigation (does not weaken gates):** `scripts/ios_simulator_destination.py` resolves a **concrete** available iPhone (prefer `iPhone 15`, else another available iPhone) and prints `platform=iOS Simulator,id=<udid>`. `xcodebuild test` still runs. There is no fallback to `generic/platform=iOS Simulator`, which cannot execute tests.
+**Mitigation (does not weaken gates):** `scripts/ios_simulator_destination.py` resolves a **concrete** available iPhone running the deployment target or later (prefer `iPhone 15`, else another available iPhone) and prints `platform=iOS Simulator,id=<udid>`. `xcodebuild test` still runs. There is no fallback to `generic/platform=iOS Simulator`, which cannot execute tests.
 
 If the resolver exits non-zero, the iOS job must fail. Do not skip tests to paper over a missing runtime.
 
