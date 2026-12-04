@@ -50,10 +50,10 @@
 | Layer | iOS (`apps/ios`) | Android (`apps/android`) |
 |---|---|---|
 | UI | SwiftUI | Jetpack Compose + Material 3 |
-| Language | Swift **5.9** | Kotlin **2.0.21** |
-| OS floor | iOS **17.0** | minSdk **26**, target/compile **35** |
-| Tooling | XcodeGen (`project.yml`), Xcode **15+** | Gradle **8.10**, AGP **8.7.3**, JDK **17** |
-| Compose BOM | — | `2025.02.00` (+ Activity Compose 1.10.1, Lifecycle 2.8.7) |
+| Language | Swift **5.9** | Kotlin (built into AGP), Compose compiler plugin **2.4.10** |
+| OS floor | iOS **17.0** | minSdk **26**, targetSdk **37**, compileSdk **37.1** |
+| Tooling | XcodeGen (`project.yml`), Xcode **15+** | Gradle **9.7.1**, AGP **9.4.0**, JDK **17** |
+| Compose BOM | — | `2026.11.01` (+ Activity Compose 1.10.1, Lifecycle 2.8.7) |
 | Entry | `HealthAppApp` → `CompositionRoot` | `MainActivity` → `CompositionRoot` |
 | Features | Tab shells: home, health, expenses, settings | Same tab shells |
 | Tests | XCTest (`HealthAppTests`) | JUnit 4 |
