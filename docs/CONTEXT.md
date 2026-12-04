@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-04)
 
+- iOS CI checks the expense preview walkthrough by name alongside the four wellness cases. [Draft PR #96](https://github.com/sunveda/health-app/pull/96)
+
 - Web CI runs the offline S7 wellness walkthrough in both Chromium and iPhone-sized WebKit. Physical VoiceOver and TalkBack acceptance is pending. [Draft PR #95](https://github.com/sunveda/health-app/pull/95)
 
 - The offline S7 prototype exposes the selected period and latest metric outcome as the focused result’s Japanese accessible description. Native screen-reader acceptance is still pending. [Draft PR #94](https://github.com/sunveda/health-app/pull/94)
