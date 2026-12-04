@@ -51,9 +51,9 @@ jobs:
         shell: bash
         run: python3 -m unittest discover -s packages/domain -t packages/domain -p 'test_*.py'
 
-      - name: Test iOS simulator destination resolver
+      - name: Test iOS simulator helpers
         shell: bash
-        run: python3 -m unittest discover -s scripts -t scripts -p 'test_ios_simulator_destination.py'
+        run: python3 -m unittest discover -s scripts -t scripts -p 'test_ios_*.py'
 
   android:
     name: Android build and test
@@ -108,17 +108,36 @@ jobs:
         run: xcodegen generate --spec project.yml
 
       - name: Build and test iOS app
+        id: simulator
         shell: bash
         run: |
           set -euo pipefail
           # Prefer iPhone 15; fall back to another available iPhone by UDID.
           # Do not use generic/platform=iOS Simulator — that cannot run tests.
-          DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py)"
+          MINIMUM_IOS="$(ruby -ryaml -e 'puts YAML.load_file("project.yml").fetch("targets").fetch("HealthApp").fetch("deploymentTarget")')"
+          DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py --minimum-ios "$MINIMUM_IOS")"
           echo "Using xcodebuild destination: ${DESTINATION}"
           xcodebuild \
             -project HealthApp.xcodeproj \
             -scheme HealthApp \
             -sdk iphonesimulator \
             -destination "${DESTINATION}" \
+            -resultBundlePath "$RUNNER_TEMP/HealthApp.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
             test
+
+      - name: Verify simulator test results
+        if: ${{ !cancelled() && steps.simulator.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/HealthApp.xcresult"
+          tree="$RUNNER_TEMP/HealthApp-test-tree.json"
+          xcrun xcresulttool get test-results tests --path "$bundle" > "$tree"
+          xcrun xcresulttool get test-results summary --path "$bundle" |
+            python3 ../../scripts/ios_test_summary.py --test-tree "$tree" \
+              --require-ui-case 'WellnessSampleTests/testEmptyReadsAndLimitedHistoryFromHealthTab()' \
+              --require-ui-case 'WellnessSampleTests/testEmptyRefreshReplacesOnlyTheSelectedMetric()' \
+              --require-ui-case 'WellnessSampleTests/testRefreshAndRetryChangeOnlyTheSelectedDates()' \
+              --require-ui-case 'WellnessSampleTests/testChangingDayRequiresANewReadAndDistinguishesZero()' |
+            tee -a "$GITHUB_STEP_SUMMARY"

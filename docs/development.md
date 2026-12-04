@@ -37,8 +37,8 @@ python3 scripts/check-forbidden-patterns.py
 # domain eligibility tests
 python3 -m unittest discover -s packages/domain -t packages/domain -p 'test_*.py'
 
-# iOS simulator destination resolver tests
-python3 -m unittest discover -s scripts -t scripts -p 'test_ios_simulator_destination.py'
+# iOS simulator helper tests
+python3 -m unittest discover -s scripts -t scripts -p 'test_ios_*.py'
 
 # web gates (pass with "apps/web not present" until the app exists)
 python3 -m unittest discover -s scripts -t scripts -p 'test_check_web_patterns.py'
@@ -70,12 +70,13 @@ gradle --no-daemon test assembleDebug
 ```bash
 cd apps/ios
 xcodegen generate --spec project.yml
-DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py)"
+MINIMUM_IOS="$(ruby -ryaml -e 'puts YAML.load_file("project.yml").fetch("targets").fetch("HealthApp").fetch("deploymentTarget")')"
+DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py --minimum-ios "$MINIMUM_IOS")"
 xcodebuild -project HealthApp.xcodeproj -scheme HealthApp -sdk iphonesimulator \
   -destination "${DESTINATION}" CODE_SIGNING_ALLOWED=NO test
 ```
 
-Never use `generic/platform=iOS Simulator` for tests; it cannot run them.
+The simulator helper chooses an available iPhone on an iOS runtime. It prefers the iPhone 15 model even if someone renamed the simulator. Older inventories without a device type use the display name. In GitHub Actions, the iOS job writes an Xcode result bundle and reads it with `xcresulttool`. The run summary shows passed, failed and skipped counts. The summary also lists passing cases for `HealthAppTests` and `HealthAppUITests`. The job requires a successful build, zero reported failures and at least one passing case in each of the two bundles. On the wellness branch, the workflow also requires the four named cases in `WellnessSampleTests` to pass in the UI bundle. The run summary names any missing or skipped case. A missing or unreadable result bundle fails the check.
 
 ### Web expense preview and browser checks
 
