@@ -114,6 +114,10 @@ final class WellnessSampleTests: XCTestCase {
         readSteps(for: "11月1日〜3日")
         XCTAssertTrue(zero.waitForExistence(timeout: 5))
         XCTAssertFalse(later.exists)
+        tapRow("もう一度読み取る（見本）", in: app)
+        XCTAssertTrue(later.waitForExistence(timeout: 5))
+        XCTAssertTrue(zero.exists)
+        XCTAssertTrue(app.staticTexts["再読み取り済み"].exists)
     }
 
     func testChangingDayRequiresANewReadAndDistinguishesZero() {

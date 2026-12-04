@@ -151,6 +151,12 @@ test("an iOS refresh changes only the dates included in that read", async ({
 	await period.selectOption("all");
 	await read(page, "歩数");
 	await expect(rows).toHaveText(["11月2日：0歩"]);
+	await expect(retry).toBeVisible();
+	await retry.click();
+	await expect(rows).toHaveText(["11月2日：0歩", "11月3日：600歩"]);
+	await expect(result(page)).toContainText("再読み取り済み");
+	await retry.click();
+	await expect(rows).toHaveText(["11月2日：0歩", "11月3日：600歩"]);
 });
 
 test("Android rechecks each metric and drops stale records on access loss", async ({

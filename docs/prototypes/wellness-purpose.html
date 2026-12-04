@@ -174,13 +174,12 @@
         }
       } else {
         observations.textContent = 'この期間に表示できるデータはありません';
-        if (!android) {
-          if (retry) observations.append('（再読み取り済み）');
-          observations.append(action('もう一度読み取る（見本）', () => showRead(metric, { retry: true })));
-        }
       }
       if (android) {
         observations.append(action('読み取り中の権限取り消しを試す', () => showRead(metric, { revokeDuringRead: true })));
+      } else {
+        if (retry) observations.append('（再読み取り済み）');
+        observations.append(action('もう一度読み取る（見本）', () => showRead(metric, { retry: true })));
       }
     }
     result.hidden = false;
