@@ -362,3 +362,46 @@ test("starting without Android access lets either metric be the first grant", as
 		await expect(result(page)).toContainText(`${other}を読み取るには`);
 	}
 });
+
+test("the Android scenario shows current simulated grants independently of its starting label", async ({
+	page,
+}) => {
+	const scenario = page.getByLabel("確認用のシナリオ");
+	const summary = page.getByText(/^現在の読み取り許可（見本）：/);
+	const allow = async (metric: "歩数" | "心拍数") => {
+		await read(page, metric);
+		await result(page)
+			.getByRole("button", { name: `${metric}の読み取り許可を試す` })
+			.click();
+		await page.getByRole("button", { name: `${metric}だけ許可する` }).click();
+	};
+
+	await expect(summary).toHaveCount(0);
+	await scenario.selectOption("android-none");
+	await expect(summary).toBeVisible();
+	await expect(summary).toHaveText("現在の読み取り許可（見本）：なし");
+	await read(page, "心拍数");
+	await result(page)
+		.getByRole("button", { name: "心拍数の読み取り許可を試す" })
+		.click();
+	await page.getByRole("button", { name: "今は許可しない" }).click();
+	await expect(summary).toHaveText("現在の読み取り許可（見本）：なし");
+	await allow("心拍数");
+	await expect(summary).toHaveText("現在の読み取り許可（見本）：心拍数");
+	await allow("歩数");
+	await expect(summary).toHaveText("現在の読み取り許可（見本）：歩数・心拍数");
+	await expect(result(page).getByRole("listitem")).toHaveCount(0);
+	await read(page, "心拍数");
+	await result(page)
+		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
+		.click();
+	await result(page).getByRole("button", { name: "結果を閉じる" }).click();
+	await page.getByLabel("対象期間（2026年11月）").selectOption("2");
+	await expect(summary).toHaveText("現在の読み取り許可（見本）：歩数");
+	await scenario.selectOption("ios-withheld");
+	await expect(summary).toHaveCount(0);
+	await scenario.selectOption("android-both");
+	await expect(summary).toHaveText("現在の読み取り許可（見本）：歩数・心拍数");
+	await page.reload();
+	await expect(summary).toHaveCount(0);
+});
