@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-04)
 
+- Web CI runs the offline S7 wellness walkthrough in both Chromium and iPhone-sized WebKit. Physical VoiceOver and TalkBack acceptance is pending. [Draft PR #95](https://github.com/sunveda/health-app/pull/95)
+
 - The offline S7 prototype exposes the selected period and latest metric outcome as the focused result’s Japanese accessible description. Native screen-reader acceptance is still pending. [Draft PR #94](https://github.com/sunveda/health-app/pull/94)
 
 - The offline S7 prototype shows the current simulated read permissions in Android scenarios, including after a per-metric grant or interruption. iOS empty reads retain their neutral interpretation. [Draft PR #93](https://github.com/sunveda/health-app/pull/93)
