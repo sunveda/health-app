@@ -131,6 +131,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/HealthApp.xcresult" |
-            python3 ../../scripts/ios_test_summary.py |
+          bundle="$RUNNER_TEMP/HealthApp.xcresult"
+          tree="$RUNNER_TEMP/HealthApp-test-tree.json"
+          xcrun xcresulttool get test-results tests --path "$bundle" > "$tree"
+          xcrun xcresulttool get test-results summary --path "$bundle" |
+            python3 ../../scripts/ios_test_summary.py --test-tree "$tree" |
             tee -a "$GITHUB_STEP_SUMMARY"
