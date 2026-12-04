@@ -34,6 +34,7 @@
       <option value="android-both">Android：両方を許可</option>
     </optgroup>
   </select>
+  <p id="current-grants" hidden></p>
   <label for="period">対象期間（2026年11月）</label>
   <select id="period" autocomplete="off">
     <option value="all">11月1日〜3日</option>
@@ -99,11 +100,19 @@
 
   const hiddenSamples = new Set();
 
+  function showCurrentGrants() {
+    const summary = document.getElementById('current-grants');
+    summary.hidden = !fixture.value.startsWith('android-');
+    const granted = Object.keys(labels).filter(metric => grants.has(metric));
+    summary.textContent = summary.hidden ? '' : '現在の読み取り許可（見本）：' + (granted.map(metric => labels[metric]).join('・') || 'なし');
+  }
+
   function resetScenario() {
     hiddenSamples.clear();
     grants.clear();
     if (fixture.value === 'android-steps' || fixture.value === 'android-both') grants.add('steps');
     if (fixture.value === 'android-both') grants.add('heart-rate');
+    showCurrentGrants();
     clearResult();
   }
 
@@ -131,6 +140,7 @@
       grant.textContent = labels[metric] + 'だけ許可する';
       grant.onclick = () => {
         grants.add(metric);
+        showCurrentGrants();
         access.close();
         note.textContent = '見本で' + labels[metric] + 'の読み取りを許可しました。';
         observations.replaceChildren(note, action('架空の' + labels[metric] + 'を表示', () => showRead(metric)));
@@ -152,6 +162,7 @@
       offerAccess(metric, labels[metric] + 'を読み取るには、この項目の読み取り権限が必要です。');
     } else if (android && revokeDuringRead) {
       grants.delete(metric);
+      showCurrentGrants();
       offerAccess(metric, '読み取り中に権限が変更されました。');
     } else {
       const selected = samples[metric].filter(record => period.value === 'all' || record.day === Number(period.value));

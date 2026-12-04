@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-04)
 
+- The offline S7 prototype shows the current simulated read permissions in Android scenarios, including after a per-metric grant or interruption. iOS empty reads retain their neutral interpretation. [Draft PR #93](https://github.com/sunveda/health-app/pull/93)
+
 - The Android S7 debug walkthrough shows its current simulated read grants when returning from a metric. The summary reflects grants, interruptions and a fresh walkthrough. [Draft PR #92](https://github.com/sunveda/health-app/pull/92)
 
 - On the S7 wellness feature branch, Native CI reads the Xcode result bundle and checks that both the unit and UI test targets ran passing cases. The run summary shows counts for each target and verifies the four named wellness UI cases covering limited history, empty refresh, date-specific retry, and a measured zero. [Draft PR #91](https://github.com/sunveda/health-app/pull/91)
