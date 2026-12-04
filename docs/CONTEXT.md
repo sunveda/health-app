@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-04)
 
+- The Android S7 debug walkthrough shows its current simulated read grants when returning from a metric. The summary reflects grants, interruptions and a fresh walkthrough. [Draft PR #92](https://github.com/sunveda/health-app/pull/92)
+
 - On the S7 wellness feature branch, Native CI reads the Xcode result bundle and checks that both the unit and UI test targets ran passing cases. The run summary shows counts for each target and verifies the four named wellness UI cases covering limited history, empty refresh, date-specific retry, and a measured zero. [Draft PR #91](https://github.com/sunveda/health-app/pull/91)
 
 - Native CI identifies iPhone simulators by their CoreSimulator device type, including renamed devices. Before preferring a model, it excludes runtimes below the app deployment target declared in the XcodeGen manifest. [Draft PR #90](https://github.com/sunveda/health-app/pull/90)

@@ -65,6 +65,9 @@ private fun WellnessSampleScreen(modifier: Modifier, close: () -> Unit) {
                 for (scenario in SampleScenario.entries) {
                     TextButton(onClick = { sample = WellnessSample(scenario, period = sample.period) }) { Text(scenario.label) }
                 }
+                val grantedMetrics = SampleMetric.entries.filter { it in sample.grants }
+                val access = grantedMetrics.joinToString("・") { it.label }.ifEmpty { "なし" }
+                Text("現在の読み取り許可（見本）：" + access)
                 var periodMenu by remember { mutableStateOf(false) }
                 Box {
                     TextButton(onClick = { periodMenu = true }) {

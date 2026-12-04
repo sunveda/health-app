@@ -56,6 +56,45 @@ class WellnessSampleScreenTest {
         compose.onNodeWithText("11月2日：0歩").assertExists()
         compose.onNodeWithText("11月3日：600歩").assertExists()
     }
+
+    @Test
+    fun scenarioShowsCurrentGrantsAfterReturningAndResetsWhenReopened() {
+        fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun tap(label: String) = compose.onNodeWithText(label).performClick()
+        fun expectAccess(metrics: String) = compose.onNodeWithText("現在の読み取り許可（見本）：" + metrics).assertExists()
+
+        tap("Health")
+        go("健康データの読み取り（見本）")
+        expectAccess("歩数")
+        go("どちらも未許可")
+        expectAccess("なし")
+        go("心拍数の利用目的")
+        tap("架空の心拍数を表示")
+        go("心拍数の読み取り許可を試す")
+        tap("今は許可しない")
+        go("シナリオに戻る")
+        expectAccess("なし")
+        go("心拍数の利用目的")
+        tap("架空の心拍数を表示")
+        go("心拍数の読み取り許可を試す")
+        tap("心拍数だけ許可する")
+        go("シナリオに戻る")
+        expectAccess("心拍数")
+        compose.onNodeWithText("11月3日：72回/分").assertDoesNotExist()
+
+        go("両方を許可")
+        expectAccess("歩数・心拍数")
+        go("歩数の利用目的")
+        tap("架空の歩数を表示")
+        go("読み取り中の権限取り消しを試す")
+        go("シナリオに戻る")
+        expectAccess("心拍数")
+        compose.onNodeWithText("11月2日：0歩").assertDoesNotExist()
+        go("見本を閉じる")
+        go("健康データの読み取り（見本）")
+        expectAccess("歩数")
+    }
+
     @Test
     fun changingTheDayShowsOnlyThatDaysRecordsAndPreservesMetricAccess() {
         fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
