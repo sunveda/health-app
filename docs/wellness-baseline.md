@@ -73,7 +73,7 @@ Health and Settings shells read adapter status (and the disabled feature flag) a
 
 ### Try the Japanese purpose explanations
 
-Download and open the [standalone Japanese prototype](prototypes/wellness-purpose.html) in a browser. Select 歩数の利用目的 (steps), close the dialog with 閉じる or Escape, then select 心拍数の利用目的 (heart rate). Each dialog describes just the selected metric. After dismissal, keyboard focus returns to the button that opened it. Reloading starts with both dialogs closed.
+Download and open the [standalone Japanese prototype](prototypes/wellness-purpose.html) in a browser. Select 歩数の利用目的 (steps), close the dialog with 閉じる or Escape, then select 心拍数の利用目的 (heart rate). Each dialog describes just the selected metric. After dismissal, keyboard focus returns to the button that opened it. Reloading starts with both dialogs closed. After a read, **結果を閉じる** clears the displayed result and returns keyboard focus to that metric’s purpose button. Reading again uses the same period, simulated records and grant state.
 
 To rehearse a read, choose a scenario from 確認用のシナリオ, open a metric’s explanation, and select 架空の歩数を表示 or 架空の心拍数を表示. The first two iOS scenarios show the same empty result. The limited-history scenario shows a recorded zero on November 2 and leaves November 1 without a record. On Android, choose 両方を許可, read a metric, and select 読み取り中の権限取り消しを試す. The values disappear. Open that metric again to check the missing-access message, then open the other metric to see its records. Changing scenarios resets the simulated grants.
 

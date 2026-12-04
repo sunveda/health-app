@@ -36,7 +36,7 @@ Repo: https://github.com/sunveda/health-app
 ## Current status (2026-12-03)
 
 - The [S7 walkthrough](wellness-baseline.md#try-the-japanese-purpose-explanations) can replace a previously visible iOS sample with a neutral empty read, independently for steps and heart rate. [Draft PR #85](https://github.com/sunveda/health-app/pull/85)
-  2026-12-04: The browser and iOS debug samples can retry empty or partially populated ranges. A single-day retry preserves other dates. Retrying the full period restores its available records.
+  2026-12-04: The browser and iOS debug samples can retry empty or partially populated ranges. A single-day retry preserves other dates. Retrying the full period restores its available records. In the offline walkthrough, closing a result clears it from the page and returns focus to its metric while preserving the selected period and simulated access.
 
 - The offline S7 browser and Android debug walkthroughs let a reviewer start with neither metric granted and choose which synthetic read to allow first. [Draft PR #84](https://github.com/sunveda/health-app/pull/84)
 

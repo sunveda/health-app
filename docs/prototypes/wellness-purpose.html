@@ -49,6 +49,7 @@
     <h2 id="result-title"></h2>
     <p id="read-period"></p>
     <div id="observations"></div>
+    <button type="button" id="close-result">結果を閉じる</button>
   </section>
 </main>
 <dialog id="steps" aria-labelledby="steps-title" aria-describedby="steps-purpose">
@@ -109,6 +110,7 @@
   function clearResult() {
     result.hidden = true;
     observations.replaceChildren();
+    document.getElementById('result-title').textContent = '';
     document.getElementById('read-period').textContent = '';
   }
 
@@ -182,6 +184,10 @@
         observations.append(action('もう一度読み取る（見本）', () => showRead(metric, { retry: true })));
       }
     }
+    document.getElementById('close-result').onclick = () => {
+      clearResult();
+      document.querySelector(`button[data-dialog="${metric}"]`).focus();
+    };
     result.hidden = false;
     result.focus();
   }

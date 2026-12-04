@@ -29,9 +29,56 @@ test("dismissal restores focus and preserves the last result", async ({
 	const before = await result(page).textContent();
 	const heart = page.getByRole("button", { name: "心拍数の利用目的" });
 	await heart.click();
-	await page.getByRole("button", { name: "閉じる" }).click();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "閉じる" })
+		.click();
 	await expect(heart).toBeFocused();
 	expect(await result(page).textContent()).toBe(before);
+});
+
+test("closing a read clears its result and returns to its metric without resetting the scenario", async ({
+	page,
+}) => {
+	const scenario = page.getByLabel("確認用のシナリオ");
+	const period = page.getByLabel("対象期間（2026年11月）");
+	const close = result(page).getByRole("button", { name: "結果を閉じる" });
+	await scenario.selectOption("ios-limited");
+	await period.selectOption("2");
+	await read(page, "歩数");
+	await expect(result(page).getByRole("listitem")).toHaveText("11月2日：0歩");
+	await close.focus();
+	await page.keyboard.press("Enter");
+	await expect(
+		page.getByRole("button", { name: "歩数の利用目的" }),
+	).toBeFocused();
+	await expect(result(page)).toHaveCount(0);
+	await expect(page.getByText("11月2日：0歩", { exact: true })).toHaveCount(0);
+	await expect(period).toHaveValue("2");
+	await read(page, "歩数");
+	await result(page)
+		.getByRole("button", { name: "空の読み取り結果で更新する（見本）" })
+		.click();
+	await close.click();
+	await read(page, "歩数");
+	await expect(result(page).getByRole("listitem")).toHaveCount(0);
+	await expect(result(page)).toContainText(
+		"この期間に表示できるデータはありません",
+	);
+
+	await scenario.selectOption("android-both");
+	await period.selectOption("3");
+	await read(page, "心拍数");
+	await result(page)
+		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
+		.click();
+	await close.click();
+	await expect(
+		page.getByRole("button", { name: "心拍数の利用目的" }),
+	).toBeFocused();
+	await read(page, "心拍数");
+	await expect(result(page).getByRole("listitem")).toHaveCount(0);
+	await expect(result(page)).toContainText("読み取り権限が必要です");
 });
 
 test("both iOS empty scenarios produce the same per-metric result", async ({
