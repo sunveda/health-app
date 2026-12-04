@@ -10,7 +10,7 @@ Docs-first mode applies ([ADR-0005](adr/0005-docs-first.md)): no feature coding 
 |---|---|
 | Python | Python 3 (CI uses `python3` on ubuntu-latest); stdlib only, no installs |
 | iOS | macOS, Xcode 15+, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); iOS 17.0 deployment target, Swift 5.9 |
-| Android | JDK 17 (Temurin in CI), Android SDK (compile/target 35, min 26), Gradle 8.10, AGP 8.7.3, Kotlin 2.0.21 |
+| Android | JDK 17 (Temurin in CI), Android SDK (compile/target 37, min 26), checked-in Gradle wrapper |
 | Workspace | pnpm 10.12.1 (`packageManager`), Node for workspace tooling (Prettier ^3.6, TypeScript ^5.9 dev deps) |
 | Web (PLANNED) | Node LTS + pnpm; Next.js per [ADR-0008](adr/0008-web-client-stack.md) (Accepted); hosting [ADR-0011](adr/0011-hosting-vercel-neon.md) |
 
@@ -49,10 +49,10 @@ python3 scripts/check-web-patterns.py
 
 ```bash
 cd apps/android
-gradle --no-daemon test assembleDebug
+./gradlew --no-daemon test assembleDebug
 ```
 
-(CI uses Gradle 8.10; no wrapper is checked in. Android Studio sync also works.)
+CI uses the same wrapper. On Windows, run `gradlew.bat --no-daemon test assembleDebug` from `apps/android`. On a fresh download, the wrapper checks the distribution ZIP against the SHA-256 in [gradle-wrapper.properties](../apps/android/gradle/wrapper/gradle-wrapper.properties). When upgrading Gradle, update the URL and checksum together using the [Gradle release checksums](https://gradle.org/release-checksums/).
 
 ### iOS (macOS)
 
