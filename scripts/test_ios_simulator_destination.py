@@ -77,6 +77,25 @@ class SimulatorDestinationTests(unittest.TestCase):
         )
         self.assertEqual(select_udid(data)[2], "UDID-15-17-5")
 
+    def test_deployment_target_is_applied_before_model_preference(self) -> None:
+        data = payload({
+            "com.apple.CoreSimulator.SimRuntime.iOS-17-5": [
+                {"name": "iPhone 15", "udid": "older-preferred-model"},
+            ],
+            "com.apple.CoreSimulator.SimRuntime.iOS-17-5-1": [
+                {"name": "iPhone 14", "udid": "compatible-fallback"},
+            ],
+        })
+        self.assertEqual(select_udid(data, "17.5.1")[2], "compatible-fallback")
+        self.assertEqual(select_udid(data, "17.5.0")[2], "older-preferred-model")
+        with self.assertRaisesRegex(SystemExit, "17.6"):
+            select_udid(data, "17.6")
+
+    def test_rejects_an_invalid_deployment_target(self) -> None:
+        for value in ["", "17beta", "17.1.0.2"]:
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "deployment target"):
+                select_udid(payload({}), value)
+
     def test_prefers_the_iphone_15_model_even_after_it_was_renamed(self) -> None:
         runtime = "com.apple.CoreSimulator.SimRuntime.iOS-18-5"
         tablet = {

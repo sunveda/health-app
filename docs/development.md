@@ -61,7 +61,8 @@ cd apps/ios
 xcodegen generate --spec project.yml
 # For local Xcode 15 only, if the generated project has object version 77, run:
 # sed -i '' 's/objectVersion = 77;/objectVersion = 56;/' HealthApp.xcodeproj/project.pbxproj
-DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py)"
+MINIMUM_IOS="$(ruby -ryaml -e 'puts YAML.load_file("project.yml").fetch("targets").fetch("HealthApp").fetch("deploymentTarget")')"
+DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py --minimum-ios "$MINIMUM_IOS")"
 xcodebuild -project HealthApp.xcodeproj -scheme HealthApp -sdk iphonesimulator \
   -destination "${DESTINATION}" CODE_SIGNING_ALLOWED=NO test
 ```

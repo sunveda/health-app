@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resolve a concrete iOS Simulator destination for xcodebuild test.
 
-Prefer the iPhone 15 model, then the newest available iPhone runtime. Use
+Among compatible runtimes, prefer the iPhone 15 model, then the newest iPhone runtime. Use
 CoreSimulator device types when present and display names for older inventories.
 Print the selected UDID for xcodebuild test.
 """
@@ -18,24 +18,33 @@ from typing import Any
 
 DEVICE_TYPE_PREFIX = "com.apple.CoreSimulator.SimDeviceType."
 IOS_RUNTIME_PREFIX = "com.apple.CoreSimulator.SimRuntime.iOS-"
-RUNTIME_VERSION = re.compile(r"(\d+)[^\d]+(\d+)(?:[^\d]+(\d+))?")
+VERSION = re.compile(r"([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?")
 
 
-def runtime_sort_key(runtime_id: str) -> tuple[int, int, int]:
-    match = RUNTIME_VERSION.search(runtime_id)
+def version_parts(value: str) -> tuple[int, int, int]:
+    match = VERSION.fullmatch(value)
     if not match:
-        return (0, 0, 0)
-    major, minor, patch = match.group(1), match.group(2), match.group(3) or "0"
-    return (int(major), int(minor), int(patch))
+        raise ValueError(f"Invalid iOS version: {value!r}")
+    major, minor, patch = match.groups("0")
+    return int(major), int(minor), int(patch)
 
 
-def select_udid(payload: dict[str, Any]) -> tuple[str, str, str]:
+def select_udid(payload: dict[str, Any], minimum_ios: str | None = None) -> tuple[str, str, str]:
     """Return the selected simulator's display name, runtime identifier and UDID."""
+    try:
+        minimum = version_parts(minimum_ios) if minimum_ios is not None else None
+    except ValueError as error:
+        raise ValueError(f"Invalid iOS deployment target: {minimum_ios!r}") from error
     candidates = []
     for runtime_id, entries in (payload.get("devices") or {}).items():
         if not runtime_id.startswith(IOS_RUNTIME_PREFIX):
             continue
-        version = runtime_sort_key(runtime_id)
+        try:
+            version = version_parts(runtime_id[len(IOS_RUNTIME_PREFIX):].replace("-", "."))
+        except ValueError:
+            continue
+        if minimum is not None and version < minimum:
+            continue
         for entry in entries or []:
             name = entry.get("name")
             udid = entry.get("udid")
@@ -53,7 +62,8 @@ def select_udid(payload: dict[str, Any]) -> tuple[str, str, str]:
             candidates.append((preferred, version, name, udid, runtime_id))
 
     if not candidates:
-        raise SystemExit("No available iPhone simulator was found.")
+        requirement = f" running iOS {minimum_ios} or later" if minimum else ""
+        raise SystemExit(f"No available iPhone simulator{requirement} was found.")
     # Prefer the target model, then runtime, with stable display name and UDID ties.
     _, _, name, udid, runtime_id = max(candidates)
     return name, runtime_id, udid
@@ -79,6 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         "--devices-json",
         help="Path to a simctl-style devices JSON file (for tests). Default: call simctl.",
     )
+    parser.add_argument("--minimum-ios", help="Minimum iOS deployment target for the app under test.")
     args = parser.parse_args(argv)
 
     if args.devices_json:
@@ -86,7 +97,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         payload = load_simctl_devices()
 
-    name, runtime_id, udid = select_udid(payload)
+    try:
+        name, runtime_id, udid = select_udid(payload, args.minimum_ios)
+    except ValueError as error:
+        parser.error(str(error))
     print(f"Resolved iOS simulator {name} ({runtime_id}) -> {udid}", file=sys.stderr)
     print(destination_specifier(udid))
     return 0

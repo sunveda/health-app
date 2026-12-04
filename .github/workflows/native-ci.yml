@@ -101,7 +101,8 @@ jobs:
           set -euo pipefail
           # Prefer iPhone 15; fall back to another available iPhone by UDID.
           # Do not use generic/platform=iOS Simulator — that cannot run tests.
-          DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py)"
+          MINIMUM_IOS="$(ruby -ryaml -e 'puts YAML.load_file("project.yml").fetch("targets").fetch("HealthApp").fetch("deploymentTarget")')"
+          DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py --minimum-ios "$MINIMUM_IOS")"
           echo "Using xcodebuild destination: ${DESTINATION}"
           xcodebuild \
             -project HealthApp.xcodeproj \

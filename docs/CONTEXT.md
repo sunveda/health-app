@@ -35,7 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-03)
 
-- Native CI identifies iPhone simulators by their CoreSimulator device type, including renamed devices. [Draft PR #90](https://github.com/sunveda/health-app/pull/90)
+- Native CI identifies iPhone simulators by their CoreSimulator device type, including renamed devices. Before preferring a model, it excludes runtimes below the app deployment target declared in the XcodeGen manifest. [Draft PR #90](https://github.com/sunveda/health-app/pull/90)
 
 - [Draft PR #89](https://github.com/sunveda/health-app/pull/89) checks the simulator result bundle and adds passed, failed and skipped counts to the Native CI run summary.
 
