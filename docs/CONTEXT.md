@@ -33,7 +33,15 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-12-03)
+## Current status (2026-12-04)
+
+- The simulator result check now also runs on the S7 wellness feature branch. The hosted job reads the Xcode result bundle after exercising the native synthetic samples.
+
+- Native CI identifies iPhone simulators by their CoreSimulator device type, including renamed devices. Before preferring a model, it excludes runtimes below the app deployment target declared in the XcodeGen manifest. [Draft PR #90](https://github.com/sunveda/health-app/pull/90)
+
+- [Draft PR #89](https://github.com/sunveda/health-app/pull/89) checks the simulator result bundle and adds passed, failed and skipped counts to the Native CI run summary.
+
+- GitHub cancelled the [iOS job on dependency PR #82](https://github.com/sunveda/health-app/actions/runs/46586054944/job/142432151996) before assigning a runner. [Draft PR #88](https://github.com/sunveda/health-app/pull/88) brings the macOS 15 change from #40 to the main branch independently of the contract specifications.
 
 - The [S7 walkthrough](wellness-baseline.md#try-the-japanese-purpose-explanations) can replace a previously visible iOS sample with a neutral empty read, independently for steps and heart rate. [Draft PR #85](https://github.com/sunveda/health-app/pull/85)
   2026-12-04: The browser and iOS debug samples can retry empty or partially populated ranges. A single-day retry preserves other dates. Retrying the full period restores its available records. In the offline walkthrough, closing a result clears it from the page and returns focus to its metric while preserving the selected period and simulated access.
