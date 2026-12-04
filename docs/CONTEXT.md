@@ -33,7 +33,11 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-09-29)
+## Current status (2026-12-04)
+
+- The proposed Compose BOM update compiles against Android SDK 37.1, the minimum its Android libraries declare. [PR #39](https://github.com/sunveda/health-app/pull/39)
+
+## Previous status (2026-09-29)
 
 ### Direction change — docs & specification first
 
