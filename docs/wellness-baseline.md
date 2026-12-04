@@ -85,6 +85,8 @@ In **Android：どちらも未許可**, both metrics start without simulated rea
 
 **Try a date range.** In the offline prototype or a native debug sample, select the full November 1–3 period or a single day before choosing a metric. In the limited-history iOS or authorized Android scenario, November 1 has no step record, November 2 has a recorded zero, and November 3 has 600 steps and a heart-rate record. November 2 has no heart-rate record. On native, return to the sample’s selection screen to change dates. Changing the period clears the previous result and preserves simulated Android access. Choose the metric and read again to see the selected period.
 
+Keyboard check: open a metric, read a selected date, and refresh or change its simulated permission. Focus returns to the result. Its accessible name identifies the metric, and its description contains the selected period and current records or status. The action buttons follow in tab order.
+
 The prototype runs offline. All observations and permission changes are synthetic and live only in the page.
 
 ### Rehearse the native debug screens

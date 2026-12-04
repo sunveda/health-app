@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-04)
 
+- The offline S7 prototype exposes the selected period and latest metric outcome as the focused result’s Japanese accessible description. Native screen-reader acceptance is still pending. [Draft PR #94](https://github.com/sunveda/health-app/pull/94)
+
 - The offline S7 prototype shows the current simulated read permissions in Android scenarios, including after a per-metric grant or interruption. iOS empty reads retain their neutral interpretation. [Draft PR #93](https://github.com/sunveda/health-app/pull/93)
 
 - The Android S7 debug walkthrough shows its current simulated read grants when returning from a metric. The summary reflects grants, interruptions and a fresh walkthrough. [Draft PR #92](https://github.com/sunveda/health-app/pull/92)
