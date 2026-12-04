@@ -49,6 +49,7 @@
     <h2 id="result-title"></h2>
     <p id="read-period"></p>
     <div id="observations"></div>
+    <button type="button" id="close-result">結果を閉じる</button>
   </section>
 </main>
 <dialog id="steps" aria-labelledby="steps-title" aria-describedby="steps-purpose">
@@ -96,7 +97,10 @@
   const access = document.getElementById('access');
   const grant = document.getElementById('grant');
 
+  const hiddenSamples = new Set();
+
   function resetScenario() {
+    hiddenSamples.clear();
     grants.clear();
     if (fixture.value === 'android-steps' || fixture.value === 'android-both') grants.add('steps');
     if (fixture.value === 'android-both') grants.add('heart-rate');
@@ -106,6 +110,7 @@
   function clearResult() {
     result.hidden = true;
     observations.replaceChildren();
+    document.getElementById('result-title').textContent = '';
     document.getElementById('read-period').textContent = '';
   }
 
@@ -138,7 +143,7 @@
     observations.append(note, request);
   }
 
-  function showRead(metric, revokeDuringRead = false) {
+  function showRead(metric, { revokeDuringRead = false, retry = false } = {}) {
     const android = fixture.value.startsWith('android-');
     observations.replaceChildren();
     document.getElementById('result-title').textContent = labels[metric] + '（架空の記録）';
@@ -149,8 +154,12 @@
       grants.delete(metric);
       offerAccess(metric, '読み取り中に権限が変更されました。');
     } else {
+      const selected = samples[metric].filter(record => period.value === 'all' || record.day === Number(period.value));
+      if (retry && fixture.value === 'ios-limited') {
+        for (const record of selected) hiddenSamples.delete(record);
+      }
       const available = android || fixture.value === 'ios-limited';
-      const rows = available ? samples[metric].filter(record => period.value === 'all' || record.day === Number(period.value)) : [];
+      const rows = available ? selected.filter(record => !hiddenSamples.has(record)) : [];
       if (rows.length) {
         const list = document.createElement('ul');
         for (const record of rows) {
@@ -159,13 +168,26 @@
           list.append(item);
         }
         observations.append(list);
+        if (!android) {
+          observations.append(action('空の読み取り結果で更新する（見本）', () => {
+            for (const record of selected) hiddenSamples.add(record);
+            showRead(metric);
+          }));
+        }
       } else {
         observations.textContent = 'この期間に表示できるデータはありません';
       }
       if (android) {
-        observations.append(action('読み取り中の権限取り消しを試す', () => showRead(metric, true)));
+        observations.append(action('読み取り中の権限取り消しを試す', () => showRead(metric, { revokeDuringRead: true })));
+      } else {
+        if (retry) observations.append('（再読み取り済み）');
+        observations.append(action('もう一度読み取る（見本）', () => showRead(metric, { retry: true })));
       }
     }
+    document.getElementById('close-result').onclick = () => {
+      clearResult();
+      document.querySelector(`button[data-dialog="${metric}"]`).focus();
+    };
     result.hidden = false;
     result.focus();
   }

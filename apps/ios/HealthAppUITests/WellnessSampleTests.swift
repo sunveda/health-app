@@ -31,6 +31,10 @@ final class WellnessSampleTests: XCTestCase {
             readSteps.tap()
             XCTAssertTrue(empty.waitForExistence(timeout: 5))
             XCTAssertFalse(recordedZero.exists)
+            tapRow("もう一度読み取る（見本）", in: app)
+            XCTAssertTrue(app.staticTexts["再読み取り済み"].waitForExistence(timeout: 5))
+            XCTAssertTrue(empty.exists)
+            XCTAssertFalse(recordedZero.exists)
             close.tap()
         }
         tapRow("一部の期間のみ", in: app, towardTop: true)
@@ -46,6 +50,76 @@ final class WellnessSampleTests: XCTestCase {
         XCTAssertFalse(recordedZero.exists)
         close.tap()
     }
+    func testEmptyRefreshReplacesOnlyTheSelectedMetric() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Health"].tap()
+        app.buttons["wellness-sample-entry"].tap()
+        tapRow("一部の期間のみ", in: app)
+        tapRow("wellness-purpose-歩数", in: app)
+        app.buttons["架空の歩数を表示"].tap()
+        let recordedZero = app.staticTexts["11月2日：0歩"]
+        let empty = app.staticTexts["この期間に表示できるデータはありません"]
+        XCTAssertTrue(recordedZero.waitForExistence(timeout: 5))
+        tapRow("空の読み取り結果で更新する（見本）", in: app)
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(recordedZero.exists)
+        XCTAssertFalse(app.staticTexts["11月3日：600歩"].exists)
+        app.buttons["閉じる"].tap()
+
+        tapRow("wellness-purpose-心拍数", in: app)
+        app.buttons["架空の心拍数を表示"].tap()
+        XCTAssertTrue(app.staticTexts["11月3日：72回/分"].waitForExistence(timeout: 5))
+        app.buttons["閉じる"].tap()
+        tapRow("wellness-purpose-歩数", in: app)
+        app.buttons["架空の歩数を表示"].tap()
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(recordedZero.exists)
+        tapRow("もう一度読み取る（見本）", in: app)
+        XCTAssertTrue(recordedZero.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["11月3日：600歩"].exists)
+        XCTAssertFalse(empty.exists)
+    }
+
+    func testRefreshAndRetryChangeOnlyTheSelectedDates() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Health"].tap()
+        app.buttons["wellness-sample-entry"].tap()
+        tapRow("一部の期間のみ", in: app, towardTop: true)
+
+        func readSteps(for period: String) {
+            tapRow("wellness-sample-period", in: app)
+            app.buttons[period].tap()
+            tapRow("wellness-purpose-歩数", in: app)
+            app.buttons["架空の歩数を表示"].tap()
+        }
+
+        let zero = app.staticTexts["11月2日：0歩"]
+        let later = app.staticTexts["11月3日：600歩"]
+        let close = app.buttons["閉じる"]
+        readSteps(for: "11月2日")
+        XCTAssertTrue(zero.waitForExistence(timeout: 5))
+        tapRow("空の読み取り結果で更新する（見本）", in: app)
+        close.tap()
+        readSteps(for: "11月1日〜3日")
+        XCTAssertTrue(later.waitForExistence(timeout: 5))
+        XCTAssertFalse(zero.exists)
+        tapRow("空の読み取り結果で更新する（見本）", in: app)
+        close.tap()
+        readSteps(for: "11月2日")
+        tapRow("もう一度読み取る（見本）", in: app)
+        XCTAssertTrue(zero.waitForExistence(timeout: 5))
+        close.tap()
+        readSteps(for: "11月1日〜3日")
+        XCTAssertTrue(zero.waitForExistence(timeout: 5))
+        XCTAssertFalse(later.exists)
+        tapRow("もう一度読み取る（見本）", in: app)
+        XCTAssertTrue(later.waitForExistence(timeout: 5))
+        XCTAssertTrue(zero.exists)
+        XCTAssertTrue(app.staticTexts["再読み取り済み"].exists)
+    }
+
     func testChangingDayRequiresANewReadAndDistinguishesZero() {
         let app = XCUIApplication()
         app.launch()

@@ -12,6 +12,10 @@ private enum SamplePeriod: String, CaseIterable {
     case first = "11月1日"
     case second = "11月2日"
     case third = "11月3日"
+
+    var days: Set<SamplePeriod> {
+        self == .all ? [.first, .second, .third] : [self]
+    }
 }
 
 private enum SampleMetric: String, CaseIterable {
@@ -25,14 +29,14 @@ private enum SampleMetric: String, CaseIterable {
         }
     }
 
-    func records(in period: SamplePeriod) -> [String] {
+    func records(in period: SamplePeriod, excluding emptyDays: Set<SamplePeriod>) -> [String] {
         let observations: [(SamplePeriod, String)]
         switch self {
         case .steps: observations = [(.second, "0歩"), (.third, "600歩")]
         case .heartRate: observations = [(.third, "72回/分")]
         }
         return observations.compactMap { day, value in
-            guard period == .all || day == period else { return nil }
+            guard period.days.contains(day), !emptyDays.contains(day) else { return nil }
             return day.rawValue + "：" + value
         }
     }
@@ -42,6 +46,7 @@ struct WellnessSampleView: View {
     @State private var scenario = SampleScenario.empty
     @State private var period = SamplePeriod.all
     @State private var choosingPeriod = false
+    @State private var emptyDays: [SampleMetric: Set<SamplePeriod>] = [:]
 
     var body: some View {
         List {
@@ -49,6 +54,7 @@ struct WellnessSampleView: View {
             Section("確認用のシナリオ") {
                 ForEach(SampleScenario.allCases, id: \.self) { item in
                     Button {
+                        if scenario != item { emptyDays.removeAll() }
                         scenario = item
                     } label: {
                         HStack {
@@ -75,7 +81,7 @@ struct WellnessSampleView: View {
             Section("利用目的") {
                 ForEach(SampleMetric.allCases, id: \.self) { metric in
                     NavigationLink(metric.rawValue + "の利用目的") {
-                        SampleMetricView(metric: metric, scenario: scenario, period: period)
+                        SampleMetricView(metric: metric, scenario: scenario, period: period, emptyDays: $emptyDays)
                     }
                     .accessibilityIdentifier("wellness-purpose-" + metric.rawValue)
                 }
@@ -90,18 +96,33 @@ private struct SampleMetricView: View {
     let metric: SampleMetric
     let scenario: SampleScenario
     let period: SamplePeriod
+    @Binding var emptyDays: [SampleMetric: Set<SamplePeriod>]
     @Environment(\.dismiss) private var dismiss
     @State private var showRecords = false
+    @State private var didRetry = false
 
     var body: some View {
         List {
             if showRecords {
                 Section("対象期間：2026年" + period.rawValue) {
-                    let records = scenario == .limited ? metric.records(in: period) : []
+                    let records = scenario == .limited
+                        ? metric.records(in: period, excluding: emptyDays[metric] ?? [])
+                        : []
                     if records.isEmpty {
                         Text("この期間に表示できるデータはありません")
                     } else {
                         ForEach(records, id: \.self) { record in Text(record) }
+                        Button("空の読み取り結果で更新する（見本）") {
+                            didRetry = false
+                            emptyDays[metric, default: []].formUnion(period.days)
+                        }
+                    }
+                    if didRetry { Text("再読み取り済み") }
+                    Button("もう一度読み取る（見本）") {
+                        didRetry = true
+                        if scenario == .limited {
+                            emptyDays[metric, default: []].subtract(period.days)
+                        }
                     }
                 }
             } else {
