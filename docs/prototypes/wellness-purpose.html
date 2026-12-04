@@ -46,10 +46,11 @@
     <button type="button" data-dialog="steps" aria-haspopup="dialog">歩数の利用目的</button>
     <button type="button" data-dialog="heart-rate" aria-haspopup="dialog">心拍数の利用目的</button>
   </div>
-  <section id="result" aria-labelledby="result-title" tabindex="-1" hidden>
+  <section id="result" aria-labelledby="result-title" aria-describedby="read-period observations" tabindex="-1" hidden>
     <h2 id="result-title"></h2>
     <p id="read-period"></p>
     <div id="observations"></div>
+    <div id="read-actions"></div>
     <button type="button" id="close-result">結果を閉じる</button>
   </section>
 </main>
@@ -88,6 +89,7 @@
   const fixture = document.getElementById('fixture');
   const result = document.getElementById('result');
   const observations = document.getElementById('observations');
+  const readActions = document.getElementById('read-actions');
   const labels = { steps: '歩数', 'heart-rate': '心拍数' };
   const period = document.getElementById('period');
   const samples = {
@@ -119,6 +121,7 @@
   function clearResult() {
     result.hidden = true;
     observations.replaceChildren();
+    readActions.replaceChildren();
     document.getElementById('result-title').textContent = '';
     document.getElementById('read-period').textContent = '';
   }
@@ -143,19 +146,21 @@
         showCurrentGrants();
         access.close();
         note.textContent = '見本で' + labels[metric] + 'の読み取りを許可しました。';
-        observations.replaceChildren(note, action('架空の' + labels[metric] + 'を表示', () => showRead(metric)));
+        readActions.replaceChildren(action('架空の' + labels[metric] + 'を表示', () => showRead(metric)));
         result.focus();
       };
       request.focus();
       access.showModal();
     });
     request.setAttribute('aria-haspopup', 'dialog');
-    observations.append(note, request);
+    observations.append(note);
+    readActions.append(request);
   }
 
   function showRead(metric, { revokeDuringRead = false, retry = false } = {}) {
     const android = fixture.value.startsWith('android-');
     observations.replaceChildren();
+    readActions.replaceChildren();
     document.getElementById('result-title').textContent = labels[metric] + '（架空の記録）';
     document.getElementById('read-period').textContent = '対象期間：2026年' + period.selectedOptions[0].textContent;
     if (android && !grants.has(metric)) {
@@ -180,7 +185,7 @@
         }
         observations.append(list);
         if (!android) {
-          observations.append(action('空の読み取り結果で更新する（見本）', () => {
+          readActions.append(action('空の読み取り結果で更新する（見本）', () => {
             for (const record of selected) hiddenSamples.add(record);
             showRead(metric);
           }));
@@ -189,10 +194,10 @@
         observations.textContent = 'この期間に表示できるデータはありません';
       }
       if (android) {
-        observations.append(action('読み取り中の権限取り消しを試す', () => showRead(metric, { revokeDuringRead: true })));
+        readActions.append(action('読み取り中の権限取り消しを試す', () => showRead(metric, { revokeDuringRead: true })));
       } else {
         if (retry) observations.append('（再読み取り済み）');
-        observations.append(action('もう一度読み取る（見本）', () => showRead(metric, { retry: true })));
+        readActions.append(action('もう一度読み取る（見本）', () => showRead(metric, { retry: true })));
       }
     }
     document.getElementById('close-result').onclick = () => {

@@ -17,6 +17,55 @@ test.beforeEach(async ({ context, page }) => {
 	await page.goto(prototype);
 });
 
+test("the focused result describes the selected date and current outcome", async ({
+	page,
+}) => {
+	const scenario = page.getByLabel("確認用のシナリオ");
+	const date = page.getByLabel("対象期間（2026年11月）");
+	const region = result(page);
+	await scenario.selectOption("ios-limited");
+	await date.selectOption("2");
+	await read(page, "歩数");
+	const period = "対象期間：2026年11月2日 ";
+	await expect(region).toHaveAccessibleDescription(period + "11月2日：0歩");
+	await region
+		.getByRole("button", { name: "空の読み取り結果で更新する（見本）" })
+		.press("Enter");
+	await expect(region).toBeFocused();
+	await expect(region).toHaveAccessibleDescription(
+		period + "この期間に表示できるデータはありません",
+	);
+	await region
+		.getByRole("button", { name: "もう一度読み取る（見本）" })
+		.press("Enter");
+	await expect(region).toHaveAccessibleDescription(
+		period + "11月2日：0歩 （再読み取り済み）",
+	);
+
+	await scenario.selectOption("android-none");
+	await read(page, "心拍数");
+	await expect(region).toHaveAccessibleDescription(
+		period + "心拍数を読み取るには、この項目の読み取り権限が必要です。",
+	);
+	await region
+		.getByRole("button", { name: "心拍数の読み取り許可を試す" })
+		.press("Enter");
+	await page.getByRole("button", { name: "心拍数だけ許可する" }).press("Enter");
+	await expect(region).toBeFocused();
+	await expect(region).toHaveAccessibleDescription(
+		period + "見本で心拍数の読み取りを許可しました。",
+	);
+	await region
+		.getByRole("button", { name: "架空の心拍数を表示" })
+		.press("Enter");
+	await region
+		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
+		.press("Enter");
+	await expect(region).toHaveAccessibleDescription(
+		period + "読み取り中に権限が変更されました。",
+	);
+});
+
 test("dismissal restores focus and preserves the last result", async ({
 	page,
 }) => {
