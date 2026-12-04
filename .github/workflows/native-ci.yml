@@ -135,5 +135,9 @@ jobs:
           tree="$RUNNER_TEMP/HealthApp-test-tree.json"
           xcrun xcresulttool get test-results tests --path "$bundle" > "$tree"
           xcrun xcresulttool get test-results summary --path "$bundle" |
-            python3 ../../scripts/ios_test_summary.py --test-tree "$tree" |
+            python3 ../../scripts/ios_test_summary.py --test-tree "$tree" \
+              --require-ui-case 'WellnessSampleTests/testEmptyReadsAndLimitedHistoryFromHealthTab()' \
+              --require-ui-case 'WellnessSampleTests/testEmptyRefreshReplacesOnlyTheSelectedMetric()' \
+              --require-ui-case 'WellnessSampleTests/testRefreshAndRetryChangeOnlyTheSelectedDates()' \
+              --require-ui-case 'WellnessSampleTests/testChangingDayRequiresANewReadAndDistinguishesZero()' |
             tee -a "$GITHUB_STEP_SUMMARY"

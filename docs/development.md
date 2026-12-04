@@ -76,7 +76,7 @@ xcodebuild -project HealthApp.xcodeproj -scheme HealthApp -sdk iphonesimulator \
   -destination "${DESTINATION}" CODE_SIGNING_ALLOWED=NO test
 ```
 
-The simulator helper chooses an available iPhone on an iOS runtime. It prefers the iPhone 15 model even if someone renamed the simulator. Older inventories without a device type use the display name. In GitHub Actions, the iOS job writes an Xcode result bundle and reads it with `xcresulttool`. The run summary shows passed, failed and skipped counts. The summary also lists passing cases for `HealthAppTests` and `HealthAppUITests`. The job requires a successful build, zero reported failures and at least one passing case in each of the two bundles. A missing or unreadable result bundle fails the check.
+The simulator helper chooses an available iPhone on an iOS runtime. It prefers the iPhone 15 model even if someone renamed the simulator. Older inventories without a device type use the display name. In GitHub Actions, the iOS job writes an Xcode result bundle and reads it with `xcresulttool`. The run summary shows passed, failed and skipped counts. The summary also lists passing cases for `HealthAppTests` and `HealthAppUITests`. The job requires a successful build, zero reported failures and at least one passing case in each of the two bundles. On the wellness branch, the workflow also requires the four named cases in `WellnessSampleTests` to pass in the UI bundle. The run summary names any missing or skipped case. A missing or unreadable result bundle fails the check.
 
 ### Web expense preview and browser checks
 

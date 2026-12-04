@@ -56,6 +56,25 @@ class TestTargetResults(unittest.TestCase):
             with self.subTest(bundles=bundles):
                 self.assertFalse(self.check(*bundles)[0])
 
+    def test_named_wellness_cases_must_pass_under_the_ui_target(self):
+        unit = self.bundle("Unit test bundle", "HealthAppTests", ["Passed"])
+        ui = self.bundle("UI test bundle", "HealthAppUITests", ["Passed", "Passed"])
+        required = ["WellnessSampleTests/testEmpty()", "WellnessSampleTests/testRetry()"]
+        first, second = ui["children"][0]["children"]
+        first["nodeIdentifier"], second["nodeIdentifier"] = required
+        unit["children"][0]["children"][0]["nodeIdentifier"] = required[1]
+        tree = {"testNodes": [unit, ui]}
+        self.assertTrue(report_targets(tree, io.StringIO(), required))
+
+        for change in [{"result": "Skipped"}, {"result": "Failed"}, {"nodeType": "Test Case Run"},
+                       {"nodeIdentifier": "ExpenseTests/testRetry()"}, {"nodeIdentifier": None}, {"nodeIdentifier": []}]:
+            with self.subTest(change=change):
+                changed = {**second, **change}
+                ui["children"][0]["children"] = [first, changed]
+                output = io.StringIO()
+                self.assertFalse(report_targets(tree, output, required))
+                self.assertIn(f"{required[1]}: did not pass.", output.getvalue())
+
     def test_rejects_unreadable_tree(self):
         for tree in [{}, {"testNodes": [None]}, {"testNodes": [{"children": None}]}]:
             with self.subTest(tree=tree), self.assertRaises(ValueError):
