@@ -37,6 +37,10 @@ Repo: https://github.com/sunveda/health-app
 
 - The proposed Compose BOM update compiles against Android SDK 37.1, the minimum its Android libraries declare. [PR #39](https://github.com/sunveda/health-app/pull/39)
 
+## Previous status (2026-12-03)
+
+- GitHub cancelled the [iOS job on dependency PR #82](https://github.com/sunveda/health-app/actions/runs/46586054944/job/142432151996) before assigning a runner. [Draft PR #88](https://github.com/sunveda/health-app/pull/88) brings the macOS 15 change from #40 to the main branch independently of the contract specifications.
+
 ## Previous status (2026-09-29)
 
 ### Direction change — docs & specification first
