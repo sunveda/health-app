@@ -2,6 +2,7 @@ package com.sunveda.healthapp.features
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,9 +51,11 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
             null
         }
     }
+    var selectedYear by remember { mutableStateOf<Int?>(null) }
     var selected by remember { mutableStateOf<ExpenseSample?>(null) }
     val sample = selected
     var step by remember(sample?.id) { mutableStateOf(ExpenseReviewStep.Review) }
+    var reviewOnly by remember(sample?.id) { mutableStateOf(false) }
     val acknowledgementFocus = remember { FocusRequester() }
     var restoreFocus by remember(sample?.id) { mutableStateOf(false) }
     val pageTitle = when {
@@ -76,7 +82,12 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
                 Text(pageTitle, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                 Text(notice)
                 if (catalog == null) Text("サンプルを読み込めませんでした。")
-                catalog?.cases?.forEach { item ->
+                val cases = catalog?.cases.orEmpty()
+                val years = cases.map { it.year }.distinct().sorted()
+                if (years.size > 1) {
+                    ExpenseYearMenu(years, selectedYear) { selectedYear = it }
+                }
+                cases.filter { selectedYear == null || it.year == selectedYear }.forEach { item ->
                     TextButton(onClick = { selected = item }, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
@@ -95,7 +106,20 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
                 Text(notice)
                 Text(if (preview) "出力対象の明細" else "明細", style = MaterialTheme.typography.titleMedium)
                 if (sample.lines.isEmpty()) Text("このサンプルには明細がありません。")
-                for (line in if (preview) sample.included else sample.lines) {
+                val unresolved = sample.lines.filter { it.disposition == "review_required" }
+                if (!preview && unresolved.isNotEmpty() && unresolved.size < sample.lines.size) {
+                    FilterChip(
+                        selected = reviewOnly,
+                        onClick = { reviewOnly = !reviewOnly },
+                        label = { Text("要確認の明細のみ表示") },
+                    )
+                }
+                val visibleLines = when {
+                    preview -> sample.included
+                    reviewOnly -> unresolved
+                    else -> sample.lines
+                }
+                for (line in visibleLines) {
                     HorizontalDivider()
                     Text(line.id)
                     if (!preview) {
@@ -130,6 +154,29 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
                     }
                 }
                 TextButton(onClick = { selected = null }) { Text("サンプル一覧へ戻る") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpenseYearMenu(years: List<Int>, selectedYear: Int?, onSelect: (Int?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    fun label(year: Int?) = year?.let { "${it}年" } ?: "すべての年"
+
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text("対象年：" + label(selectedYear))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (year in listOf<Int?>(null) + years) {
+                DropdownMenuItem(
+                    text = { Text(label(year)) },
+                    onClick = {
+                        onSelect(year)
+                        expanded = false
+                    },
+                )
             }
         }
     }

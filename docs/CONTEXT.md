@@ -35,9 +35,11 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-05)
 
+- The Android debug expense list now offers the same year selection as the iOS walkthrough. Returning from a sample keeps the filter. [Android year-filter draft](https://github.com/sunveda/health-app/pull/98)
+
 - The iOS debug expense list can be filtered by tax year. Returning from a sample keeps the selected year, and **すべての年** restores the full bundled catalog. [Draft PR #97](https://github.com/sunveda/health-app/pull/97)
 
-- In the iOS debug expense walkthrough, a reviewer can show just the unresolved lines of a mixed sample and read each reason. [iOS expense line filter](https://github.com/sunveda/health-app/pull/99)
+- In the iOS and Android debug expense walkthroughs, a reviewer can show just the unresolved lines of a mixed sample and read each reason. [iOS expense line filter](https://github.com/sunveda/health-app/pull/99)
 
 - iOS CI requires both the ready expense walkthrough and the blocked preview cases. The ready case checks that its ¥20,000 preview shows the included line and omits the excluded category. The blocked case exercises an empty sample, an unresolved zero and a positive provisional subtotal. CI also compares the full expense catalog in the built iOS app with the shared synthetic fixture. [Draft PR #96](https://github.com/sunveda/health-app/pull/96)
 
