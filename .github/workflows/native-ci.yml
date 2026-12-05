@@ -120,7 +120,9 @@ jobs:
           xcodebuild \
             -project HealthApp.xcodeproj \
             -scheme HealthApp \
+            -configuration Debug \
             -sdk iphonesimulator \
+            -derivedDataPath "$RUNNER_TEMP/HealthApp-derived" \
             -destination "${DESTINATION}" \
             -resultBundlePath "$RUNNER_TEMP/HealthApp.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
@@ -136,8 +138,16 @@ jobs:
           xcrun xcresulttool get test-results tests --path "$bundle" > "$tree"
           xcrun xcresulttool get test-results summary --path "$bundle" |
             python3 ../../scripts/ios_test_summary.py --test-tree "$tree" \
+              --require-ui-case 'ExpenseWalkthroughTests/testEmptyAndProvisionalSamplesKeepPreviewUnavailable()' \
+              --require-ui-case 'ExpenseWalkthroughTests/testReadySampleCanCancelOpenAndDismissPreview()' \
               --require-ui-case 'WellnessSampleTests/testEmptyReadsAndLimitedHistoryFromHealthTab()' \
               --require-ui-case 'WellnessSampleTests/testEmptyRefreshReplacesOnlyTheSelectedMetric()' \
               --require-ui-case 'WellnessSampleTests/testRefreshAndRetryChangeOnlyTheSelectedDates()' \
               --require-ui-case 'WellnessSampleTests/testChangingDayRequiresANewReadAndDistinguishesZero()' |
             tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify packaged iOS expense samples
+        shell: bash
+        run: |
+          product="$RUNNER_TEMP/HealthApp-derived/Build/Products/Debug-iphonesimulator/HealthApp.app"
+          cmp ../../packages/domain/native-samples/expense-review-samples.json "$product/expense-review-samples.json"
