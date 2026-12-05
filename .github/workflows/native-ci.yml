@@ -136,6 +136,7 @@ jobs:
           xcrun xcresulttool get test-results tests --path "$bundle" > "$tree"
           xcrun xcresulttool get test-results summary --path "$bundle" |
             python3 ../../scripts/ios_test_summary.py --test-tree "$tree" \
+              --require-ui-case 'ExpenseWalkthroughTests/testEmptyAndProvisionalSamplesKeepPreviewUnavailable()' \
               --require-ui-case 'ExpenseWalkthroughTests/testReadySampleCanCancelOpenAndDismissPreview()' \
               --require-ui-case 'WellnessSampleTests/testEmptyReadsAndLimitedHistoryFromHealthTab()' \
               --require-ui-case 'WellnessSampleTests/testEmptyRefreshReplacesOnlyTheSelectedMetric()' \

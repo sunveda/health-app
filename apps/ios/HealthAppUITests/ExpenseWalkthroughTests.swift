@@ -9,6 +9,40 @@ final class ExpenseWalkthroughTests: XCTestCase {
         XCTFail("Expected a reachable walkthrough control")
     }
 
+    func testEmptyAndProvisionalSamplesKeepPreviewUnavailable() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Expenses"].tap()
+
+        let cases = [
+            ("undocumented-consultation", "明細の確認が必要です", "暫定小計　0円",
+             ["SYNTH-LINE-003", "必要な記録がありません"]),
+            ("mixed-documented-and-review", "明細の確認が必要です", "暫定小計　6,000円",
+             ["SYNTH-LINE-004", "SYNTH-LINE-005", "必要な記録がありません"]),
+            ("empty", "対象となる金額がありません", "集計額　0円",
+             ["このサンプルには明細がありません。"])
+        ]
+        for (id, status, amount, details) in cases {
+            XCTContext.runActivity(named: id) { _ in
+                tap(app.buttons["SYNTH-CASE-" + id], in: app)
+                let detail = app.navigationBars["明細の確認"]
+                XCTAssertTrue(detail.waitForExistence(timeout: 5))
+                XCTAssertTrue(app.staticTexts["2024年 ｜ " + status].exists)
+                XCTAssertTrue(app.staticTexts[amount].exists)
+                for text in details {
+                    let field = app.staticTexts[text]
+                    for _ in 0..<3 where !field.exists { app.swipeUp() }
+                    XCTAssertTrue(field.exists, "Expected fixture detail: " + text)
+                }
+                // The confirmation controls would follow the line items at the bottom of the list.
+                app.swipeUp()
+                XCTAssertFalse(app.buttons["注意事項を理解しました"].exists)
+                XCTAssertFalse(app.buttons["出力プレビューを表示"].exists)
+                detail.buttons.element(boundBy: 0).tap()
+            }
+        }
+    }
+
     func testReadySampleCanCancelOpenAndDismissPreview() {
         let app = XCUIApplication()
         app.launch()

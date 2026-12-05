@@ -33,9 +33,9 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-12-04)
+## Current status (2026-12-05)
 
-- iOS CI checks the expense preview walkthrough by name alongside the four wellness cases. [Draft PR #96](https://github.com/sunveda/health-app/pull/96)
+- iOS CI requires both the ready expense walkthrough and the blocked preview cases. The latter exercises an empty sample, an unresolved zero and a positive provisional subtotal. [Draft PR #96](https://github.com/sunveda/health-app/pull/96)
 
 - Web CI runs the offline S7 wellness walkthrough in both Chromium and iPhone-sized WebKit. Physical VoiceOver and TalkBack acceptance is pending. [Draft PR #95](https://github.com/sunveda/health-app/pull/95)
 
