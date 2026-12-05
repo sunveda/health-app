@@ -2,6 +2,7 @@ package com.sunveda.healthapp.features
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,6 +50,7 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
             null
         }
     }
+    var selectedYear by remember { mutableStateOf<Int?>(null) }
     var selected by remember { mutableStateOf<ExpenseSample?>(null) }
     val sample = selected
     var step by remember(sample?.id) { mutableStateOf(ExpenseReviewStep.Review) }
@@ -76,7 +80,12 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
                 Text(pageTitle, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                 Text(notice)
                 if (catalog == null) Text("サンプルを読み込めませんでした。")
-                catalog?.cases?.forEach { item ->
+                val cases = catalog?.cases.orEmpty()
+                val years = cases.map { it.year }.distinct().sorted()
+                if (years.size > 1) {
+                    ExpenseYearMenu(years, selectedYear) { selectedYear = it }
+                }
+                cases.filter { selectedYear == null || it.year == selectedYear }.forEach { item ->
                     TextButton(onClick = { selected = item }, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
@@ -130,6 +139,29 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
                     }
                 }
                 TextButton(onClick = { selected = null }) { Text("サンプル一覧へ戻る") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpenseYearMenu(years: List<Int>, selectedYear: Int?, onSelect: (Int?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    fun label(year: Int?) = year?.let { "${it}年" } ?: "すべての年"
+
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text("対象年：" + label(selectedYear))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (year in listOf<Int?>(null) + years) {
+                DropdownMenuItem(
+                    text = { Text(label(year)) },
+                    onClick = {
+                        onSelect(year)
+                        expanded = false
+                    },
+                )
             }
         }
     }
