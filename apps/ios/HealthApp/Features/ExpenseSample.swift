@@ -25,6 +25,7 @@ struct ExpenseSample: Decodable, Identifiable {
     var id: String { caseId }
     var ready: Bool { calculationStatus == "ready_for_export" }
     var subtotalLabel: String { calculationStatus == "review_required" ? "暫定小計" : "集計額" }
+    var requiringReview: [ExpenseSampleLine] { lines.filter { $0.disposition == "review_required" } }
     var included: [ExpenseSampleLine] { lines.filter { $0.disposition == "included" } }
 }
 

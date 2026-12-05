@@ -49,8 +49,14 @@ private struct ExpenseSampleDetail: View {
     let sample: ExpenseSample
     let rulesVersion: String
     @State private var step = ExpenseReviewStep.review
+    @State private var reviewOnly = false
     private enum FocusTarget: Hashable { case title, acknowledgement }
     @AccessibilityFocusState private var focus: FocusTarget?
+
+    private var visibleLines: [ExpenseSampleLine] {
+        if step == .preview { return sample.included }
+        return reviewOnly ? sample.requiringReview : sample.lines
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -68,7 +74,11 @@ private struct ExpenseSampleDetail: View {
                 }
                 Section(step == .preview ? "出力対象の明細" : "明細") {
                     if sample.lines.isEmpty { Text("このサンプルには明細がありません。") }
-                    ForEach(step == .preview ? sample.included : sample.lines) { line in
+                    if step == .review && !sample.requiringReview.isEmpty && sample.requiringReview.count < sample.lines.count {
+                        Toggle("要確認の明細のみ表示", isOn: $reviewOnly)
+                            .accessibilityIdentifier("expense-review-only")
+                    }
+                    ForEach(visibleLines) { line in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(line.lineId).font(.headline)
                             if step != .preview {

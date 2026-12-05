@@ -37,6 +37,8 @@ Repo: https://github.com/sunveda/health-app
 
 - The iOS debug expense list can be filtered by tax year. Returning from a sample keeps the selected year, and **すべての年** restores the full bundled catalog. [Draft PR #97](https://github.com/sunveda/health-app/pull/97)
 
+- In the iOS debug expense walkthrough, a reviewer can show just the unresolved lines of a mixed sample and read each reason. [iOS expense line filter](https://github.com/sunveda/health-app/pull/99)
+
 - iOS CI requires both the ready expense walkthrough and the blocked preview cases. The ready case checks that its ¥20,000 preview shows the included line and omits the excluded category. The blocked case exercises an empty sample, an unresolved zero and a positive provisional subtotal. CI also compares the full expense catalog in the built iOS app with the shared synthetic fixture. [Draft PR #96](https://github.com/sunveda/health-app/pull/96)
 
 - Web CI runs the offline S7 wellness walkthrough in both Chromium and iPhone-sized WebKit. Physical VoiceOver and TalkBack acceptance is pending. [Draft PR #95](https://github.com/sunveda/health-app/pull/95)

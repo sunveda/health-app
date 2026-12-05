@@ -68,6 +68,22 @@ final class ExpenseWalkthroughTests: XCTestCase {
                 XCTAssertTrue(detail.waitForExistence(timeout: 5))
                 XCTAssertTrue(app.staticTexts["2024年 ｜ " + status].exists)
                 XCTAssertTrue(app.staticTexts[amount].exists)
+                let reviewOnly = app.switches["expense-review-only"]
+                if id == "mixed-documented-and-review" {
+                    // The filter should hide the included line while keeping the unresolved reason.
+                    for _ in 0..<4 where !reviewOnly.isHittable { app.swipeUp() }
+                    XCTAssertTrue(reviewOnly.isHittable)
+                    reviewOnly.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+                    XCTAssertEqual(reviewOnly.value as? String, "1")
+                    XCTAssertFalse(app.staticTexts["SYNTH-LINE-004"].exists)
+                    XCTAssertTrue(app.staticTexts["SYNTH-LINE-005"].exists)
+                    XCTAssertTrue(app.staticTexts["必要な記録がありません"].exists)
+                    XCTAssertFalse(app.buttons["出力プレビューを表示"].exists)
+                    reviewOnly.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+                    XCTAssertEqual(reviewOnly.value as? String, "0")
+                } else {
+                    XCTAssertFalse(reviewOnly.exists)
+                }
                 for text in details {
                     let field = app.staticTexts[text]
                     for _ in 0..<3 where !field.exists { app.swipeUp() }
