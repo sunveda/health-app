@@ -11,9 +11,6 @@ final class ExpenseWalkthroughTests: XCTestCase {
 
     func testEmptyAndProvisionalSamplesKeepPreviewUnavailable() {
         let app = XCUIApplication()
-        app.launch()
-        app.tabBars.buttons["Expenses"].tap()
-
         let cases = [
             ("undocumented-consultation", "明細の確認が必要です", "暫定小計　0円",
              ["SYNTH-LINE-003", "必要な記録がありません"]),
@@ -24,7 +21,21 @@ final class ExpenseWalkthroughTests: XCTestCase {
         ]
         for (id, status, amount, details) in cases {
             XCTContext.runActivity(named: id) { _ in
-                tap(app.buttons["SYNTH-CASE-" + id], in: app)
+                app.launch()
+                app.tabBars.buttons["Expenses"].tap()
+                let row = app.buttons["SYNTH-CASE-" + id]
+                // Move a few rows at a time. A full swipe can skip a case on an iPhone SE.
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
+                for _ in 0..<10 {
+                    if row.exists && row.isHittable { break }
+                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+                }
+                guard row.exists && row.isHittable else {
+                    XCTFail("Could not reach expense sample " + id)
+                    return
+                }
+                row.tap()
                 let detail = app.navigationBars["明細の確認"]
                 XCTAssertTrue(detail.waitForExistence(timeout: 5))
                 XCTAssertTrue(app.staticTexts["2024年 ｜ " + status].exists)
@@ -38,7 +49,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
                 app.swipeUp()
                 XCTAssertFalse(app.buttons["注意事項を理解しました"].exists)
                 XCTAssertFalse(app.buttons["出力プレビューを表示"].exists)
-                detail.buttons.element(boundBy: 0).tap()
+                app.terminate()
             }
         }
     }
