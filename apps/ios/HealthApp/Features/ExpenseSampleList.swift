@@ -9,12 +9,24 @@ private func yen(_ amount: Int) -> String {
 
 struct ExpenseSampleList: View {
     private static let catalog = try? ExpenseSampleCatalog.bundled()
+    @State private var selectedYear: Int?
 
     var body: some View {
         List {
             Text(sampleNotice)
             if let catalog = Self.catalog {
-                ForEach(catalog.cases) { sample in
+                let years = Set(catalog.cases.map(\.taxYear)).sorted()
+                if years.count > 1 {
+                    Picker("対象年", selection: $selectedYear) {
+                        Text("すべての年").tag(nil as Int?)
+                        ForEach(years, id: \.self) { year in
+                            Text("\(String(year))年").tag(Optional(year))
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("expense-sample-year")
+                }
+                ForEach(catalog.cases.filter { selectedYear == nil || $0.taxYear == selectedYear }) { sample in
                     NavigationLink {
                         ExpenseSampleDetail(sample: sample, rulesVersion: catalog.rulesVersion)
                     } label: {

@@ -25,6 +25,30 @@ final class ExpenseWalkthroughTests: XCTestCase {
         row.tap()
     }
 
+    func testYearSelectionKeepsOnlyTheSelectedSamplesAndSurvivesReturning() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Expenses"].tap()
+        let year = app.buttons["expense-sample-year"]
+        XCTAssertTrue(year.waitForExistence(timeout: 5))
+        let consultation = app.buttons["SYNTH-CASE-documented-consultation"]
+        XCTAssertTrue(consultation.exists)
+        year.tap()
+        app.buttons["2025年"].tap()
+        let prescription = app.buttons["SYNTH-CASE-prescription-and-dental"]
+        XCTAssertTrue(prescription.waitForExistence(timeout: 5))
+        XCTAssertFalse(consultation.exists)
+        prescription.tap()
+        XCTAssertTrue(app.staticTexts["2025年 ｜ プレビューを確認できます"].exists)
+        XCTAssertTrue(app.staticTexts["集計額　12,000円"].exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(prescription.waitForExistence(timeout: 5))
+        XCTAssertFalse(consultation.exists)
+        year.tap()
+        app.buttons["すべての年"].tap()
+        XCTAssertTrue(consultation.waitForExistence(timeout: 5))
+    }
+
     func testEmptyAndProvisionalSamplesKeepPreviewUnavailable() {
         let app = XCUIApplication()
         let cases = [

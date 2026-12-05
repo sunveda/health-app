@@ -43,7 +43,7 @@ To correct an extra line, choose **明細を取り除く** beside its ID. The su
 
 ### Native debug walkthrough
 
-Open **Expenses** in an iOS or Android debug build, select a Japanese sample by its year and title and inspect its line amounts and reasons. Ready samples offer **注意事項を理解しました**, followed by **出力プレビューを表示**. The device preview lists the included lines. Closing it or returning to the case list clears acknowledgement. Review-required cases label the amount as a provisional subtotal. Empty cases explain why there are no details.
+Open **Expenses** in an iOS or Android debug build, select a Japanese sample by its year and title and inspect its line amounts and reasons. On iOS, **対象年** starts at **すべての年**. Selecting a year shows that year’s cases in catalog order. Returning from a case keeps the selected year. Ready samples offer **注意事項を理解しました**, followed by **出力プレビューを表示**. The device preview lists the included lines. Closing it or returning to the case list clears acknowledgement. Review-required cases label the amount as a provisional subtotal. Empty cases explain why there are no details.
 
 The native examples use one bundled catalog generated from the domain fixture evaluator. To update it after a fixture or label change, run `python3 packages/domain/native_samples.py > packages/domain/native-samples/expense-review-samples.json` from the repository root. The domain test compares the bundled output with a fresh calculation. This debug exercise uses synthetic data and a screen-only destination. Q7 and production rule approval remain open.
 
