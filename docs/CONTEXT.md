@@ -35,7 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-05)
 
-- iOS CI requires both the ready expense walkthrough and the blocked preview cases. The latter exercises an empty sample, an unresolved zero and a positive provisional subtotal. [Draft PR #96](https://github.com/sunveda/health-app/pull/96)
+- iOS CI requires both the ready expense walkthrough and the blocked preview cases. The ready case checks that its ¥20,000 preview shows the included line and omits the excluded category. The blocked case exercises an empty sample, an unresolved zero and a positive provisional subtotal. [Draft PR #96](https://github.com/sunveda/health-app/pull/96)
 
 - Web CI runs the offline S7 wellness walkthrough in both Chromium and iPhone-sized WebKit. Physical VoiceOver and TalkBack acceptance is pending. [Draft PR #95](https://github.com/sunveda/health-app/pull/95)
 
