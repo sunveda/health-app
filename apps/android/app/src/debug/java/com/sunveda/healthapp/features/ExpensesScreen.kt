@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +55,7 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
     var selected by remember { mutableStateOf<ExpenseSample?>(null) }
     val sample = selected
     var step by remember(sample?.id) { mutableStateOf(ExpenseReviewStep.Review) }
+    var reviewOnly by remember(sample?.id) { mutableStateOf(false) }
     val acknowledgementFocus = remember { FocusRequester() }
     var restoreFocus by remember(sample?.id) { mutableStateOf(false) }
     val pageTitle = when {
@@ -104,7 +106,20 @@ fun ExpensesScreen(modifier: Modifier = Modifier) {
                 Text(notice)
                 Text(if (preview) "出力対象の明細" else "明細", style = MaterialTheme.typography.titleMedium)
                 if (sample.lines.isEmpty()) Text("このサンプルには明細がありません。")
-                for (line in if (preview) sample.included else sample.lines) {
+                val unresolved = sample.lines.filter { it.disposition == "review_required" }
+                if (!preview && unresolved.isNotEmpty() && unresolved.size < sample.lines.size) {
+                    FilterChip(
+                        selected = reviewOnly,
+                        onClick = { reviewOnly = !reviewOnly },
+                        label = { Text("要確認の明細のみ表示") },
+                    )
+                }
+                val visibleLines = when {
+                    preview -> sample.included
+                    reviewOnly -> unresolved
+                    else -> sample.lines
+                }
+                for (line in visibleLines) {
                     HorizontalDivider()
                     Text(line.id)
                     if (!preview) {

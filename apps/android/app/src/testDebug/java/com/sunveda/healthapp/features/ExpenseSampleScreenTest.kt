@@ -18,6 +18,35 @@ class ExpenseSampleScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun mixedSampleCanShowOnlyUnresolvedLinesWithoutChangingItsSubtotal() {
+        fun open(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        val filter = "要確認の明細のみ表示"
+        val mixed = "集計できる明細と要確認の明細"
+        val resolved = compose.onNodeWithText("SYNTH-LINE-004")
+        compose.onNodeWithText("Expenses").performClick()
+        open(mixed)
+        resolved.assertExists()
+        open(filter)
+        resolved.assertDoesNotExist()
+        compose.onNodeWithText("SYNTH-LINE-005").assertExists()
+        compose.onNodeWithText("必要な記録がありません").assertExists()
+        compose.onNodeWithText("暫定小計　6,000円").assertExists()
+        compose.onNodeWithText("注意事項を理解しました").assertDoesNotExist()
+        compose.onNodeWithText("出力プレビューを表示").assertDoesNotExist()
+        open(filter)
+        resolved.assertExists()
+        open(filter)
+        open("サンプル一覧へ戻る")
+        open(mixed)
+        resolved.assertExists()
+        for (other in listOf("記録が不足している診察費", "明細がない例")) {
+            open("サンプル一覧へ戻る")
+            open(other)
+            compose.onNodeWithText(filter).assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun yearFilterSurvivesReturningFromASampleAndCanShowAllYearsAgain() {
         fun tap(label: String) = compose.onNodeWithText(label).performClick()
         fun open(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()

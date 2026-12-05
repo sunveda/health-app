@@ -47,7 +47,7 @@ Open **Expenses** in an iOS or Android debug build, select a Japanese sample by 
 
 The native examples use one bundled catalog generated from the domain fixture evaluator. To update it after a fixture or label change, run `python3 packages/domain/native_samples.py > packages/domain/native-samples/expense-review-samples.json` from the repository root. The domain test compares the bundled output with a fresh calculation. This debug exercise uses synthetic data and a screen-only destination. Q7 and production rule approval remain open.
 
-On iOS, select **要確認の明細のみ表示** in a case with both resolved and unresolved lines to read just the lines that need attention. Turn it off to see the full case again. The subtotal always covers the whole case.
+On iOS and Android, select **要確認の明細のみ表示** in a case with both resolved and unresolved lines to read just the lines that need attention. Turn it off to see the full case again. The subtotal always covers the whole case.
 
 ## Proposed confirmation flow
 
