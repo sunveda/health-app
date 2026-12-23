@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [Offline document recovery #118](https://github.com/sunveda/health-app/pull/118) combines the [transfer and restore exercises](clinical-baseline.md#rehearse-retention-expiry-and-recovery-from-an-older-backup) from #86 and #87. Replay an old viewing permission after deletion, expiry and backup recovery. S8 remains a draft and real document access stays disabled.
+
 - [Offline scenario accessibility #117](https://github.com/sunveda/health-app/pull/117) shows all three Japanese receipt scenarios as wrapping radio labels. Check keyboard selection and confirmation reset with enlarged text. This is a design example only.
 
 - [Expense receipt rehearsal #116](https://github.com/sunveda/health-app/pull/116) adds a Japanese offline design example for lost replies, missing requests and rejected attempts. Q7 remains open. The app has no sending or receipt service.
@@ -87,6 +89,10 @@ Repo: https://github.com/sunveda/health-app
 - [Draft PR #89](https://github.com/sunveda/health-app/pull/89) checks the simulator result bundle and adds passed, failed and skipped counts to the Native CI run summary.
 
 - GitHub cancelled the [iOS job on dependency PR #82](https://github.com/sunveda/health-app/actions/runs/46586054944/job/142432151996) before assigning a runner. [Draft PR #88](https://github.com/sunveda/health-app/pull/88) brings the macOS 15 change from #40 to the main branch independently of the contract specifications.
+
+- The [S8 interrupted transfer exercise](clinical-baseline.md#rehearse-an-interrupted-transfer-confirmation) models a lost reply, repeat finalization and an expired permission using one fictional transfer. [Draft PR #87](https://github.com/sunveda/health-app/pull/87)
+
+- The [offline S8 recovery exercise](clinical-baseline.md#rehearse-retention-expiry-and-recovery-from-an-older-backup) tests document access after simulated expiry, interrupted cleanup and restore. [Draft PR #86](https://github.com/sunveda/health-app/pull/86)
 
 - The [S7 walkthrough](wellness-baseline.md#try-the-japanese-purpose-explanations) can replace a previously visible iOS sample with a neutral empty read, independently for steps and heart rate. [Draft PR #85](https://github.com/sunveda/health-app/pull/85)
   2026-12-04: The browser and iOS debug samples can retry empty or partially populated ranges. A single-day retry preserves other dates. Retrying the full period restores its available records. In the offline walkthrough, closing a result clears it from the page and returns focus to its metric while preserving the selected period and simulated access.
