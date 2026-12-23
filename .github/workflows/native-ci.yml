@@ -112,7 +112,8 @@ jobs:
 
   ios:
     name: iOS build and test
-    runs-on: macos-15
+    # Keep pull requests off the saturated Apple silicon queue. Both use the same checks.
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-15' }}
     needs: contracts
     defaults:
       run:
