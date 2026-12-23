@@ -28,12 +28,14 @@ Repo: https://github.com/sunveda/health-app
 - `apps/ios` — SwiftUI; Core adapters via composition root (NotConfigured for HealthKit, Keychain, biometrics, NFC, etc.)
 - `apps/android` — Kotlin + Jetpack Compose; platform adapters via composition root (NotConfigured for Health Connect, Keystore, BiometricPrompt, NFC, etc.)
 - `packages/contracts` — JSON Schemas; `packages/domain` — synthetic medical-expense eligibility fixtures
-- `apps/web` — Next.js portal with a synthetic S9 expense walkthrough. Planned hosting and BFF ([ADR-0011](adr/0011-hosting-vercel-neon.md))
+- `apps/web` — Next.js portal with a synthetic S9 expense walkthrough. Hosting on hold ([ADR-0013](adr/0013-hosting-hold.md))
 - Docs: architecture, security, privacy, wellness/clinical baselines, release checklist, **STACK**, **SPEC**
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
 ## Current status (2026-12-23)
+
+- [Hosting update #105](https://github.com/sunveda/health-app/pull/105) retires the planned Vercel deployment. No replacement provider or region is selected. Keep tests synthetic and identity and clinical uploads disabled.
 
 - [Web expense review #104](https://github.com/sunveda/health-app/pull/104) keeps the yen symbol consistent when the page becomes interactive. Web CI now runs the synthetic expense samples and editing flows in Chromium and iPhone-sized WebKit.
 

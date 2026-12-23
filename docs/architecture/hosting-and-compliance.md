@@ -1,5 +1,7 @@
 # Hosting, data residency, privacy and compliance (Vercel + Neon)
 
+> **Historical provider research.** [ADR-0013](../adr/0013-hosting-hold.md) retires the topology below. Reassess sections 4–6 for any new provider and keep all real-data gates in place.
+
 **Last updated:** 2026-10-17 · **Status:** Draft for legal and owner review · **Decision:** [ADR-0011](../adr/0011-hosting-vercel-neon.md)
 
 This document records what could be **verified from official vendor documentation on 2026-10-17** (with URLs), what could not, and what needs legal review. It makes **no legal conclusions**. Vendor limits and prices change: re-verify before any production decision. Items tagged **UNVERIFIED** were not confirmed from an official source in this pass.

@@ -172,12 +172,12 @@ Pull requests should include: data-classification note for new fields; statement
 - Wiring Identity, kits, or upload SDKs “to unblock demos”
 - Persisting individual number without explicit data-flow + legal approval
 - Logging tokens, pairwise subjects, diagnoses, report bytes, or expense narratives
-- Treating Vercel / Neon target decisions as deployed infrastructure, or putting real data on Hobby/Free tiers
+- Treating historical hosting plans as live infrastructure or using real records during synthetic testing
 - Expanding this repo into other SunVeda products
 
 ## 9. Backend and hosting target (not deployed)
 
-Per [ADR-0011](adr/0011-hosting-vercel-neon.md): Next.js BFF/API on Vercel Functions (`hnd1`), Vercel-managed Postgres (Neon), private object storage for clinical files, application-level envelope encryption for sensitive fields; no AI in MVP ([ADR-0012](adr/0012-ai-deferred.md)). The Cloud Run / Firestore / KMS plan ([ADR-0006](adr/0006-backend-target-gcp.md)) is superseded. Logical modules for identity, health data, clinical documents, expenses and exports stay independently authorized. Clients receive minimum data per screen. Residency, cost and legal gates: [hosting-and-compliance](architecture/hosting-and-compliance.md).
+[Hosting remains open](adr/0013-hosting-hold.md). The design retains the Next.js BFF/API, PostgreSQL, private object storage for clinical files, application-level envelope encryption for sensitive fields; no AI in MVP ([ADR-0012](adr/0012-ai-deferred.md)). The Cloud Run / Firestore / KMS plan ([ADR-0006](adr/0006-backend-target-gcp.md)) is superseded. Logical modules for identity, health data, clinical documents, expenses and exports stay independently authorized. Clients receive minimum data per screen. Residency, cost and legal gates: [hosting-and-compliance](architecture/hosting-and-compliance.md).
 
 These are **targets**, not current implementations. Clients must not hardcode service URLs.
 

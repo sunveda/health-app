@@ -33,7 +33,7 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S8 | Clinical documents | Upload → validate → quarantine → review | **Draft for review** | [Document lifecycle and synthetic acceptance scenarios](clinical-baseline.md) |
 | S9 | Medical expenses | Eligibility rules, export confirmation | **Draft for review** | [Synthetic expense preview and confirmation cases](expense-preview.md) |
 | S10 | AI insights | Grounding, provenance, disclaimers | **Deferred** to post-MVP; revisit only if free ([ADR-0012](adr/0012-ai-deferred.md)) | architecture AI boundary |
-| S11 | Backend services | Vercel Functions BFF/API, Neon Postgres, private storage, field encryption | **Target sketch** (GCP plan superseded) | [ADR-0011](adr/0011-hosting-vercel-neon.md), [hosting-and-compliance](architecture/hosting-and-compliance.md) |
+| S11 | Backend services | Next.js BFF/API, PostgreSQL, private storage, field encryption | **Hosting on hold** | [ADR-0013](adr/0013-hosting-hold.md), [hosting-and-compliance](architecture/hosting-and-compliance.md) |
 | S12 | Release & stores | Signing, TestFlight, Play internal | **Checklist** | [release-checklist.md](release-checklist.md) |
 | S13 | Observability & IR | Crash/telemetry policy, incident response | **Draft for review** | [Privacy and crash policy](privacy-baseline.md), [incident response and tabletop](security/incident-response.md) |
 | S14 | Accessibility & i18n | JP-first copy, a11y acceptance | **Draft for review** | [Japanese localization and accessibility checks](accessibility-localization.md) |
@@ -44,8 +44,8 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S19 | Threat model | STRIDE per component/flow, web controls, residual risk | **Draft** | [security/threat-model.md](security/threat-model.md) |
 | S20 | ADRs | Decision records | **Draft** | [adr/README.md](adr/README.md) |
 | S21 | Developer & test guide | Prereqs, commands, gates, PR workflow | **Draft** | [development.md](development.md) |
-| S22 | Web client (apps/web) | TypeScript web app, BFF, parity with native; web platform limits | **Stack approved 2026-10-17** (Next.js + BFF); planned, not started; clinical upload in MVP; auth per [ADR-0010](adr/0010-web-auth-strategy.md) | [ADR-0008](adr/0008-web-client-stack.md), [ADR-0009](adr/0009-web-session-and-token-handling.md), [system-architecture §5.4, §8](architecture/system-architecture.md) |
-| S23 | Hosting, residency & compliance | Vercel + Neon facts, cost, legal review list, gates before real data | **Draft** | [architecture/hosting-and-compliance.md](architecture/hosting-and-compliance.md), [ADR-0011](adr/0011-hosting-vercel-neon.md) |
+| S22 | Web client (apps/web) | TypeScript web app, BFF, parity with native; web platform limits | **Stack approved 2026-10-17** (Next.js + BFF); local synthetic walkthroughs available; clinical upload in MVP; auth per [ADR-0010](adr/0010-web-auth-strategy.md) | [ADR-0008](adr/0008-web-client-stack.md), [ADR-0009](adr/0009-web-session-and-token-handling.md), [system-architecture §5.4, §8](architecture/system-architecture.md) |
+| S23 | Hosting, residency & compliance | Provider selection, cost, residency, legal review and real-data gates | **Draft** | [architecture/hosting-and-compliance.md](architecture/hosting-and-compliance.md), [ADR-0013](adr/0013-hosting-hold.md) |
 
 Status legend: **Needs draft** → **Draft** → **Owner-approved** → **Ready to implement**. **Blocked** cannot move to implement without external approval.
 

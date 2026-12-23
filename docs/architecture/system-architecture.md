@@ -26,7 +26,7 @@ Related: [STACK.md](../STACK.md) · [SPEC.md](../SPEC.md) · [architecture.md](.
 | `packages/contracts` | **BUILT** (one schema, `portal.json`) |
 | `packages/domain` | **BUILT** (Python synthetic fixtures; apps do not import it) |
 | `packages/api` | README only (**PLANNED**) |
-| Backend (Vercel Functions BFF/API + Neon Postgres + private storage) | **PLANNED**, not deployed, no URLs |
+| Backend (Next.js BFF/API + PostgreSQL + private storage) | **PLANNED**, not deployed, no URLs |
 | Identity (My Number IdP) | **BLOCKED** |
 
 ## 2. System context
@@ -45,7 +45,7 @@ flowchart LR
   end
   idp["Official My Number IdP - BLOCKED, UNCONFIRMED"]
   kits["HealthKit / Health Connect - STUB, native only"]
-  data["Neon Postgres + private object storage - PLANNED (ADR-0011)"]
+  data["PostgreSQL + private object storage - HOSTING OPEN (ADR-0013)"]
   user --> ios
   user --> android
   user --> web
@@ -146,7 +146,7 @@ flowchart LR
   map --> ws["wellnessSync contract: platform, status, lastSyncedAt"]
   hds --> sync["WellnessSyncClient - flag disabled"]
   sync -.->|"after consent + API design"| api["Health service - PLANNED"]
-  api --> fs[("Postgres (Neon) - health metadata - PLANNED")]
+  api --> fs[("PostgreSQL - health metadata - PLANNED")]
 ```
 
 ### 4.3 Clinical upload
@@ -157,7 +157,7 @@ flowchart LR
   val --> q["QuarantineStore - local holding"]
   q --> up["ReportUploadClient - encrypted, resumable"]
   up -.->|"via BFF/API only - no hardcoded storage URLs"| svc["Clinical service - PLANNED"]
-  svc --> priv[("Private object store, quarantine prefix - provisional Vercel Blob private")]
+  svc --> priv[("Private object store, quarantine prefix")]
   priv --> scan["Server-side validation + malware scan - vendor TBD"]
   scan --> review["User review before acceptance"]
   review --> ext["Extraction / summarization - DEFERRED (ADR-0012)"]
@@ -240,9 +240,9 @@ packages/domain                # eligibility rules; TS port with shared fixtures
 
 Web adapter set (subset of native): `IdentitySession` (via BFF), `ConsentStore`, `CrashReporter`, `TelemetryPolicy`, `FileValidation`, `ReportUploadClient`, `ClinicalDocumentPipeline`, `WellnessSyncClient` (manual/import only). Not present on web: `HealthDataSource` (kit), `NfcCapability` (always unavailable), `SecureStore` (no browser equivalent for secrets; tokens never client-side), `BiometricUnlock` (WebAuthn only, PLANNED). Auth SDKs (WebAuthn, OIDC, email), DB and storage SDKs are confined to `apps/web/src/core/` adapters, enforced by `scripts/check-web-patterns.py`.
 
-## 6. Backend and hosting target (PLANNED, not deployed; [ADR-0011](../adr/0011-hosting-vercel-neon.md))
+## 6. Backend and hosting target ([on hold](../adr/0013-hosting-hold.md))
 
-Next.js BFF + API on Vercel Functions pinned to `hnd1` (Tokyo); Vercel-managed Postgres (Neon; no Tokyo region documented, so Singapore is the nearest); private object storage for clinical files (provisional Vercel Blob private); application-level envelope encryption for sensitive fields; no AI service in MVP ([ADR-0012](../adr/0012-ai-deferred.md)). Logical services (identity, health data, clinical documents, expenses, exports) remain separate modules with independent authorization inside the API tier. The earlier Cloud Run / Firestore / Cloud KMS / VPC-SC / Cloud Armor target ([ADR-0006](../adr/0006-backend-target-gcp.md)) is superseded. Verified platform facts, cost, residency and legal review items: [hosting-and-compliance.md](hosting-and-compliance.md). Contract-level API description: [api-contracts.md](api-contracts.md). No project IDs, regions in client code, or URLs are defined.
+The design requires a Next.js BFF and API, PostgreSQL, private storage for clinical files and application-level envelope encryption. AI remains deferred ([ADR-0012](../adr/0012-ai-deferred.md)). Logical services (identity, health data, clinical documents, expenses, exports) remain separate modules with independent authorization inside the API tier. The earlier Cloud Run / Firestore / Cloud KMS / VPC-SC / Cloud Armor target ([ADR-0006](../adr/0006-backend-target-gcp.md)) is superseded. Historical provider research and remaining review items are in [hosting-and-compliance.md](hosting-and-compliance.md). Contract-level API description: [api-contracts.md](api-contracts.md). No project IDs, regions in client code, or URLs are defined.
 
 ## 7. Cross-cutting policies
 
@@ -263,11 +263,11 @@ Next.js BFF + API on Vercel Functions pinned to `hnd1` (Tokyo); Vercel-managed P
 | Document selection | Picker behind adapter (STUB) | Picker behind adapter (STUB) | Browser file input behind adapter (PLANNED; CI gate to be extended) |
 | Crash/telemetry | Not configured | Not configured | Not configured; no third-party scripts |
 | Offline cache | Off by default | Off by default | No persistent sensitive cache; no service-worker caching of authenticated responses |
-| Distribution | TestFlight / App Store | Play internal / Play | Vercel (Functions in `hnd1`), [ADR-0011](../adr/0011-hosting-vercel-neon.md) |
+| Distribution | TestFlight / App Store | Play internal / Play | [Hosting on hold](../adr/0013-hosting-hold.md) |
 
 ## 9. Open questions
 
 1. Does the official IdP support a web redirect flow for relying parties, and with which assurance? (UNCONFIRMED; owner/legal to confirm from official docs.)
 2. ~~Web clinical upload in MVP?~~ **Decided 2026-10-17: yes**, fail closed until security review.
-3. ~~Hosting?~~ **Decided 2026-10-17: Vercel + Neon** ([ADR-0011](../adr/0011-hosting-vercel-neon.md)). Open: master-key custody, object-storage vendor confirmation, Japan-resident database, malware scanner vendor, legal gates ([hosting-and-compliance](hosting-and-compliance.md)).
+3. [Hosting is open](../adr/0013-hosting-hold.md). Record the provider, database and backup regions, master-key custody, storage and scanner vendors, and [review gates](hosting-and-compliance.md).
 4. Web auth method: official IdP web flow if free and supported, else passkeys, else email OTP ([ADR-0010](../adr/0010-web-auth-strategy.md)); IdP web support UNCONFIRMED.
