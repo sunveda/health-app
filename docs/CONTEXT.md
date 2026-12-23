@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [Offline review access #120](https://github.com/sunveda/health-app/pull/120) brings [the S8 exercise](clinical-baseline.md#run-the-offline-acceptance-exercise) from #67 alongside the Japanese walkthrough. Run `--rescan` to compare previous and fresh viewing permissions after a simulated restore. No file or account service is connected.
+
 - [Local iOS verification #119](https://github.com/sunveda/health-app/pull/119) checks the committed app on a temporary iPhone when a hosted Mac is unavailable. [Run the checks](development.md#ios-macos) for all 25 required cases and both build configurations. Hosted results remain separate.
 - [Offline document recovery #118](https://github.com/sunveda/health-app/pull/118) combines the [transfer and restore exercises](clinical-baseline.md#rehearse-retention-expiry-and-recovery-from-an-older-backup) from #86 and #87. Replay an old viewing permission after deletion, expiry and backup recovery. S8 remains a draft and real document access stays disabled.
 
@@ -143,6 +145,8 @@ Repo: https://github.com/sunveda/health-app
 - [PR #52](https://github.com/sunveda/health-app/pull/52) extends the [S9 fixture preview](expense-preview.md) to identify each contributing, excluded, zero-net or unresolved synthetic expense line. The offline command and draft detail schema share executable cases.
 
 - [PR #46](https://github.com/sunveda/health-app/pull/46) drafts [S9 preview and export confirmation](expense-preview.md). It covers provisional subtotals, stale previews and duplicate delivery. Product question Q7 leaves the destination open.
+
+- [PR #67](https://github.com/sunveda/health-app/pull/67) makes the seven [S8 clinical acceptance scenarios](clinical-baseline.md#run-the-offline-acceptance-exercise) executable with synthetic accounts and metadata. The local trace shows when a previously issued review handle closes during deletion and simulated restore.
 
 - [PR #45](https://github.com/sunveda/health-app/pull/45) drafts the [S8 document lifecycle and acceptance scenarios](clinical-baseline.md) for quarantine, owner review and deletion. Scan service, upload limits and retention are open.
 

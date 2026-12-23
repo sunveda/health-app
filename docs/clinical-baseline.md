@@ -67,6 +67,22 @@ Run these scenarios on iOS, Android and the planned web client when the correspo
 
 Product and security still need to choose allowed types, byte limits and the scan service. Product and legal still need to agree on retention for partial transfers, active documents and backups, and the wording shown during deletion. Record the decisions with the owner before enabling the adapters. [Product open questions](product-spec.md) · [Privacy baseline](privacy-baseline.md)
 
+### Run the offline acceptance exercise
+
+From the repository root, run either trace or the scenario suite.
+
+```sh
+python3 packages/domain/clinical_exercise.py
+python3 packages/domain/clinical_exercise.py --rescan
+python3 -m unittest discover -s packages/domain -p 'test_clinical_exercise.py' -v
+```
+
+The default trace follows one synthetic revision from a clean scan through deletion, a failed cleanup, a retry and a simulated restore from an older backup. Each JSON line reports the owner's visible status, whether the original review handle still works, and whether an object marker remains. At `cleanup_interrupted` and `restore_before_cleanup`, the marker is present and the handle is closed. The final retry clears the marker.
+
+Use `--rescan` to repeat the [previous viewing permission check](#try-a-previous-read-permission) for document A without deleting it. The backup represents the same revision waiting for a scan. Restoring it closes the previous permission, even in the same session. At `rescanned`, the sample is ready again but `oldHandleReadable` stays false. At `reopened`, only `freshHandleReadable` is true. This exercise excludes rejected, confirmed and removed revisions from this replay. The browser walkthrough also shows an unaffected document B.
+
+The suite exercises the seven scenarios above with two synthetic accounts. It also verifies the trace. The fixture runs in process memory with size markers, a logical clock and simulated scanner outcomes. It retains the deletion record outside the restored snapshot. That separation is an assumption for the production recovery design to validate. Provider scanning, storage recovery, measurable expiry and deletion guarantees, and client integration need their own acceptance evidence.
+
 ## NotConfigured posture
 
 `ClinicalDocumentPipeline.requestDocumentSelection` fails with not configured / unavailable and must not present a system picker or request permissions. `FileValidation.validate`, `QuarantineStore` writes and lists, `ReportUploadClient.upload`, and pipeline review/delete fail the same way.
