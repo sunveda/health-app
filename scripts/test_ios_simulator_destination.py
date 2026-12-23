@@ -38,7 +38,7 @@ class SimulatorStartupTests(unittest.TestCase):
         self.assertEqual(main(["--boot", "--minimum-ios", "17.0"]), 0)
         self.run_command.assert_called_once_with(
             ["xcrun", "simctl", "bootstatus", "chosen", "-b"],
-            check=True, stdout=self.stderr, timeout=180,
+            check=True, stdout=self.stderr, timeout=360,
         )
         self.assertIn("Migrating simulator data", self.stderr.getvalue())
         self.assertEqual(self.stdout.getvalue(), "platform=iOS Simulator,id=chosen\n")
@@ -57,7 +57,7 @@ class SimulatorStartupTests(unittest.TestCase):
     def test_failure_or_timeout_never_hands_a_destination_to_xcode(self) -> None:
         for error, message in [
             (subprocess.CalledProcessError(1, "simctl"), "startup failed"),
-            (subprocess.TimeoutExpired("simctl", 180), "180 seconds"),
+            (subprocess.TimeoutExpired("simctl", 360), "360 seconds"),
             (FileNotFoundError("xcrun"), "startup failed"),
         ]:
             with self.subTest(error=error):

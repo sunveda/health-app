@@ -6,29 +6,32 @@ import zlib
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-CATALOG = Path(__file__).resolve().parents[1] / "packages/domain/native-samples/expense-review-samples.json"
+from release_samples import CATALOG, check_contents, sample_markers
+
 APK_FILES = {"AndroidManifest.xml", "classes.dex"}
 BUNDLE_FILES = {"BundleConfig.pb", "base/manifest/AndroidManifest.xml", "base/dex/classes.dex"}
 
 
 def verify_package(path: Path, required: set[str], catalog: bytes) -> None:
-    if not catalog:
-        raise ValueError("Missing reference catalog")
+    markers = sample_markers(catalog)
     with ZipFile(path) as archive:
         found = set()
         for entry in archive.infolist():
             name = entry.filename
             if name.replace("\\", "/").rsplit("/", 1)[-1].casefold() == CATALOG.name:
                 raise ValueError("Debug catalog filename found")
-            if entry.is_dir():
-                continue
+            if entry.is_dir() and entry.file_size:
+                raise ValueError("Unexpected directory contents")
             if name in required:
                 if name in found or not entry.file_size:
                     raise ValueError("Empty or repeated application component")
                 found.add(name)
             if entry.file_size == len(catalog) and archive.read(entry) == catalog:
                 raise ValueError("Debug catalog contents found")
-        if found != required or archive.testzip() is not None:
+            # Reading each member through EOF also verifies its ZIP checksum.
+            with archive.open(entry) as source:
+                check_contents(source, markers)
+        if found != required:
             raise ValueError("Incomplete or damaged package")
 
 

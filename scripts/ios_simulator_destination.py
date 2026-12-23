@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+BOOT_TIMEOUT_SECONDS = 360
 DEVICE_TYPE_PREFIX = "com.apple.CoreSimulator.SimDeviceType."
 IOS_RUNTIME_PREFIX = "com.apple.CoreSimulator.SimRuntime.iOS-"
 VERSION = re.compile(r"([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?")
@@ -109,10 +110,10 @@ def main(argv: list[str] | None = None) -> int:
             # stdout is consumed by xcodebuild as a single destination string.
             subprocess.run(
                 ["xcrun", "simctl", "bootstatus", udid, "-b"],
-                check=True, stdout=sys.stderr, timeout=180,
+                check=True, stdout=sys.stderr, timeout=BOOT_TIMEOUT_SECONDS,
             )
         except subprocess.TimeoutExpired:
-            parser.error("Simulator did not finish booting within 180 seconds.")
+            parser.error(f"Simulator did not finish booting within {BOOT_TIMEOUT_SECONDS} seconds.")
         except (OSError, subprocess.CalledProcessError) as error:
             parser.error(f"Simulator startup failed. {error}")
     print(destination_specifier(udid))

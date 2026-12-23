@@ -79,7 +79,7 @@ xcodebuild -project HealthApp.xcodeproj -scheme HealthApp -sdk iphonesimulator \
   -destination "${DESTINATION}" CODE_SIGNING_ALLOWED=NO test
 ```
 
-Use `--boot` to wait up to three minutes for the selected iPhone to finish starting, including any first-run data migration. The helper prints the destination only after startup succeeds. A timeout or simulator error stops CI in the preparation step, before Xcode expects a result bundle. Check that step's diagnostics and the installed runtimes if it fails. Running the helper without `--boot` only selects a destination. A saved device inventory cannot be used to start a simulator.
+Use `--boot` to wait up to six minutes for the selected iPhone to finish starting, including any first-run data migration. The helper prints the destination only after startup succeeds. A timeout or simulator error stops CI in the preparation step, before Xcode expects a result bundle. Check that step's diagnostics and the installed runtimes if it fails. Running the helper without `--boot` only selects a destination. A saved device inventory cannot be used to start a simulator.
 
 The simulator helper chooses an available iPhone on an iOS runtime. It prefers the iPhone 15 model even if someone renamed the simulator. Older inventories without a device type use the display name. In GitHub Actions, the iOS job writes an Xcode result bundle and reads it with `xcresulttool`. After simulator testing, CI compares the expense catalog in the built Debug app byte for byte with `packages/domain/native-samples/expense-review-samples.json`. A missing or changed packaged file fails the job. The run summary shows passed, failed and skipped counts. The summary also lists passing cases for `HealthAppTests` and `HealthAppUITests`. The job requires a successful build, zero reported failures and at least one passing case in each of the two bundles. The workflow requires nine named unit cases covering composition, secure storage, purpose declarations, log redaction, telemetry and write restrictions, consent, wellness and clinical restrictions, and the packaged expense confirmation flow. The UI bundle must pass the four wellness cases and three expense walkthroughs, including year selection. A case in the wrong bundle cannot satisfy a requirement. When renaming a test, update the corresponding identifier in `.github/workflows/native-ci.yml` and check the Xcode test tree. The blocked expense walkthrough checks the Japanese status, amount and line details for an empty case, an unresolved zero and a positive provisional subtotal. All three must withhold acknowledgement and preview. The ready expense case checks that review shows the excluded category, then acknowledges, cancels and reopens the preview. It verifies the ¥20,000 total and the included line and checks that the excluded line is absent before dismissal. The run summary names any missing or skipped case. A missing or unreadable result bundle fails the check.
 
@@ -104,6 +104,8 @@ Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storag
 
 ## 3. CI jobs
 
+The first iOS attempt and all pushes to `main` use `macos-15` on Apple silicon. A pull request rerun requests `macos-15-intel` to use a different queue when the first runner is unavailable. Check the runner label in the job log when investigating a failure. Both run the same tests and build the unsigned iPhoneOS Release app. A local simulator result cannot replace a missing GitHub check.
+
 **BUILT — Native CI.** Both debug apps must include the shared `expense-review-samples.json` exactly. The unsigned Android release APK, all modules in the unsigned Android App Bundle and the unsigned iOS device Release app must omit it. CI checks that each release contains an application before inspecting its resources. The separate iPhone simulator test step still requires an available simulator and passing tests.
 
 `Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build, the full Chromium browser suite and the offline wellness and synthetic expense walkthroughs in WebKit using the iPhone 13 profile. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
@@ -120,7 +122,18 @@ python3 scripts/android_release_packages.py \
 python3 -m unittest discover -s scripts -p 'test_android_release_packages.py'
 ```
 
-The check looks for a nonempty application manifest and executable code in each archive, plus the bundle configuration in the AAB. It checks every module for the debug catalog by filename and for identical copies under a different name. It does not detect transformed sample data. No archive contents are extracted or posted to CI logs.
+The check looks for a nonempty application manifest and executable code in each archive, plus the bundle configuration in the AAB. It checks every module for the debug catalog by filename and for identical copies under a different name. It also streams decompressed entries through the same case ID check as iOS. A single known literal case ID in UTF-8 or either UTF-16 byte order blocks the release, even in DEX code or a renamed resource. No archive contents are written to disk or posted to CI logs. Inspect nested archives, transformed IDs and Play-generated split packages separately.
+
+### iOS release resources
+
+Set `IOS_APP` to the built `HealthApp.app` directory, including the app inside a local distribution archive when checking the signed build. Run these commands from the repository root.
+
+```bash
+python3 scripts/ios_release_resources.py "$IOS_APP"
+python3 -m unittest discover -s scripts -p 'test_ios_release_resources.py'
+```
+
+The check requires a nonempty Info.plist and executable. It walks nested resources, including extensions and localized bundles, and rejects the debug catalog name in any letter case or a byte-identical file under another name. The checker scans every regular file, including executables, for any current sample case ID in UTF-8 or either UTF-16 byte order. This catches reformatted JSON, individual cases and identifiers split across reads. It also rejects an invalid reference catalog, unreadable files or directories, symbolic links and special files. The current app uses regular files and directories only. Verify any new packaging requirements before accepting a layout change. No resource contents or paths appear in the result. Inspect compressed resources and transformed copies whose case IDs were removed, escaped or changed separately. Check metadata, entitlements and signatures separately.
 
 ### Release metadata
 
