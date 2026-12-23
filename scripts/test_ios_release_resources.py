@@ -1,3 +1,5 @@
+import gzip
+import io
 import json
 import os
 from pathlib import Path
@@ -6,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZipFile
 
 from ios_release_resources import verify_app
 from release_samples import CATALOG, READ_SIZE
@@ -29,6 +32,57 @@ class ReleaseResourcesTest(unittest.TestCase):
     def test_distinguishes_unrelated_file_of_same_length(self):
         (self.resources / "sample").write_bytes(b"X" * len(self.catalog))
         verify_app(self.app, self.catalog)
+
+    def test_inspects_compressed_resources_without_extracting_them(self):
+        target = self.resources / "renamed.dat"
+        label = json.loads(self.catalog)["cases"][0]["caseId"].encode()
+        for data in (b"safe", b"x" * (READ_SIZE - 4) + label):
+            nested = io.BytesIO()
+            with ZipFile(nested, "w", compression=ZIP_DEFLATED) as archive:
+                archive.writestr("ja/data.json", data)
+            target.write_bytes(gzip.compress(nested.getvalue()))
+            if data == b"safe":
+                verify_app(self.app, self.catalog)
+            else:
+                with self.assertRaises(ValueError):
+                    verify_app(self.app, self.catalog)
+            self.assertEqual(list(self.resources.iterdir()), [target])
+
+    def test_limits_are_shared_across_resources_and_stop_deep_nesting(self):
+        target = self.resources / "wrapped"
+        target.write_bytes(gzip.compress(b"a" * 300))
+        with patch("release_samples.MAX_ARCHIVE_BYTES", 500):
+            verify_app(self.app, self.catalog)
+            (self.resources / "another").write_bytes(gzip.compress(b"b" * 300))
+            with self.assertRaises(ValueError):
+                verify_app(self.app, self.catalog)
+        data = b"safe"
+        for _ in range(4):
+            data = gzip.compress(data)
+        target.write_bytes(data)
+        with self.assertRaises(ValueError):
+            verify_app(self.app, self.catalog)
+
+    def test_rejects_corrupt_members_and_too_many_entries(self):
+        target = self.resources / "localized.data"
+        with ZipFile(target, "w") as archive:
+            archive.writestr("one", b"unique-data")
+            archive.writestr("two", b"safe")
+        with patch("release_samples.MAX_ARCHIVE_ENTRIES", 1):
+            with self.assertRaises(ValueError):
+                verify_app(self.app, self.catalog)
+        target.write_bytes(target.read_bytes().replace(b"unique-data", b"broken-data"))
+        with self.assertRaises(ValueError):
+            verify_app(self.app, self.catalog)
+
+    def test_accepts_three_layers_and_rejects_unsupported_zip_compression(self):
+        target = self.resources / "data"
+        target.write_bytes(gzip.compress(gzip.compress(gzip.compress(b"unrelated"))))
+        verify_app(self.app, self.catalog)
+        with ZipFile(target, "w", compression=ZIP_BZIP2) as archive:
+            archive.writestr("data", b"unrelated")
+        with self.assertRaisesRegex(ValueError, "Unsupported archive member"):
+            verify_app(self.app, self.catalog)
 
     def test_nested_catalog_by_name_or_bytes(self):
         for name, data in [(CATALOG.name, b""), (CATALOG.name.upper(), b"changed"),

@@ -6,14 +6,14 @@ from pathlib import Path
 import stat
 import sys
 
-from release_samples import CATALOG, check_contents, sample_markers
+from release_samples import CATALOG, ReleaseScanner
 
 
 def verify_app(app: Path, catalog: bytes) -> None:
     if not catalog or not stat.S_ISDIR(app.lstat().st_mode):
         raise ValueError("Missing catalog or application directory")
 
-    markers = sample_markers(catalog)
+    scanner = ReleaseScanner(catalog)
     pending = [app]
     required = {app / "HealthApp", app / "Info.plist"}
     while pending:
@@ -31,7 +31,7 @@ def verify_app(app: Path, catalog: bytes) -> None:
                 if info.st_size == len(catalog) and entry.read_bytes() == catalog:
                     raise ValueError("Debug catalog contents found")
                 with entry.open("rb") as source:
-                    check_contents(source, markers)
+                    scanner.check(source)
             else:
                 raise ValueError("Unexpected file type")
     if required:

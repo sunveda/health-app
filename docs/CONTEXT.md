@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [Compressed release resources #114](https://github.com/sunveda/health-app/pull/114) extends the native checks to ZIP and gzip resources on both platforms. Unreadable archives and limit violations stop verification. Signed builds, other compression formats and transformed case IDs still need review.
+
 - [Native package checks #113](https://github.com/sunveda/health-app/pull/113) now share a streaming case ID check across iOS resources, Android APKs and every App Bundle module. Signed builds and transformed sample IDs still need manual review.
 
 - [iOS release resources #113](https://github.com/sunveda/health-app/pull/113) checks nested resources and executables for renamed or reformatted debug expense samples, including individual case IDs in UTF-8 and UTF-16. The same check can run locally on a signed app before distribution. After repeated [Mac runner capacity failures](https://github.com/sunveda/health-app/actions/runs/51372213527), pull requests start on Apple silicon and request Intel on reruns. The [cold start on Intel](https://github.com/sunveda/health-app/actions/runs/51385003012) exceeded three minutes. The startup limit is now six minutes.

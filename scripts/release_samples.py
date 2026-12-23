@@ -1,12 +1,21 @@
 """Check native release resources for literal case IDs from the synthetic debug catalog."""
 
+import gzip
+import io
 import json
 from pathlib import Path
 import re
 from typing import BinaryIO
+from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
+import zlib
 
 CATALOG = Path(__file__).resolve().parents[1] / "packages/domain/native-samples/expense-review-samples.json"
 READ_SIZE = 256 * 1024
+MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+MAX_ARCHIVE_ENTRIES = 4096
+MAX_ARCHIVE_DEPTH = 3
+ZIP_HEADERS = (b"PK\x03\x04", b"PK\x05\x06")
+GZIP_HEADER = b"\x1f\x8b"
 
 
 def sample_markers(catalog: bytes) -> tuple[bytes, ...]:
@@ -24,12 +33,59 @@ def sample_markers(catalog: bytes) -> tuple[bytes, ...]:
     return tuple(markers)
 
 
-def check_contents(source: BinaryIO, markers: tuple[bytes, ...]) -> None:
-    # Retain enough bytes to detect a case ID crossing any read boundary.
-    overlap = max(map(len, markers)) - 1
-    tail = b""
-    while chunk := source.read(READ_SIZE):
-        block = tail + chunk
-        if any(marker in block for marker in markers):
-            raise ValueError("Debug catalog case found")
-        tail = block[-overlap:]
+class ReleaseScanner:
+    """Scan one package, sharing the nested resource limits across all its files."""
+
+    def __init__(self, catalog: bytes):
+        self.markers = sample_markers(catalog)
+        self.overlap = max(map(len, self.markers)) - 1
+        self.remaining = MAX_ARCHIVE_BYTES
+        self.entries = MAX_ARCHIVE_ENTRIES
+
+    def check(self, source: BinaryIO) -> None:
+        try:
+            self._scan(source, 0)
+        except (BadZipFile, OSError, EOFError, RuntimeError, zlib.error) as exc:
+            raise ValueError("Unreadable release resource") from exc
+
+    def _scan(self, source: BinaryIO, depth: int) -> None:
+        chunk = source.read(READ_SIZE)
+        is_zip = chunk.startswith(ZIP_HEADERS)
+        compressed = is_zip or chunk.startswith(GZIP_HEADER)
+        if compressed and depth >= MAX_ARCHIVE_DEPTH:
+            raise ValueError("Archive nesting limit exceeded")
+        # Keep ordinary resources streaming. Only recognized archives need replay.
+        buffer = io.BytesIO() if compressed else None
+        tail = b""
+        while chunk:
+            if depth or compressed:
+                self.remaining -= len(chunk)
+                if self.remaining < 0:
+                    raise ValueError("Archive byte limit exceeded")
+            block = tail + chunk
+            if any(marker in block for marker in self.markers):
+                raise ValueError("Debug catalog case found")
+            tail = block[-self.overlap:]
+            if buffer is not None:
+                buffer.write(chunk)
+            chunk = source.read(READ_SIZE)
+        if buffer is None:
+            return
+        buffer.seek(0)
+        if not is_zip:
+            with gzip.GzipFile(fileobj=buffer, mode="rb") as decoded:
+                self._scan(decoded, depth + 1)
+            return
+        with ZipFile(buffer) as archive:
+            self.entries -= len(archive.infolist())
+            if self.entries < 0:
+                raise ValueError("Archive entry limit exceeded")
+            for entry in archive.infolist():
+                if entry.filename.replace("\\", "/").rsplit("/", 1)[-1].casefold() == CATALOG.name:
+                    raise ValueError("Debug catalog filename found")
+                if entry.compress_type not in (ZIP_STORED, ZIP_DEFLATED) or entry.flag_bits & 1:
+                    raise ValueError("Unsupported archive member")
+                if entry.file_size > self.remaining or (entry.is_dir() and entry.file_size):
+                    raise ValueError("Unexpected archive member size")
+                with archive.open(entry) as member:
+                    self._scan(member, depth + 1)
