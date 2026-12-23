@@ -10,7 +10,7 @@ Docs-first mode applies ([ADR-0005](adr/0005-docs-first.md)): no feature coding 
 |---|---|
 | Python | Python 3 (CI uses `python3` on ubuntu-latest). Portal schema tests use the isolated dependencies in `packages/contracts/requirements.txt`. Other Python checks use the standard library. |
 | iOS | macOS, Xcode 15+, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); iOS 17.0 deployment target, Swift 5.9 |
-| Android | JDK 17 (Temurin in CI), Android SDK (compile/target 35, min 26), Gradle 8.10, AGP 8.7.3, Kotlin 2.0.21 |
+| Android | JDK 17 (Temurin in CI), Android SDK (compile/target 37, min 26), Gradle wrapper 9.7.1, AGP 9.4.0, Compose compiler plugin 2.4.10 |
 | Workspace | pnpm 10.12.1 (`packageManager`), Node for workspace tooling (Prettier ^3.6, TypeScript ^5.9 dev deps) |
 | Local web client | Node LTS + pnpm; Next.js per [ADR-0008](adr/0008-web-client-stack.md) (Accepted); [hosting on hold](adr/0013-hosting-hold.md) |
 
@@ -60,10 +60,13 @@ python3 -m venv "$portal_env"
 
 ```bash
 cd apps/android
-gradle --no-daemon test assembleDebug
+./gradlew --no-daemon test assembleDebug
+python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUnitTest
 ```
 
-(CI uses Gradle 8.10; no wrapper is checked in. Android Studio sync also works.)
+Use the checked-in wrapper. CI checks the Gradle JUnit XML for all 27 named debug cases. It rejects missing or duplicate cases, skips, failures and inconsistent totals. Update the required names and helper tests together when intentionally renaming a case. The Compose walkthroughs use Robolectric with SDK 35. Device checks remain separate.
+
+From the repository root, test the report checker with `python3 -m unittest discover -s scripts -t scripts -p 'test_android_*.py'` without an Android SDK.
 
 ### iOS (macOS)
 

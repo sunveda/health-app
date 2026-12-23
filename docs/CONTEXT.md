@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-23)
 
+- [Android test verification #107](https://github.com/sunveda/health-app/pull/107) checks all 27 existing debug cases by class and method, including the Compose expense and wellness walkthroughs.
+
 - [iOS test verification #106](https://github.com/sunveda/health-app/pull/106) requires nine named unit checks for privacy, disabled integrations and expense confirmation alongside the seven UI cases.
 
 - [Hosting update #105](https://github.com/sunveda/health-app/pull/105) retires the planned Vercel deployment. No replacement provider or region is selected. Keep tests synthetic and identity and clinical uploads disabled.
