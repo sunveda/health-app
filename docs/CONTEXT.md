@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-23)
 
+- [Release metadata #109](https://github.com/sunveda/health-app/pull/109) checks the Android APK manifest and iPhoneOS app plist against the current privacy baseline. Signed entitlements and Play splits still need separate verification.
+
 - [Release packaging #108](https://github.com/sunveda/health-app/pull/108) excludes the synthetic expense catalog from iOS Release. Native CI checks both unsigned release packages and keeps the debug catalog comparisons.
 
 - [Android test verification #107](https://github.com/sunveda/health-app/pull/107) checks all 27 existing debug cases by class and method, including the Compose expense and wellness walkthroughs.

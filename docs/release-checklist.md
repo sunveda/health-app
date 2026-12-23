@@ -53,6 +53,9 @@ Complete before promoting an App Bundle. Play Console ownership is TBD with the 
 
 **BUILT.** Native CI checks both debug packages against the synthetic expense catalog and verifies its absence in unsigned release builds. Before distribution, repeat the check on the final signed artifacts.
 
+**Unsigned metadata checks.** Native CI requires the expected app ID in the Android release APK and iPhoneOS app. The Android manifest must disable backups and debugging and rejects requests for Health Connect, body sensors, activity recognition, NFC, biometrics, camera, audio recording and media access. The iOS app must omit privacy usage prompts and sign-in URL handlers while those integrations are on hold. [How to rerun the checks](development.md#release-metadata).
+
+- [ ] Recheck the final signed artifacts, including iOS entitlements, Android split manifests and distribution profiles. The unsigned checks cannot verify these.
 - [ ] Inspect the signed iOS app bundle for `expense-review-samples.json`. Block distribution if present.
 - [ ] Inspect the signed Android App Bundle across all modules for `expense-review-samples.json`. Block distribution if present.
 

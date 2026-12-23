@@ -106,6 +106,20 @@ Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storag
 
 `Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build, the full Chromium browser suite and the offline wellness and synthetic expense walkthroughs in WebKit using the iPhone 13 profile. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
 
+### Release metadata
+
+Use the packaged app with the same paths as Native CI. From the repository root, run the following with the Android SDK command-line tools on PATH and `IOS_APP` pointing to the unsigned iPhoneOS Release app.
+
+```bash
+set -o pipefail
+apkanalyzer manifest print apps/android/app/build/outputs/apk/release/app-release-unsigned.apk |
+  python3 scripts/release_metadata.py android
+python3 scripts/release_metadata.py ios < "$IOS_APP/Info.plist"
+python3 -m unittest discover -s scripts -p 'test_release_metadata.py'
+```
+
+Inspect the merged Android manifest for backup, debugging and permission changes, including permissions added by dependencies. The iOS check reads the built plist, including binary plists. Neither command prints the manifest or plist. If a check fails, inspect the local artifact and trace the declaration to its source before changing the baseline. No signing credentials or patient data are needed.
+
 ## 4. Forbidden-pattern gates
 
 `scripts/check-forbidden-patterns.py` scans tracked files and fails on:
