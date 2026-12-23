@@ -61,6 +61,8 @@ On iOS and Android, select **要確認の明細のみ表示** in a case with bot
 
 Open the [receipt recovery storyboard](prototypes/expense-recovery.html) in a browser from a local checkout. It uses the documented 2024 consultation above and a fictional destination. No data leaves the page. Choose **内容を確認しました** to review the proposed action, then **キャンセル** to return or **送信を試す** to simulate it.
 
+Under **通信のシナリオ**, compare the three choices without opening a menu. At 320 CSS pixels and 200% text size, each full label should wrap within the screen. Use arrow keys to change the selection. Focus should stay on the new option and any previous confirmation should disappear.
+
 | Scenario | What to check |
 | --- | --- |
 | 受付後に応答が届かない | Select **受付状況を照会**. The first lookup fails. Select **もう一度照会** to recover receipt DEMO-001. The counter still shows one send. |
