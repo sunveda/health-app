@@ -3,7 +3,7 @@
 
 Among compatible runtimes, prefer the iPhone 15 model, then the newest iPhone runtime. Use
 CoreSimulator device types when present and display names for older inventories.
-Print the selected UDID for xcodebuild test.
+Optionally wait for startup before printing the destination for xcodebuild test.
 """
 
 from __future__ import annotations
@@ -85,7 +85,9 @@ def load_simctl_devices() -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--boot", action="store_true", help="Wait for the selected iPhone to boot.")
+    mode.add_argument(
         "--devices-json",
         help="Path to a simctl-style devices JSON file (for tests). Default: call simctl.",
     )
@@ -102,6 +104,17 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as error:
         parser.error(str(error))
     print(f"Resolved iOS simulator {name} ({runtime_id}) -> {udid}", file=sys.stderr)
+    if args.boot:
+        try:
+            # stdout is consumed by xcodebuild as a single destination string.
+            subprocess.run(
+                ["xcrun", "simctl", "bootstatus", udid, "-b"],
+                check=True, stdout=sys.stderr, timeout=180,
+            )
+        except subprocess.TimeoutExpired:
+            parser.error("Simulator did not finish booting within 180 seconds.")
+        except (OSError, subprocess.CalledProcessError) as error:
+            parser.error(f"Simulator startup failed. {error}")
     print(destination_specifier(udid))
     return 0
 

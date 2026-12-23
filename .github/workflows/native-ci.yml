@@ -137,23 +137,29 @@ jobs:
         shell: bash
         run: xcodegen generate --spec project.yml
 
-      - name: Build and test iOS app
-        id: simulator
+      - name: Prepare iOS simulator
         shell: bash
         run: |
           set -euo pipefail
           # Prefer iPhone 15; fall back to another available iPhone by UDID.
           # Do not use generic/platform=iOS Simulator — that cannot run tests.
           MINIMUM_IOS="$(ruby -ryaml -e 'puts YAML.load_file("project.yml").fetch("targets").fetch("HealthApp").fetch("deploymentTarget")')"
-          DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py --minimum-ios "$MINIMUM_IOS")"
-          echo "Using xcodebuild destination: ${DESTINATION}"
+          DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py --minimum-ios "$MINIMUM_IOS" --boot)"
+          echo "IOS_DESTINATION=$DESTINATION" >> "$GITHUB_ENV"
+
+      - name: Build and test iOS app
+        id: simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Using xcodebuild destination: ${IOS_DESTINATION}"
           xcodebuild \
             -project HealthApp.xcodeproj \
             -scheme HealthApp \
             -configuration Debug \
             -sdk iphonesimulator \
             -derivedDataPath "$RUNNER_TEMP/HealthApp-derived" \
-            -destination "${DESTINATION}" \
+            -destination "${IOS_DESTINATION}" \
             -resultBundlePath "$RUNNER_TEMP/HealthApp.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
             test

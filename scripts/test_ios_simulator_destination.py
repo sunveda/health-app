@@ -2,13 +2,73 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from io import StringIO
+import subprocess
 import unittest
+from unittest.mock import patch
 
-from ios_simulator_destination import destination_specifier, select_udid
+from ios_simulator_destination import destination_specifier, main, select_udid
 
 
 def payload(devices: dict) -> dict:
     return {"devices": devices}
+
+
+class SimulatorStartupTests(unittest.TestCase):
+    def setUp(self) -> None:
+        inventory = payload({"com.apple.CoreSimulator.SimRuntime.iOS-18-1": [
+            {"name": "iPhone 15", "udid": "chosen"},
+            {"name": "iPhone 14", "udid": "other"},
+        ]})
+        self.stdout, self.stderr = StringIO(), StringIO()
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(redirect_stdout(self.stdout))
+        stack.enter_context(redirect_stderr(self.stderr))
+        stack.enter_context(patch("ios_simulator_destination.load_simctl_devices", return_value=inventory))
+        self.run_command = stack.enter_context(patch("ios_simulator_destination.subprocess.run"))
+
+    def test_boot_finishes_before_destination_is_emitted(self) -> None:
+        def simulate_progress(*args, **kwargs):
+            self.assertEqual(self.stdout.getvalue(), "")
+            print("Migrating simulator data", file=kwargs["stdout"])
+
+        self.run_command.side_effect = simulate_progress
+        self.assertEqual(main(["--boot", "--minimum-ios", "17.0"]), 0)
+        self.run_command.assert_called_once_with(
+            ["xcrun", "simctl", "bootstatus", "chosen", "-b"],
+            check=True, stdout=self.stderr, timeout=180,
+        )
+        self.assertIn("Migrating simulator data", self.stderr.getvalue())
+        self.assertEqual(self.stdout.getvalue(), "platform=iOS Simulator,id=chosen\n")
+
+    def test_default_is_selection_only(self) -> None:
+        self.assertEqual(main([]), 0)
+        self.run_command.assert_not_called()
+        self.assertEqual(self.stdout.getvalue(), "platform=iOS Simulator,id=chosen\n")
+
+    def test_rejects_boot_from_a_saved_inventory(self) -> None:
+        with self.assertRaises(SystemExit):
+            main(["--devices-json", "sample.json", "--boot"])
+        self.run_command.assert_not_called()
+        self.assertEqual(self.stdout.getvalue(), "")
+
+    def test_failure_or_timeout_never_hands_a_destination_to_xcode(self) -> None:
+        for error, message in [
+            (subprocess.CalledProcessError(1, "simctl"), "startup failed"),
+            (subprocess.TimeoutExpired("simctl", 180), "180 seconds"),
+            (FileNotFoundError("xcrun"), "startup failed"),
+        ]:
+            with self.subTest(error=error):
+                self.stderr.seek(0)
+                self.stderr.truncate()
+                self.run_command.side_effect = error
+                with self.assertRaises(SystemExit) as failure:
+                    main(["--boot"])
+                self.assertEqual(failure.exception.code, 2)
+                self.assertIn(message, self.stderr.getvalue())
+                self.assertEqual(self.stdout.getvalue(), "")
 
 
 class SimulatorDestinationTests(unittest.TestCase):

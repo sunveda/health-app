@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-23)
 
+- [Simulator startup #110](https://github.com/sunveda/health-app/pull/110) waits for the selected iPhone to finish booting before tests. A startup failure stops the job before Xcode runs. All required walkthroughs still run once.
+
 - [Release metadata #109](https://github.com/sunveda/health-app/pull/109) checks the Android APK manifest and iPhoneOS app plist against the current privacy baseline. Signed entitlements and Play splits still need separate verification.
 
 - [Release packaging #108](https://github.com/sunveda/health-app/pull/108) excludes the synthetic expense catalog from iOS Release. Native CI checks both unsigned release packages and keeps the debug catalog comparisons.
