@@ -138,6 +138,15 @@ jobs:
           xcrun xcresulttool get test-results tests --path "$bundle" > "$tree"
           xcrun xcresulttool get test-results summary --path "$bundle" |
             python3 ../../scripts/ios_test_summary.py --test-tree "$tree" \
+              --require-unit-case 'ExpenseReviewTests/testPackagedSamplesRequireTwoActionsAndRetainOnlyIncludedLines()' \
+              --require-unit-case 'HealthAppTests/testCompositionRootWiresNotConfiguredAdapters()' \
+              --require-unit-case 'HealthAppTests/testSecureStoreStubsDistinguishLanesAndRejectReads()' \
+              --require-unit-case 'HealthAppTests/testPurposeRegistryCoversEveryDataCategoryOnce()' \
+              --require-unit-case 'HealthAppTests/testLogRedactionNeverInterpolatesSensitiveValues()' \
+              --require-unit-case 'HealthAppTests/testNotConfiguredPrivacyAdaptersRejectWritesAndDenyTelemetry()' \
+              --require-unit-case 'HealthAppTests/testInMemoryConsentStoreRecordsGrantedAndDeniedWithoutPayloads()' \
+              --require-unit-case 'HealthAppTests/testNotConfiguredWellnessAdaptersRejectReadsAndKeepEmptyScopes()' \
+              --require-unit-case 'HealthAppTests/testNotConfiguredClinicalAdaptersRejectPipelineWork()' \
               --require-ui-case 'ExpenseWalkthroughTests/testYearSelectionKeepsOnlyTheSelectedSamplesAndSurvivesReturning()' \
               --require-ui-case 'ExpenseWalkthroughTests/testEmptyAndProvisionalSamplesKeepPreviewUnavailable()' \
               --require-ui-case 'ExpenseWalkthroughTests/testReadySampleCanCancelOpenAndDismissPreview()' \

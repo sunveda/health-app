@@ -75,6 +75,36 @@ class TestTargetResults(unittest.TestCase):
                 self.assertFalse(report_targets(tree, output, required))
                 self.assertIn(f"{required[1]}: did not pass.", output.getvalue())
 
+    def test_unit_safeguards_must_pass_in_the_unit_bundle_even_when_ui_matches(self):
+        unit = self.bundle("Unit test bundle", "HealthAppTests", ["Passed", "Passed"])
+        ui = self.bundle("UI test bundle", "HealthAppUITests", ["Passed"])
+        required = ["ExpenseReviewTests/testPackaged()", "HealthAppTests/testPrivacy()"]
+        first, second = unit["children"][0]["children"]
+        first["nodeIdentifier"], second["nodeIdentifier"] = required
+        ui["children"][0]["children"][0]["nodeIdentifier"] = required[1]
+        tree = {"testNodes": [unit, ui]}
+        self.assertTrue(report_targets(tree, io.StringIO(), required_unit_cases=required))
+        for change in [{"result": "Skipped"}, {"result": "Failed"}, {"nodeType": "Test Case Run"},
+                       {"nodeIdentifier": None}, {"nodeIdentifier": required[0]}]:
+            with self.subTest(change=change):
+                changed = {**second, **change, "failureText": "private fixture"}
+                unit["children"][0]["children"] = [first, changed]
+                output = io.StringIO()
+                self.assertFalse(report_targets(tree, output, required_unit_cases=required))
+                self.assertIn(f"{required[1]}: did not pass.", output.getvalue())
+                self.assertNotIn("private fixture", output.getvalue())
+
+    def test_identical_identifiers_are_checked_separately_in_each_bundle(self):
+        unit = self.bundle("Unit test bundle", "HealthAppTests", ["Passed"])
+        ui = self.bundle("UI test bundle", "HealthAppUITests", ["Passed"])
+        tree = {"testNodes": [unit, ui]}
+        shared = "SampleTests/testRead()"
+        for bundle in [unit, ui]:
+            bundle["children"][0]["children"][0]["nodeIdentifier"] = shared
+        self.assertTrue(report_targets(tree, io.StringIO(), [shared], [shared]))
+        ui["children"][0]["children"][0]["nodeIdentifier"] = "Different/testRead()"
+        self.assertFalse(report_targets(tree, io.StringIO(), [shared], [shared]))
+
     def test_rejects_unreadable_tree(self):
         for tree in [{}, {"testNodes": [None]}, {"testNodes": [{"children": None}]}]:
             with self.subTest(tree=tree), self.assertRaises(ValueError):
