@@ -6,14 +6,14 @@ import zlib
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from release_samples import CATALOG, check_contents, sample_markers
+from release_samples import CATALOG, ReleaseScanner
 
 APK_FILES = {"AndroidManifest.xml", "classes.dex"}
 BUNDLE_FILES = {"BundleConfig.pb", "base/manifest/AndroidManifest.xml", "base/dex/classes.dex"}
 
 
 def verify_package(path: Path, required: set[str], catalog: bytes) -> None:
-    markers = sample_markers(catalog)
+    scanner = ReleaseScanner(catalog)
     with ZipFile(path) as archive:
         found = set()
         for entry in archive.infolist():
@@ -30,7 +30,7 @@ def verify_package(path: Path, required: set[str], catalog: bytes) -> None:
                 raise ValueError("Debug catalog contents found")
             # Reading each member through EOF also verifies its ZIP checksum.
             with archive.open(entry) as source:
-                check_contents(source, markers)
+                scanner.check(source)
         if found != required:
             raise ValueError("Incomplete or damaged package")
 

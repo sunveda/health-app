@@ -1,3 +1,5 @@
+import gzip
+import io
 import json
 import subprocess
 import sys
@@ -42,6 +44,30 @@ class ReleasePackagesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertNotIn(b"synthetic-marker", result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_reads_renamed_zip_and_gzip_members_inside_apk_and_optional_bundle_module(self):
+        label = json.loads(self.catalog)["cases"][-1]["caseId"].encode("utf-16-be")
+        for path, names, member in ((self.apk, APK_FILES, "assets/renamed.bin"),
+                                    (self.bundle, BUNDLE_FILES, "extra/assets/renamed.bin")):
+            for filename, data in (("docs/ok", b"safe"), ("docs/debug", label),
+                                   ("docs/" + CATALOG.name.upper(), b"changed")):
+                nested = io.BytesIO()
+                self.write(nested, (), [(filename, gzip.compress(data))])
+                self.write(path, names, [(member, nested.getvalue())])
+                if filename == "docs/ok":
+                    verify_package(path, names, self.catalog)
+                else:
+                    with self.assertRaises(ValueError):
+                        verify_package(path, names, self.catalog)
+
+    def test_corrupt_nested_resource_fails_without_disclosing_names(self):
+        self.write(self.bundle, BUNDLE_FILES)
+        for data in (b"PK\x03\x04broken", gzip.compress(b"content")[:-3]):
+            self.write(self.apk, APK_FILES, [("assets/private-name", data)])
+            result = self.run_check()
+            self.assertEqual(result.returncode, 1)
+            self.assertNotIn(b"private-name", result.stderr)
+            self.assertNotIn(b"Traceback", result.stderr)
 
     def test_rejects_missing_empty_and_duplicate_required_files(self):
         for path, names in ((self.apk, APK_FILES), (self.bundle, BUNDLE_FILES)):

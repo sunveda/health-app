@@ -122,7 +122,7 @@ python3 scripts/android_release_packages.py \
 python3 -m unittest discover -s scripts -p 'test_android_release_packages.py'
 ```
 
-The check looks for a nonempty application manifest and executable code in each archive, plus the bundle configuration in the AAB. It checks every module for the debug catalog by filename and for identical copies under a different name. It also streams decompressed entries through the same case ID check as iOS. A single known literal case ID in UTF-8 or either UTF-16 byte order blocks the release, even in DEX code or a renamed resource. No archive contents are written to disk or posted to CI logs. Inspect nested archives, transformed IDs and Play-generated split packages separately.
+The check looks for a nonempty application manifest and executable code in each archive, plus the bundle configuration in the AAB. It checks every module for the debug catalog by filename and for identical copies under a different name. It also streams decompressed entries through the same case ID check as iOS. A single known literal case ID in UTF-8 or either UTF-16 byte order blocks the release, even in DEX code or a renamed resource. No archive contents are written to disk or posted to CI logs. See [compressed resources](#compressed-resources) for the nested checks. Inspect transformed IDs and Play-generated split packages separately.
 
 ### iOS release resources
 
@@ -133,7 +133,13 @@ python3 scripts/ios_release_resources.py "$IOS_APP"
 python3 -m unittest discover -s scripts -p 'test_ios_release_resources.py'
 ```
 
-The check requires a nonempty Info.plist and executable. It walks nested resources, including extensions and localized bundles, and rejects the debug catalog name in any letter case or a byte-identical file under another name. The checker scans every regular file, including executables, for any current sample case ID in UTF-8 or either UTF-16 byte order. This catches reformatted JSON, individual cases and identifiers split across reads. It also rejects an invalid reference catalog, unreadable files or directories, symbolic links and special files. The current app uses regular files and directories only. Verify any new packaging requirements before accepting a layout change. No resource contents or paths appear in the result. Inspect compressed resources and transformed copies whose case IDs were removed, escaped or changed separately. Check metadata, entitlements and signatures separately.
+The check requires a nonempty Info.plist and executable. It walks nested resources, including extensions and localized bundles, and rejects the debug catalog name in any letter case or a byte-identical file under another name. The checker scans every regular file, including executables, for any current sample case ID in UTF-8 or either UTF-16 byte order. This catches reformatted JSON, individual cases and identifiers split across reads. It also rejects an invalid reference catalog, unreadable files or directories, symbolic links and special files. The current app uses regular files and directories only. Verify any new packaging requirements before accepting a layout change. No resource contents or paths appear in the result. See [compressed resources](#compressed-resources) for the nested checks. Inspect transformed copies whose case IDs were removed, escaped or changed separately. Check metadata, entitlements and signatures separately.
+
+### Compressed resources
+
+Both native checks recognize ZIP and gzip headers at the start of an individual resource, even after renaming. They inspect the expanded bytes for the same literal case IDs and check ZIP member names for the debug catalog. ZIP members must be stored or deflated and unencrypted. The checks read in memory without extracting files to disk.
+
+Each app, APK or App Bundle gets a separate budget of 64 MiB across nested containers and expanded content, 4,096 ZIP entries and three compression layers. The outer APK or App Bundle does not use a layer. A damaged recognized archive, unsupported ZIP member or exceeded limit stops verification. Inspect the resource locally before changing the limits. Review other formats, embedded archives with leading data, archive metadata and transformed identifiers separately.
 
 ### Release metadata
 
