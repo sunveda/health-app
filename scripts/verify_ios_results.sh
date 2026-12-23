@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Apply the same required test identifiers locally and in the hosted iOS job.
+set -euo pipefail
+bundle="${1:?Expected an Xcode result bundle path}"
+scripts="$(cd "$(dirname "$0")" && pwd)"
+tree="$(mktemp)"
+trap 'rm -f "$tree"' EXIT
+xcrun xcresulttool get test-results tests --path "$bundle" > "$tree"
+xcrun xcresulttool get test-results summary --path "$bundle" |
+  python3 "$scripts/ios_test_summary.py" --test-tree "$tree" \
+    --require-unit-case 'ExpenseReviewTests/testPackagedSamplesRequireTwoActionsAndRetainOnlyIncludedLines()' \
+    --require-unit-case 'HealthAppTests/testCompositionRootWiresNotConfiguredAdapters()' \
+    --require-unit-case 'HealthAppTests/testRootViewAcceptsCompositionRootDependencies()' \
+    --require-unit-case 'HealthAppTests/testDisplayLabelMapsAdapterStatuses()' \
+    --require-unit-case 'HealthAppTests/testPrivacyCopyPlaceholdersStayTodosWithoutLegalClaims()' \
+    --require-unit-case 'HealthAppTests/testWellnessContractMappingCoversStubAndLaterStates()' \
+    --require-unit-case 'HealthAppTests/testWellnessPresentationAndPermissionLabels()' \
+    --require-unit-case 'HealthAppTests/testWellnessCopyDoesNotClaimKitWiringOrCompletedStages()' \
+    --require-unit-case 'HealthAppTests/testClinicalSurfaceMappingCoversStubAndLaterStates()' \
+    --require-unit-case 'HealthAppTests/testClinicalPresentationAndSurfaceLabels()' \
+    --require-unit-case 'HealthAppTests/testClinicalCopyDoesNotClaimUploadOrCompletedStages()' \
+    --require-unit-case 'HealthAppTests/testSecureStoreStubsDistinguishLanesAndRejectReads()' \
+    --require-unit-case 'HealthAppTests/testPurposeRegistryCoversEveryDataCategoryOnce()' \
+    --require-unit-case 'HealthAppTests/testLogRedactionNeverInterpolatesSensitiveValues()' \
+    --require-unit-case 'HealthAppTests/testNotConfiguredPrivacyAdaptersRejectWritesAndDenyTelemetry()' \
+    --require-unit-case 'HealthAppTests/testInMemoryConsentStoreRecordsGrantedAndDeniedWithoutPayloads()' \
+    --require-unit-case 'HealthAppTests/testNotConfiguredWellnessAdaptersRejectReadsAndKeepEmptyScopes()' \
+    --require-unit-case 'HealthAppTests/testNotConfiguredClinicalAdaptersRejectPipelineWork()' \
+    --require-ui-case 'ExpenseWalkthroughTests/testYearSelectionKeepsOnlyTheSelectedSamplesAndSurvivesReturning()' \
+    --require-ui-case 'ExpenseWalkthroughTests/testEmptyAndProvisionalSamplesKeepPreviewUnavailable()' \
+    --require-ui-case 'ExpenseWalkthroughTests/testReadySampleCanCancelOpenAndDismissPreview()' \
+    --require-ui-case 'WellnessSampleTests/testEmptyReadsAndLimitedHistoryFromHealthTab()' \
+    --require-ui-case 'WellnessSampleTests/testEmptyRefreshReplacesOnlyTheSelectedMetric()' \
+    --require-ui-case 'WellnessSampleTests/testRefreshAndRetryChangeOnlyTheSelectedDates()' \
+    --require-ui-case 'WellnessSampleTests/testChangingDayRequiresANewReadAndDistinguishesZero()'
