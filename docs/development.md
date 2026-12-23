@@ -122,7 +122,7 @@ python3 scripts/android_release_packages.py \
 python3 -m unittest discover -s scripts -p 'test_android_release_packages.py'
 ```
 
-The check looks for a nonempty application manifest and executable code in each archive, plus the bundle configuration in the AAB. It checks every module for the debug catalog by filename and for identical copies under a different name. It does not detect transformed sample data. No archive contents are extracted or posted to CI logs.
+The check looks for a nonempty application manifest and executable code in each archive, plus the bundle configuration in the AAB. It checks every module for the debug catalog by filename and for identical copies under a different name. It also streams decompressed entries through the same case ID check as iOS. A single known literal case ID in UTF-8 or either UTF-16 byte order blocks the release, even in DEX code or a renamed resource. No archive contents are written to disk or posted to CI logs. Inspect nested archives, transformed IDs and Play-generated split packages separately.
 
 ### iOS release resources
 

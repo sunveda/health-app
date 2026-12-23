@@ -57,7 +57,7 @@ Complete before promoting an App Bundle. Play Console ownership is TBD with the 
 
 - [ ] Recheck the final signed artifacts, including iOS entitlements, Android split manifests and distribution profiles. The unsigned checks cannot verify these.
 - [ ] Run the [iOS resource check](development.md#ios-release-resources) on the signed app and inspect compressed resources and copies with changed or escaped case IDs from `expense-review-samples.json`. Block distribution on failure or if samples are present.
-- [ ] Inspect the signed Android App Bundle across all modules for `expense-review-samples.json`. Block distribution if present.
+- [ ] Repeat the [Android release check](development.md#android-release-packages) with the release APK and signed Android App Bundle. Inspect nested archives, transformed case IDs and Play-generated splits. Block distribution if the debug catalog or any individual sample remains.
 
 ## Native CI (known iOS simulator risk)
 

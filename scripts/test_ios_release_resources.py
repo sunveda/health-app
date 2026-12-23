@@ -7,7 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ios_release_resources import CATALOG, READ_SIZE, verify_app
+from ios_release_resources import verify_app
+from release_samples import CATALOG, READ_SIZE
 
 
 class ReleaseResourcesTest(unittest.TestCase):

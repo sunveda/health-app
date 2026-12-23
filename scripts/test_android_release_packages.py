@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -6,7 +7,8 @@ import warnings
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from android_release_packages import APK_FILES, BUNDLE_FILES, CATALOG, verify_package
+from android_release_packages import APK_FILES, BUNDLE_FILES, verify_package
+from release_samples import CATALOG, READ_SIZE
 
 
 class ReleasePackagesTests(unittest.TestCase):
@@ -63,6 +65,49 @@ class ReleasePackagesTests(unittest.TestCase):
                 with self.subTest(folder=folder, name=name), self.assertRaises(ValueError):
                     self.write(path, required, [(folder + "/" + name, data)])
                     verify_package(path, required, self.catalog)
+
+    def test_detects_individual_reformatted_cases_in_compressed_resources_and_dex(self):
+        cases = json.loads(self.catalog)["cases"]
+        for path, required, member in (
+            (self.apk, APK_FILES, "classes.dex"),
+            (self.bundle, BUNDLE_FILES, "base/dex/classes.dex"),
+            (self.bundle, BUNDLE_FILES, "optional/res/raw/renamed.dat"),
+        ):
+            for encoding in ("utf-8", "utf-16-le", "utf-16-be"):
+                with self.subTest(member=member, encoding=encoding):
+                    value = json.dumps(cases[-1], indent=2).encode(encoding)
+                    self.write(path, required - {member}, [(member, value)])
+                    with self.assertRaises(ValueError):
+                        verify_package(path, required, self.catalog)
+
+    def test_checks_split_markers_without_logging_the_sample_or_member(self):
+        marker = json.loads(self.catalog)["cases"][0]["caseId"].encode()
+        self.write(self.apk, APK_FILES)
+        self.write(self.bundle, BUNDLE_FILES, [("sensitive-name", b"." * (READ_SIZE - 5) + marker)])
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        for secret in (marker, b"sensitive-name", b"Traceback"):
+            self.assertNotIn(secret, result.stdout + result.stderr)
+
+    def test_rejects_invalid_reference_but_allows_unrelated_content(self):
+        self.write(self.apk, APK_FILES, [("assets/guide", b"SYNTH-CASE-unrelated")])
+        verify_package(self.apk, APK_FILES, self.catalog)
+        for catalog in (b"{}", b'{"cases":[]}', b'{"cases":[{}]}'):
+            with self.assertRaises(ValueError):
+                verify_package(self.apk, APK_FILES, catalog)
+
+    def test_stream_checks_reject_corrupt_contents_and_directory_payloads(self):
+        with ZipFile(self.apk, "w") as archive:
+            for name in APK_FILES:
+                archive.writestr(name, b"synthetic")
+            archive.writestr("assets/", b"")
+            archive.writestr("assets/guide", b"checksum-fixture")
+        verify_package(self.apk, APK_FILES, self.catalog)
+        self.apk.write_bytes(self.apk.read_bytes().replace(b"checksum-fixture", b"damaged--fixture"))
+        self.write(self.bundle, BUNDLE_FILES)
+        self.assertEqual(self.run_check().returncode, 1)
+        self.write(self.apk, APK_FILES, [("assets/", b"unexpected")])
+        self.assertEqual(self.run_check().returncode, 1)
 
     def test_does_not_log_member_names_or_sample_data(self):
         self.write(self.apk, APK_FILES)
