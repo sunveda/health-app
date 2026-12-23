@@ -51,6 +51,9 @@ jobs:
         shell: bash
         run: python3 -m unittest discover -s packages/domain -t packages/domain -p 'test_*.py'
 
+      - name: Test release metadata checks
+        run: python3 -m unittest discover -s scripts -p 'test_release_metadata.py'
+
       - name: Test Android report verification
         run: python3 -m unittest discover -s scripts -t scripts -p 'test_android_*.py'
 
@@ -93,6 +96,13 @@ jobs:
           set -euo pipefail
           unzip -p app/build/outputs/apk/debug/app-debug.apk assets/expense-review-samples.json |
             cmp - ../../packages/domain/native-samples/expense-review-samples.json
+
+      - name: Verify Android release manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          apkanalyzer manifest print app/build/outputs/apk/release/app-release-unsigned.apk |
+            python3 ../../scripts/release_metadata.py android
 
       - name: Check the unsigned Android release excludes the debug catalog
         run: |
@@ -182,7 +192,7 @@ jobs:
           product="$RUNNER_TEMP/HealthApp-derived/Build/Products/Debug-iphonesimulator/HealthApp.app"
           cmp ../../packages/domain/native-samples/expense-review-samples.json "$product/expense-review-samples.json"
 
-      - name: Check the unsigned iOS release excludes the debug catalog
+      - name: Verify iOS release metadata and exclude the debug catalog
         shell: bash
         run: |
           set -euo pipefail
@@ -191,6 +201,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/HealthApp-release" CODE_SIGNING_ALLOWED=NO build
           product="$RUNNER_TEMP/HealthApp-release/Build/Products/Release-iphoneos/HealthApp.app"
           test -x "$product/HealthApp"
+          python3 ../../scripts/release_metadata.py ios < "$product/Info.plist"
           found="$(find "$product" -name expense-review-samples.json -print -quit)"
           if [[ -n "$found" ]]; then
             echo "Debug expense catalog found in iOS release" >&2
