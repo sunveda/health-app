@@ -20,7 +20,7 @@ export default defineConfig({
     },
     {
       name: "Mobile WebKit",
-      testMatch: "**/wellness-prototype.spec.ts",
+      testMatch: ["**/wellness-prototype.spec.ts", "**/expense-*.spec.ts"],
       use: { ...devices["iPhone 13"], browserName: "webkit" },
     },
   ],

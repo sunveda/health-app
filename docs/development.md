@@ -99,7 +99,7 @@ Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storag
 
 ## 3. CI jobs
 
-`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build, the full Chromium browser suite and the offline wellness walkthrough in WebKit using the iPhone 13 profile. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
+`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build, the full Chromium browser suite and the offline wellness and synthetic expense walkthroughs in WebKit using the iPhone 13 profile. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
 
 ## 4. Forbidden-pattern gates
 

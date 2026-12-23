@@ -33,7 +33,9 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-12-05)
+## Current status (2026-12-23)
+
+- [Web expense review #104](https://github.com/sunveda/health-app/pull/104) keeps the yen symbol consistent when the page becomes interactive. Web CI now runs the synthetic expense samples and editing flows in Chromium and iPhone-sized WebKit.
 
 - The Android debug expense list now offers the same year selection as the iOS walkthrough. Returning from a sample keeps the filter. [Android year-filter draft](https://github.com/sunveda/health-app/pull/98)
 
