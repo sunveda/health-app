@@ -122,6 +122,17 @@ python3 -m unittest discover -s scripts -p 'test_android_release_packages.py'
 
 The check looks for a nonempty application manifest and executable code in each archive, plus the bundle configuration in the AAB. It checks every module for the debug catalog by filename and for identical copies under a different name. It does not detect transformed sample data. No archive contents are extracted or posted to CI logs.
 
+### iOS release resources
+
+Set `IOS_APP` to the built `HealthApp.app` directory, including the app inside a local distribution archive when checking the signed build. Run these commands from the repository root.
+
+```bash
+python3 scripts/ios_release_resources.py "$IOS_APP"
+python3 -m unittest discover -s scripts -p 'test_ios_release_resources.py'
+```
+
+The check requires a nonempty Info.plist and executable. It walks nested resources, including extensions and localized bundles, and rejects the debug catalog name in any letter case or a byte-identical file under another name. It fails on unreadable directories, symbolic links and special files. The current app uses regular files and directories only. Verify any new packaging requirements before accepting a layout change. No resource contents or paths appear in the result. Compressed or transformed copies under other names still require review. Check metadata, entitlements and signatures separately.
+
 ### Release metadata
 
 Use the packaged app with the same paths as Native CI. From the repository root, run the following with the Android SDK command-line tools on PATH and `IOS_APP` pointing to the unsigned iPhoneOS Release app.

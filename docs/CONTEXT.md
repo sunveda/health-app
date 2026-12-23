@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [iOS release resources #113](https://github.com/sunveda/health-app/pull/113) checks nested resources for renamed debug expense samples in the built app. The same check can run locally on a signed app before distribution.
+
 - [Android release packages #112](https://github.com/sunveda/health-app/pull/112) checks the unsigned APK and App Bundle for the debug expense catalog across modules. Signing and distribution remain on hold.
 
 - [Packaged versions #111](https://github.com/sunveda/health-app/pull/111) checks version 0.1.0, build 1 and supported OS versions in the unsigned app artifacts.

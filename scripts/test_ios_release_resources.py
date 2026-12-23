@@ -1,0 +1,77 @@
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from ios_release_resources import CATALOG, verify_app
+
+
+class ReleaseResourcesTest(unittest.TestCase):
+    catalog = b"synthetic test catalog"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.app = Path(tmp.name) / "HealthApp.app"
+        self.resources = self.app / "PlugIns/Extension.appex/ja.lproj"
+        self.resources.mkdir(parents=True)
+        self.binary = self.app / "HealthApp"
+        self.binary.write_bytes(b"stub executable")
+        self.binary.chmod(0o755)
+        self.plist = self.app / "Info.plist"
+        self.plist.write_bytes(b"stub metadata")
+
+    def test_distinguishes_unrelated_file_of_same_length(self):
+        (self.resources / "sample").write_bytes(b"X" * len(self.catalog))
+        verify_app(self.app, self.catalog)
+
+    def test_nested_catalog_by_name_or_bytes(self):
+        for name, data in [(CATALOG.name, b""), (CATALOG.name.upper(), b"changed"),
+                           (".renamed", self.catalog)]:
+            with self.subTest(name=name):
+                target = self.resources / name
+                target.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    verify_app(self.app, self.catalog)
+                target.unlink()
+
+    def test_requires_root_components_and_nonempty_reference(self):
+        with self.assertRaises(ValueError):
+            verify_app(self.app, b"")
+        self.binary.chmod(0o644)
+        with self.assertRaises(ValueError):
+            verify_app(self.app, self.catalog)
+        self.binary.chmod(0o755)
+        self.plist.write_bytes(b"")
+        with self.assertRaises(ValueError):
+            verify_app(self.app, self.catalog)
+        self.plist.rename(self.resources / "Info.plist")
+        with self.assertRaises(ValueError):
+            verify_app(self.app, self.catalog)
+
+    def test_rejects_links_and_special_files_without_following_them(self):
+        link = self.resources / "link"
+        link.symlink_to(self.app)
+        with self.assertRaises(ValueError):
+            verify_app(self.app, self.catalog)
+        link.unlink()
+        os.mkfifo(link)
+        with self.assertRaises(ValueError):
+            verify_app(self.app, self.catalog)
+
+    def test_scan_errors_are_fatal(self):
+        with patch.object(Path, "iterdir", side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                verify_app(self.app, self.catalog)
+
+    def test_command_reports_failure_without_resource_paths_or_content(self):
+        (self.resources / "private-resource").write_bytes(CATALOG.read_bytes())
+        command = [sys.executable, str(Path(__file__).with_name("ios_release_resources.py"))]
+        for app in (self.app, self.app / "missing"):
+            result = subprocess.run([*command, str(app)], capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, b"")
+            self.assertEqual(result.stderr, b"iOS release resource verification failed. Inspect the built app locally.\n")

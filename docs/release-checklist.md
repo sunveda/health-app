@@ -56,7 +56,7 @@ Complete before promoting an App Bundle. Play Console ownership is TBD with the 
 **Unsigned metadata checks.** Native CI requires the expected app ID in the Android release APK and iPhoneOS app. Both packages must report version `0.1.0` and build `1`. The iPhoneOS app requires iOS 17.0. Android declares minimum API 26 and target API 37. The Android manifest must disable backups and debugging and rejects requests for Health Connect, body sensors, activity recognition, NFC, biometrics, camera, audio recording and media access. The iOS app must omit privacy usage prompts and sign-in URL handlers while those integrations are on hold. [How to rerun the checks](development.md#release-metadata).
 
 - [ ] Recheck the final signed artifacts, including iOS entitlements, Android split manifests and distribution profiles. The unsigned checks cannot verify these.
-- [ ] Inspect the signed iOS app bundle for `expense-review-samples.json`. Block distribution if present.
+- [ ] Run the [iOS resource check](development.md#ios-release-resources) on the signed app and inspect it for transformed copies of `expense-review-samples.json`. Block distribution on failure or if samples are present.
 - [ ] Inspect the signed Android App Bundle across all modules for `expense-review-samples.json`. Block distribution if present.
 
 ## Native CI (known iOS simulator risk)

@@ -57,7 +57,7 @@ jobs:
       - name: Test Android report and release package verification
         run: python3 -m unittest discover -s scripts -t scripts -p 'test_android_*.py'
 
-      - name: Test iOS simulator helpers
+      - name: Test iOS simulator and release helpers
         shell: bash
         run: python3 -m unittest discover -s scripts -t scripts -p 'test_ios_*.py'
 
@@ -198,10 +198,5 @@ jobs:
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/HealthApp-release" CODE_SIGNING_ALLOWED=NO build
           product="$RUNNER_TEMP/HealthApp-release/Build/Products/Release-iphoneos/HealthApp.app"
-          test -x "$product/HealthApp"
+          python3 ../../scripts/ios_release_resources.py "$product"
           python3 ../../scripts/release_metadata.py ios < "$product/Info.plist"
-          found="$(find "$product" -name expense-review-samples.json -print -quit)"
-          if [[ -n "$found" ]]; then
-            echo "Debug expense catalog found in iOS release" >&2
-            exit 1
-          fi
