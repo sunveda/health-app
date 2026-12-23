@@ -35,6 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [Local iOS verification #119](https://github.com/sunveda/health-app/pull/119) checks the committed app on a temporary iPhone when a hosted Mac is unavailable. [Run the checks](development.md#ios-macos) for all 25 required cases and both build configurations. Hosted results remain separate.
 - [Offline document recovery #118](https://github.com/sunveda/health-app/pull/118) combines the [transfer and restore exercises](clinical-baseline.md#rehearse-retention-expiry-and-recovery-from-an-older-backup) from #86 and #87. Replay an old viewing permission after deletion, expiry and backup recovery. S8 remains a draft and real document access stays disabled.
 
 - [Offline scenario accessibility #117](https://github.com/sunveda/health-app/pull/117) shows all three Japanese receipt scenarios as wrapping radio labels. Check keyboard selection and confirmation reset with enlarged text. This is a design example only.

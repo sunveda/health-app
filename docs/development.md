@@ -70,6 +70,10 @@ From the repository root, test the report checker with `python3 -m unittest disc
 
 ### iOS (macOS)
 
+To verify the current commit while a hosted Mac is unavailable, run `bash scripts/verify_ios_local.sh` from the repository root. Install Xcode with an iPhone 15 compatible simulator runtime (iOS 17 or newer), XcodeGen and Python 3 first. The script prints the commit, exports tracked sources from that revision and uses a new simulator on the newest compatible runtime. Uncommitted app changes are excluded. It checks the required tests, Debug sample and unsigned Release app, then removes its temporary device, build products and result bundle. Save the console output if you need a record. Record the GitHub job separately.
+
+To test changes in your working tree using an existing simulator, run the following commands from the repository root.
+
 ```bash
 cd apps/ios
 xcodegen generate --spec project.yml
@@ -83,9 +87,9 @@ Use `--boot` to wait up to six minutes for the selected iPhone to finish startin
 
 The simulator helper chooses an available iPhone on an iOS runtime. It prefers the iPhone 15 model even if someone renamed the simulator. Older inventories without a device type use the display name. In GitHub Actions, the iOS job writes an Xcode result bundle and reads it with `xcresulttool`. After simulator testing, CI compares the expense catalog in the built Debug app byte for byte with `packages/domain/native-samples/expense-review-samples.json`. A missing or changed packaged file fails the job. The run summary shows passed, failed and skipped counts. The summary also lists passing cases for `HealthAppTests` and `HealthAppUITests`. The job requires a successful build and zero reported failures. All 18 current unit cases and seven UI cases must pass in their assigned bundles. These include the display and permission labels, placeholder privacy copy, clinical and wellness restrictions, composition and secure storage, the expense confirmation flow and all walkthroughs.
 
-The verifier compares individual test case results with Xcode’s passed, failed and skipped totals. If Xcode includes an overall result or total count they must agree with a successful run. For this single simulator configuration, a missing case identifier, a duplicate identifier within a bundle or an unknown result stops verification. A skipped required case fails even if other tests pass. Only counts and the case names supplied by the workflow appear in the summary.
+The verifier compares individual test case results with Xcode’s passed, failed and skipped totals. If Xcode includes an overall result or total count they must agree with a successful run. For this single simulator configuration, a missing case identifier, a duplicate identifier within a bundle or an unknown result stops verification. A skipped required case fails even if other tests pass. Only counts and the case names supplied by the shared verifier appear in the summary.
 
-When renaming a test, update the corresponding identifier in `.github/workflows/native-ci.yml` and check the Xcode test tree. The blocked expense walkthrough checks the Japanese status, amount and line details for an empty case, an unresolved zero and a positive provisional subtotal. All three must withhold acknowledgement and preview. The ready expense case checks that review shows the excluded category, then acknowledges, cancels and reopens the preview. It verifies the ¥20,000 total and the included line and checks that the excluded line is absent before dismissal. The run summary names any missing or skipped case. A missing or unreadable result bundle fails the check.
+When renaming a test, update the corresponding identifier in `scripts/verify_ios_results.sh` and check the Xcode test tree. The blocked expense walkthrough checks the Japanese status, amount and line details for an empty case, an unresolved zero and a positive provisional subtotal. All three must withhold acknowledgement and preview. The ready expense case checks that review shows the excluded category, then acknowledges, cancels and reopens the preview. It verifies the ¥20,000 total and the included line and checks that the excluded line is absent before dismissal. The run summary names any missing or skipped case. A missing or unreadable result bundle fails the check.
 
 ### Web expense preview and browser checks
 
