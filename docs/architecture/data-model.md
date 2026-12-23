@@ -110,10 +110,10 @@ Enumerations (CODE): `ReviewReason` = `undocumented`, `unknown_category`, `negat
 | Data | Device (native) | Browser (web) | Backend (PLANNED) |
 |---|---|---|---|
 | Tokens / session | Keychain / Keystore | **Not in browser JS**; httpOnly cookie only | BFF holds tokens; API validates |
-| pairwiseSub | Platform-protected storage | Server session; shown only as needed | Postgres (Neon), keyed account id; app-level encrypted if sensitive |
-| Individual number | Not persisted | Not persisted | **Not stored by default** (My Number Act review; ADR-0011). Any exception: isolated, envelope-encrypted, narrowly authorized, only if legally approved |
+| pairwiseSub | Platform-protected storage | Server session; shown only as needed | PostgreSQL, keyed account id; app-level encrypted if sensitive |
+| Individual number | Not persisted | Not persisted | **Not stored by default** (My Number Act review, ADR-0013). Any exception: isolated, envelope-encrypted, narrowly authorized, only if legally approved |
 | Health measurements | Local cache scoped to purpose (after Wellness) | In-memory / not persisted client-side | Postgres metadata after consent; sensitive fields envelope-encrypted |
-| Clinical documents | Local quarantine until upload | Transient in memory during upload; no persistent store | Private object storage (provisional Vercel Blob private, [ADR-0011](../adr/0011-hosting-vercel-neon.md)); quarantine prefix, then review; signed short-lived access only; web uploads included in MVP |
+| Clinical documents | Local quarantine until upload | Transient in memory during upload; no persistent store | Private object storage ([provider open](../adr/0013-hosting-hold.md)); quarantine prefix, then review; signed short-lived access only; web uploads included in MVP |
 | Expense drafts | Local drafts | Server-held drafts; no localStorage | Postgres |
 | Consent | Local record + server ledger | Server-side ledger | Postgres, append-only audit table |
 | Telemetry | Not configured | Not configured | Non-PII only, after vendor review |
@@ -135,9 +135,9 @@ Retention periods are **TODO for product/legal** — none are decided and none a
 4. Planned contract expansion order follows delivery stages: expenses detail → wellness measurements → clinical document status → AI insight. Identity expansion is blocked.
 5. TypeScript types for web, and Swift/Kotlin models, are generated or validated against the schema (tooling PLANNED).
 
-## 8. Postgres model, encryption and keys (PLANNED; ADR-0011)
+## 8. Postgres model, encryption and keys (PLANNED, ADR-0013)
 
-Backend store is Vercel-managed Postgres (Neon). Logical tables (names illustrative, **no schema is implemented**): `accounts` (pairwise sub or fallback-auth account id), `webauthn_credentials` (public key, counter, no secrets), `sessions` (hashed session id, expiry, auth method), `otp_challenges` (hashed code, expiry, attempts; only if ADR-0010 option 3 is enabled), `consents` (append-only), `wellness_measurements`, `clinical_documents` (metadata, stage, storage key, scan result, retention), `expense_drafts`, `audit_events` (metadata only).
+Backend store is PostgreSQL. Logical tables (names illustrative, **no schema is implemented**): `accounts` (pairwise sub or fallback-auth account id), `webauthn_credentials` (public key, counter, no secrets), `sessions` (hashed session id, expiry, auth method), `otp_challenges` (hashed code, expiry, attempts; only if ADR-0010 option 3 is enabled), `consents` (append-only), `wellness_measurements`, `clinical_documents` (metadata, stage, storage key, scan result, retention), `expense_drafts`, `audit_events` (metadata only).
 
 Rules:
 

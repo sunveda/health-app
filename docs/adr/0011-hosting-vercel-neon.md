@@ -1,5 +1,7 @@
 # ADR-0011: Hosting — Vercel (web + BFF) with Vercel-managed Postgres (Neon)
 
+> **Historical hosting decision.** [ADR-0013](0013-hosting-hold.md) retires this deployment plan. The real-data restrictions remain in force.
+
 **Status:** Accepted (owner, 2026-10-17). **Real health data is not permitted on the platform until the legal/compliance gates in [hosting-and-compliance](../architecture/hosting-and-compliance.md) are cleared.** Supersedes the web/BFF hosting, database and storage parts of [ADR-0006](0006-backend-target-gcp.md). · **Date:** 2026-10-17
 
 ## Context

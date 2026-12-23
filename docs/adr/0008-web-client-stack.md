@@ -1,5 +1,7 @@
 # ADR-0008: Web client — Next.js + React + TypeScript with a BFF
 
+> The web stack remains approved. [ADR-0013](0013-hosting-hold.md) supersedes the deployment assumptions below.
+
 **Status:** Accepted (owner decision 2026-10-17: Next.js + BFF approved) · **Date:** 2026-10-17
 
 ## Context

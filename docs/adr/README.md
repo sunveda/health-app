@@ -14,5 +14,6 @@ Format: Title, Status, Date, Context, Decision, Consequences, Alternatives. Stat
 | [0008](0008-web-client-stack.md) | Web client: Next.js + React + TypeScript with BFF | Accepted |
 | [0009](0009-web-session-and-token-handling.md) | Web session: BFF, httpOnly cookies, no browser tokens | Accepted |
 | [0010](0010-web-auth-strategy.md) | Web auth strategy: official IdP web flow if free and supported, else WebAuthn, else email OTP | Accepted (decision tree; IdP still Blocked) |
-| [0011](0011-hosting-vercel-neon.md) | Hosting: Vercel + Vercel-managed Postgres (Neon) | Accepted (real health data gated on legal review) |
+| [0011](0011-hosting-vercel-neon.md) | Hosting: Vercel + Vercel-managed Postgres (Neon) | Hosting superseded by [0013](0013-hosting-hold.md) |
 | [0012](0012-ai-deferred.md) | Defer AI (Vertex AI) to post-MVP; revisit only if free | Accepted |
+| [0013](0013-hosting-hold.md) | Retire the Vercel hosting plan | Hosting on hold. Replacement open. |

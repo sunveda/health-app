@@ -12,7 +12,7 @@ Docs-first mode applies ([ADR-0005](adr/0005-docs-first.md)): no feature coding 
 | iOS | macOS, Xcode 15+, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); iOS 17.0 deployment target, Swift 5.9 |
 | Android | JDK 17 (Temurin in CI), Android SDK (compile/target 35, min 26), Gradle 8.10, AGP 8.7.3, Kotlin 2.0.21 |
 | Workspace | pnpm 10.12.1 (`packageManager`), Node for workspace tooling (Prettier ^3.6, TypeScript ^5.9 dev deps) |
-| Web (PLANNED) | Node LTS + pnpm; Next.js per [ADR-0008](adr/0008-web-client-stack.md) (Accepted); hosting [ADR-0011](adr/0011-hosting-vercel-neon.md) |
+| Local web client | Node LTS + pnpm; Next.js per [ADR-0008](adr/0008-web-client-stack.md) (Accepted); [hosting on hold](adr/0013-hosting-hold.md) |
 
 Do not commit secrets, signing material, or filled `.env`. Use `.env.example` names only (`HEALTH_APP_API_BASE_URL`, `HEALTH_APP_OIDC_ISSUER`, `HEALTH_APP_OIDC_CLIENT_ID`, `HEALTH_APP_OIDC_REDIRECT_URI`).
 

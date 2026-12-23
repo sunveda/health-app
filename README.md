@@ -48,7 +48,8 @@ As of **2026-09-29**, the active track is **docs & specification** ([STACK.md](d
 - [`docs/product-spec.md`](docs/product-spec.md), [`docs/technical-spec.md`](docs/technical-spec.md), [`docs/mvp-screens.md`](docs/mvp-screens.md) (draft)
 - [`docs/architecture.md`](docs/architecture.md)
 - [`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md) (diagrams, module design), [`data-model.md`](docs/architecture/data-model.md), [`api-contracts.md`](docs/architecture/api-contracts.md)
-- [`docs/architecture/hosting-and-compliance.md`](docs/architecture/hosting-and-compliance.md) (Vercel + Neon facts, residency, legal review items)
+- [`docs/architecture/hosting-and-compliance.md`](docs/architecture/hosting-and-compliance.md) (historical research and real-data gates)
+- [Hosting on hold](docs/adr/0013-hosting-hold.md) — local synthetic testing continues while the replacement provider is open.
 - [`docs/security/threat-model.md`](docs/security/threat-model.md)
 - [`docs/adr/`](docs/adr/README.md) (architecture decision records)
 - [`docs/development.md`](docs/development.md) (dev & test guide)

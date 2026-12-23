@@ -22,12 +22,12 @@ flowchart LR
     os["OS kits, keychain, browser storage"]
   end
   subgraph edge["Trust zone 2: edge"]
-    armor["Vercel network, WAF and rate limits - PLANNED"]
+    armor["Network perimeter, WAF and rate limits - PLANNED"]
     bff["Web BFF - PLANNED"]
   end
   subgraph core["Trust zone 3: services"]
-    svc["Vercel Functions BFF + API - PLANNED"]
-    store[("Neon Postgres / private object storage / key custody - PLANNED")]
+    svc["Next.js BFF + API - PLANNED"]
+    store[("PostgreSQL / private object storage / key custody - PLANNED")]
     ai["AI - DEFERRED, ADR-0012"]
   end
   idp["External: official IdP - BLOCKED"]
@@ -71,7 +71,7 @@ Legend: S spoofing, T tampering, R repudiation, I information disclosure, D deni
 | I | Sensitive data in caches/history | `Cache-Control: no-store` on authenticated responses; no service-worker caching of them |
 | I | Third-party scripts / analytics | None permitted; no tag managers; SRI for any static third-party asset |
 | I | Referrer / URL leakage | No identifiers in URLs; `Referrer-Policy: no-referrer` |
-| D | Bot/abuse | Rate limits per IP/account; Vercel WAF rules (plan limits apply: Hobby allows few custom rules, UNVERIFIED for paid tiers) |
+| D | Bot/abuse | Rate limits per IP/account; verify WAF coverage before deployment |
 | E | Clickjacking | `frame-ancestors 'none'` |
 | T | Supply chain (npm) | Lockfile, pinned versions, Dependabot, install-script review, provenance checks, minimal deps |
 
@@ -140,23 +140,23 @@ flowchart LR
 
 While `ClinicalDocumentPipeline`/`ReportUploadClient` are `NotConfigured`, no picker, request or object exists (**BUILT** on native; web adapter **PLANNED** with the same default).
 
-### 2.6 Backend and data stores (PLANNED; Vercel + Neon, [ADR-0011](../adr/0011-hosting-vercel-neon.md))
+### 2.6 Backend and data stores ([hosting on hold](../adr/0013-hosting-hold.md))
 
 | Cat | Threat | Mitigation |
 |---|---|---|
-| S | Service impersonation / stolen credentials | Short-lived platform OIDC credentials where offered (Blob SDK on Vercel); DB credentials only in Production-scoped secrets; rotation; least-privilege DB roles (app vs migration) |
+| S | Service impersonation / stolen credentials | Short-lived platform OIDC credentials where offered; DB credentials only in Production-scoped secrets; rotation; least-privilege DB roles (app vs migration) |
 | E | Cross-user access (IDOR) | Per-user authorization on every call; row ownership checks; tests |
 | I | Insider / vendor access | Sub-processor review (legal), access review, audit logs, app-level envelope encryption so provider-side access does not reveal sensitive fields, separation of duties |
 | I | Provider-managed keys only (no customer-managed keys found) | Application-level field encryption; master-key custody decision open ([hosting-and-compliance §5](../architecture/hosting-and-compliance.md)) |
-| I | Data exfiltration | Egress review, DB IP allow/Private Networking on Neon Scale, no wildcard credentials, rate limits |
+| I | Data exfiltration | Egress review, private database access, no wildcard credentials, rate limits |
 | I | **Logs leak PII** (runtime logs 1 hour to 30 days by plan; build logs kept indefinitely) | Event-name-only logging; no bodies, ids, filenames; no log drains without legal check; never echo env vars |
 | I | **Preview deployments with real data or prod credentials** | Preview/Development scopes hold only synthetic-data credentials; Deployment Protection on; no production branch/restore into previews; CI check that no production secret name is Preview-scoped (manual until automated) |
-| I | Backups/PITR retain deleted data | Documented windows (Neon: 6 hours Free, up to 7/30 days paid); deletion policy accounts for them; restore drills |
-| D | DDoS / abuse | Vercel platform DDoS mitigation (on by default per docs), rate limits, WAF rules per plan; cost-exhaustion alerts and spend limits |
+| I | Backups/PITR retain deleted data | Verify provider retention windows; deletion policy accounts for them; restore drills |
+| D | DDoS / abuse | Verify DDoS mitigation, rate limits, WAF rules per plan; cost-exhaustion alerts and spend limits |
 | D | Free-tier suspension, no SLA, cold starts | Free tiers synthetic-only; paid plan with SLA before real data |
 | T | Config drift / secrets leak | Managed secrets (Secret-type env vars), IaC or documented config, separate projects per environment, secret scanning in CI |
 | T | SQL injection / unsafe queries | Parameterized queries only, typed query layer, DB role without DDL at runtime |
-| I | Cross-border processing (Singapore DB, global edge) | Legal review item; minimize data in transit; encryption |
+| I | Cross-border processing (database, edge or backups abroad) | Legal review item; minimize data in transit; encryption |
 
 ### 2.7 AI (DEFERRED to post-MVP, [ADR-0012](../adr/0012-ai-deferred.md); applies only if reopened)
 
@@ -207,7 +207,7 @@ Dependabot enabled; GitHub Actions pinned by SHA (**BUILT**); forbidden-pattern 
 | Compromised or rooted device / compromised browser | Cannot be fully mitigated client-side | Product/CoE |
 | Web XSS impact even with httpOnly cookies (actions riding the session) | CSP reduces, not eliminates | CoE |
 | Malware scanner efficacy unknown (vendor TBD); web upload is in MVP | No vendor chosen | Owner |
-| Health data on Vercel/Neon: cross-border (Singapore DB), no customer-managed keys found, free-tier limits, log retention | Owner chose hosting; see [hosting-and-compliance](../architecture/hosting-and-compliance.md) | Owner/Legal/CoE |
+| Hosting location, subprocessors, key custody and log retention unresolved | Complete the [provider review](../adr/0013-hosting-hold.md) before any real data | Owner/Legal/CoE |
 | Fallback auth is weaker than card-based My Number sign-in | Browsers cannot read the card | Owner/Legal |
 | AI hallucination / prompt injection | Probabilistic | Product/legal |
 | Insider and subprocessor risk | Depends on cloud/vendor agreements | Legal |
