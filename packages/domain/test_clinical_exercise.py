@@ -170,6 +170,73 @@ class ClinicalAcceptance(unittest.TestCase):
         self.assertEqual(exercise.status(DOC), "removed")
         self.assertIsNone(exercise.document)
 
+    def test_restore_and_clean_rescan_require_a_fresh_review_in_the_same_session(self):
+        exercise, grant = transfer()
+        exercise.finalize(grant)
+        image = exercise.backup()
+        exercise.scan(DOC, "clean")
+        old = exercise.open_review(DOC)
+        self.assertTrue(exercise.can_read(old))
+        for _ in range(2):
+            exercise.restore_pending_scan(image)
+            self.assertEqual(exercise.status(DOC), "quarantined")
+            self.assertIsNone(exercise.finalize(grant))
+            self.assertIsNone(exercise.open_review(DOC))
+            self.assertFalse(exercise.can_read(old))
+            exercise.scan(DOC, "clean")
+            self.assertFalse(exercise.confirm(old))
+            fresh = exercise.open_review(DOC)
+            self.assertEqual(fresh.session, old.session)
+            self.assertNotEqual(fresh, old)
+            self.assertTrue(exercise.can_read(fresh))
+            self.assertFalse(exercise.can_read(old))
+            old = fresh
+        self.assertTrue(exercise.confirm(fresh))
+        self.assertEqual(exercise.confirmations, 1)
+        self.assertEqual(image.stage, "quarantined")
+
+    def test_restore_requires_the_same_quarantined_marker_and_preserves_removal(self):
+        exercise, grant = transfer()
+        exercise.finalize(grant)
+        image = exercise.backup()
+        exercise.scan(DOC, "clean")
+        for change in ({"owner": OTHER}, {"ref": OTHER_REVISION}, {"object_present": False},
+                       {"stage": "ready"}, {"received_size": 7}, {"size": 7}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                exercise.restore_pending_scan(replace(image, **change))
+            self.assertEqual(exercise.status(DOC), "ready")
+        exercise.expire_retention(DOC)
+        for status in ("deleting", "removed"):
+            with self.assertRaises(ValueError):
+                exercise.restore_pending_scan(image)
+            exercise.scan(DOC, "clean")
+            self.assertEqual(exercise.status(DOC), status)
+            self.assertIsNone(exercise.open_review(DOC))
+            exercise.cleanup()
+
+    def test_a_rejected_or_confirmed_revision_cannot_be_rolled_back_for_a_rescan(self):
+        for outcome in ("clean", "scanner error"):
+            exercise, grant = transfer()
+            exercise.finalize(grant)
+            image = exercise.backup()
+            exercise.scan(DOC, outcome)
+            if outcome == "clean":
+                self.assertTrue(exercise.confirm(exercise.open_review(DOC)))
+            with self.assertRaises(ValueError):
+                exercise.restore_pending_scan(image)
+            self.assertEqual(exercise.status(DOC), "reviewed" if outcome == "clean" else "rejected")
+
+    def test_rescan_trace_does_not_reactivate_the_old_permission(self):
+        rows = list(rehearse_restore(rescan=True))
+        self.assertEqual([(row["action"], row["status"], row["oldHandleReadable"])
+                          for row in rows], [
+            ("clean_scan", "ready", True),
+            ("restored_before_scan", "quarantined", False),
+            ("rescanned", "ready", False),
+            ("reopened", "ready", False),
+        ])
+        self.assertTrue(rows[-1]["freshHandleReadable"])
+
     def test_restore_walkthrough_reports_observed_access_and_object_presence(self):
         rows = list(rehearse_restore())
         self.assertEqual([(row["status"], row["oldHandleReadable"], row["objectMarkerPresent"])

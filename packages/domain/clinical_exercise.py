@@ -23,6 +23,7 @@ class ReadHandle:
     owner: str
     ref: Revision
     session: int
+    generation: int
 
 
 @dataclass
@@ -42,6 +43,7 @@ class ClinicalExercise:
         self.configured = configured
         self.account = None
         self.session = 0
+        self.generation = 0  # Never part of a document backup.
         self.tick = 0
         self.document = None
         self.grant = None
@@ -108,13 +110,13 @@ class ClinicalExercise:
     def open_review(self, ref):
         if self.status(ref) in ("ready", "reviewed"):
             if self._read_handle is None:
-                self._read_handle = ReadHandle(self.account, ref, self.session)
+                self._read_handle = ReadHandle(self.account, ref, self.session, self.generation)
             return self._read_handle
         return None
 
     def can_read(self, handle):
         return (handle is not None and handle is self._read_handle and handle.owner == self.account
-                and self.status(handle.ref) in ("ready", "reviewed"))
+                and handle.generation == self.generation and self.status(handle.ref) in ("ready", "reviewed"))
 
     def confirm(self, handle):
         if not self.can_read(handle):
@@ -149,6 +151,17 @@ class ClinicalExercise:
     def backup(self):
         return replace(self.document) if self.document else None
 
+    def restore_pending_scan(self, image):
+        """Replay the pre-scan snapshot for the same unconfirmed sample only."""
+        doc = self.document
+        if (self.erasure or not doc or doc.stage not in ("quarantined", "ready")
+                or image != replace(doc, stage="quarantined")):
+            raise ValueError("Expected this exercise document before its scan")
+        self.generation += 1
+        self._read_handle = None
+        self.grant = None
+        self.document = replace(image)
+
     def restore_after_deletion(self, image, *, store_available=True):
         if not image or (image.owner, image.ref) != self.erasure:
             raise ValueError("Expected a pre-deletion backup of this exercise document")
@@ -158,14 +171,15 @@ class ClinicalExercise:
         self.cleanup(store_available=store_available)
 
 
-def rehearse_restore():
-    """Return each observed state from the deletion and restoration exercise."""
+def rehearse_restore(*, rescan=False):
+    """Trace either a pre-scan restore or interrupted deletion and cleanup."""
     ref = Revision("doc-a", 1)
     exercise = ClinicalExercise(configured=True)
     exercise.switch_account("SYNTH-OWNER-A")
     grant = exercise.select(ref, declared_size=8)
     exercise.receive(grant, observed_size=8)
     exercise.finalize(grant)
+    pending = exercise.backup()
     exercise.scan(ref, "clean")
     handle = exercise.open_review(ref)
     image = exercise.backup()
@@ -176,6 +190,15 @@ def rehearse_restore():
                 "objectMarkerPresent": bool(exercise.document and exercise.document.object_present)}
 
     yield observation("clean_scan")
+    if rescan:
+        exercise.restore_pending_scan(pending)
+        yield observation("restored_before_scan")
+        exercise.scan(ref, "clean")
+        yield observation("rescanned")
+        fresh = exercise.open_review(ref)
+        yield {**observation("reopened"), "freshHandleReadable": exercise.can_read(fresh)}
+        return
+
     exercise.delete(ref)
     exercise.cleanup(store_available=False)
     yield observation("cleanup_interrupted")
@@ -188,6 +211,11 @@ def rehearse_restore():
 
 
 if __name__ == "__main__":
+    import argparse
     import json
-    for row in rehearse_restore():
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rescan", action="store_true",
+                        help="Restore the pre-scan sample and retry the previous read permission.")
+    for row in rehearse_restore(rescan=parser.parse_args().rescan):
         print(json.dumps(row))

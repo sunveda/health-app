@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [Offline review access #120](https://github.com/sunveda/health-app/pull/120) brings [the S8 exercise](clinical-baseline.md#run-the-offline-acceptance-exercise) from #67 alongside the Japanese walkthrough. Run `--rescan` to compare previous and fresh viewing permissions after a simulated restore. No file or account service is connected.
+
 - [Local iOS verification #119](https://github.com/sunveda/health-app/pull/119) checks the committed app on a temporary iPhone when a hosted Mac is unavailable. [Run the checks](development.md#ios-macos) for all 25 required cases and both build configurations. Hosted results remain separate.
 - [Offline document recovery #118](https://github.com/sunveda/health-app/pull/118) combines the [transfer and restore exercises](clinical-baseline.md#rehearse-retention-expiry-and-recovery-from-an-older-backup) from #86 and #87. Replay an old viewing permission after deletion, expiry and backup recovery. S8 remains a draft and real document access stays disabled.
 
