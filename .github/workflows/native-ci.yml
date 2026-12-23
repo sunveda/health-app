@@ -169,6 +169,15 @@ jobs:
             python3 ../../scripts/ios_test_summary.py --test-tree "$tree" \
               --require-unit-case 'ExpenseReviewTests/testPackagedSamplesRequireTwoActionsAndRetainOnlyIncludedLines()' \
               --require-unit-case 'HealthAppTests/testCompositionRootWiresNotConfiguredAdapters()' \
+              --require-unit-case 'HealthAppTests/testRootViewAcceptsCompositionRootDependencies()' \
+              --require-unit-case 'HealthAppTests/testDisplayLabelMapsAdapterStatuses()' \
+              --require-unit-case 'HealthAppTests/testPrivacyCopyPlaceholdersStayTodosWithoutLegalClaims()' \
+              --require-unit-case 'HealthAppTests/testWellnessContractMappingCoversStubAndLaterStates()' \
+              --require-unit-case 'HealthAppTests/testWellnessPresentationAndPermissionLabels()' \
+              --require-unit-case 'HealthAppTests/testWellnessCopyDoesNotClaimKitWiringOrCompletedStages()' \
+              --require-unit-case 'HealthAppTests/testClinicalSurfaceMappingCoversStubAndLaterStates()' \
+              --require-unit-case 'HealthAppTests/testClinicalPresentationAndSurfaceLabels()' \
+              --require-unit-case 'HealthAppTests/testClinicalCopyDoesNotClaimUploadOrCompletedStages()' \
               --require-unit-case 'HealthAppTests/testSecureStoreStubsDistinguishLanesAndRejectReads()' \
               --require-unit-case 'HealthAppTests/testPurposeRegistryCoversEveryDataCategoryOnce()' \
               --require-unit-case 'HealthAppTests/testLogRedactionNeverInterpolatesSensitiveValues()' \

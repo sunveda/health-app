@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [iOS test evidence #115](https://github.com/sunveda/health-app/pull/115) requires all 18 current unit tests and seven UI tests by name. The simulator summary and individual case counts must agree. This changes CI verification only.
+
 - [Compressed release resources #114](https://github.com/sunveda/health-app/pull/114) extends the native checks to ZIP and gzip resources on both platforms. Unreadable archives and limit violations stop verification. Signed builds, other compression formats and transformed case IDs still need review.
 
 - [Native package checks #113](https://github.com/sunveda/health-app/pull/113) now share a streaming case ID check across iOS resources, Android APKs and every App Bundle module. Signed builds and transformed sample IDs still need manual review.
