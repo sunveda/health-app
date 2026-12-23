@@ -35,7 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
-- [iOS release resources #113](https://github.com/sunveda/health-app/pull/113) checks nested resources for renamed debug expense samples in the built app. The same check can run locally on a signed app before distribution. After repeated [Mac runner capacity failures](https://github.com/sunveda/health-app/actions/runs/51372213527), pull requests use Intel Macs. Main keeps Apple silicon.
+- [iOS release resources #113](https://github.com/sunveda/health-app/pull/113) checks nested resources for renamed debug expense samples in the built app. The same check can run locally on a signed app before distribution. After repeated [Mac runner capacity failures](https://github.com/sunveda/health-app/actions/runs/51372213527), pull requests start on Apple silicon and request Intel on reruns. The [cold start on Intel](https://github.com/sunveda/health-app/actions/runs/51385003012) exceeded three minutes. The startup limit is now six minutes.
 
 - [Android release packages #112](https://github.com/sunveda/health-app/pull/112) checks the unsigned APK and App Bundle for the debug expense catalog across modules. Signing and distribution remain on hold.
 

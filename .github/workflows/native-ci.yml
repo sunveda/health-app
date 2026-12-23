@@ -112,8 +112,8 @@ jobs:
 
   ios:
     name: iOS build and test
-    # Keep pull requests off the saturated Apple silicon queue. Both use the same checks.
-    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-15' }}
+    # Use a separate runner queue for PR reruns after capacity or startup failures.
+    runs-on: ${{ github.event_name == 'pull_request' && github.run_attempt > 1 && 'macos-15-intel' || 'macos-15' }}
     needs: contracts
     defaults:
       run:

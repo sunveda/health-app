@@ -35,7 +35,7 @@ Complete before uploading a build. Ownership of each Apple account is TBD with t
 - [ ] Export compliance, encryption, and health-data questionnaire answers reviewed — do not guess
 - [ ] Identity, HealthKit, NFC, and associated-domain entitlements stay **off** until those stages are approved (current stubs are NotConfigured)
 
-CI runs the unit and UI suites on an available iPhone simulator, preferring iPhone 15. Pull requests use `macos-15-intel` and pushes to `main` use `macos-15`. Both check an unsigned device build. TestFlight still requires a signed build.
+CI runs the unit and UI suites on an available iPhone simulator, preferring iPhone 15. Initial runs and pushes to `main` use `macos-15`. Pull request reruns request `macos-15-intel`. Both check an unsigned device build. TestFlight still requires a signed build.
 
 ## Play internal track (Android)
 
