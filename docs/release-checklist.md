@@ -49,6 +49,13 @@ Complete before promoting an App Bundle. Play Console ownership is TBD with the 
 - [ ] Data safety form drafted with product/legal; Health Connect and identity scopes stay undeclared until those stages
 - [ ] Release signing config remains out of `build.gradle.kts` until secrets exist
 
+## Native package checks
+
+**BUILT.** Native CI checks both debug packages against the synthetic expense catalog and verifies its absence in unsigned release builds. Before distribution, repeat the check on the final signed artifacts.
+
+- [ ] Inspect the signed iOS app bundle for `expense-review-samples.json`. Block distribution if present.
+- [ ] Inspect the signed Android App Bundle across all modules for `expense-review-samples.json`. Block distribution if present.
+
 ## Native CI (known iOS simulator risk)
 
 GitHub-hosted `macos-14` images have drifted between Xcode 15 runtimes (`iPhone 15`) and later images that may omit that exact device name, or advertise several OS versions under the same name. A hardcoded `-destination 'platform=iOS Simulator,name=iPhone 15'` can fail destination matching even when simulators exist.
