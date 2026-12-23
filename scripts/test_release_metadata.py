@@ -8,6 +8,9 @@ from release_metadata import check_android, check_ios
 
 IOS = {
     "CFBundleIdentifier": "com.sunveda.healthapp",
+    "CFBundleShortVersionString": "0.1.0",
+    "CFBundleVersion": "1",
+    "MinimumOSVersion": "17.0",
     "CFBundlePackageType": "APPL",
     "CFBundleSupportedPlatforms": ["iPhoneOS"],
 }
@@ -15,7 +18,8 @@ IOS = {
 
 def manifest(permissions="", backup='android:allowBackup="false"', debug=""):
     return f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-        package="com.sunveda.healthapp">{permissions}
+        package="com.sunveda.healthapp" android:versionName="0.1.0" android:versionCode="1">
+        <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37"/>{permissions}
         <application {backup} {debug}/></manifest>""".encode()
 
 
@@ -24,6 +28,34 @@ class ReleaseMetadataTests(unittest.TestCase):
         for fmt in (plistlib.FMT_BINARY, plistlib.FMT_XML):
             check_ios(plistlib.dumps(IOS, fmt=fmt))
         check_android(manifest('<uses-permission android:name="com.sunveda.healthapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>'))
+
+    def test_rejects_missing_and_mismatched_ios_versions(self):
+        for key, unexpected in (
+            ("CFBundleShortVersionString", "0.1.1"),
+            ("CFBundleVersion", "2"),
+            ("CFBundleVersion", 1),
+            ("MinimumOSVersion", "18.0"),
+        ):
+            missing = IOS.copy()
+            del missing[key]
+            for metadata in (missing, {**IOS, key: unexpected}):
+                with self.subTest(key=key, value=metadata.get(key)), self.assertRaises(ValueError):
+                    check_ios(plistlib.dumps(metadata))
+
+    def test_rejects_android_version_or_sdk_drift(self):
+        for attribute in (b'versionName="0.1.0"', b'versionCode="1"',
+                          b'minSdkVersion="26"', b'targetSdkVersion="37"'):
+            for replacement in (b"", b"android:" + attribute.split(b"=")[0] + b'="38"'):
+                with self.subTest(attribute=attribute, replacement=replacement), self.assertRaises(ValueError):
+                    check_android(manifest().replace(b"android:" + attribute, replacement))
+        for data in (
+            manifest().replace(b"<uses-sdk ", b'<uses-sdk android:maxSdkVersion="30" '),
+            manifest().replace(b"<uses-sdk ", b"<uses-sdk/><uses-sdk "),
+            manifest().replace(b"android:versionCode=", b'android:versionCodeMajor="1" android:versionCode='),
+            manifest().replace(b"uses-sdk", b"other"),
+        ):
+            with self.assertRaises(ValueError):
+                check_android(data)
 
     def test_rejects_other_packages_and_simulators(self):
         for changes in (

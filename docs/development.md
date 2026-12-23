@@ -120,6 +120,8 @@ python3 scripts/release_metadata.py ios < "$IOS_APP/Info.plist"
 python3 -m unittest discover -s scripts -p 'test_release_metadata.py'
 ```
 
+Compare the packaged version and build with the [release checklist](release-checklist.md). When preparing a version change, update both native projects, the stack and checklist, and the expected values in `scripts/release_metadata.py` with its fixtures. The check reads the OS requirements from the built artifacts, including Android's merged `uses-sdk` element. Missing fields fail the check.
+
 Inspect the merged Android manifest for backup, debugging and permission changes, including permissions added by dependencies. The iOS check reads the built plist, including binary plists. Neither command prints the manifest or plist. If a check fails, inspect the local artifact and trace the declaration to its source before changing the baseline. No signing credentials or patient data are needed.
 
 ## 4. Forbidden-pattern gates
