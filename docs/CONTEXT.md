@@ -33,7 +33,9 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-12-23)
+## Current status (2026-12-24)
+
+- [Android release packages #112](https://github.com/sunveda/health-app/pull/112) checks the unsigned APK and App Bundle for the debug expense catalog across modules. Signing and distribution remain on hold.
 
 - [Packaged versions #111](https://github.com/sunveda/health-app/pull/111) checks version 0.1.0, build 1 and supported OS versions in the unsigned app artifacts.
 - [Simulator startup #110](https://github.com/sunveda/health-app/pull/110) waits for the selected iPhone to finish booting before tests. A startup failure stops the job before Xcode runs. All required walkthroughs still run once.

@@ -54,7 +54,7 @@ jobs:
       - name: Test release metadata checks
         run: python3 -m unittest discover -s scripts -p 'test_release_metadata.py'
 
-      - name: Test Android report verification
+      - name: Test Android report and release package verification
         run: python3 -m unittest discover -s scripts -t scripts -p 'test_android_*.py'
 
       - name: Test iOS simulator helpers
@@ -86,7 +86,7 @@ jobs:
         uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
       - name: Build and test Android app
-        run: ./gradlew --no-daemon test assembleDebug assembleRelease
+        run: ./gradlew --no-daemon test assembleDebug assembleRelease bundleRelease
 
       - name: Verify Android debug test results
         run: python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUnitTest
@@ -104,19 +104,11 @@ jobs:
           apkanalyzer manifest print app/build/outputs/apk/release/app-release-unsigned.apk |
             python3 ../../scripts/release_metadata.py android
 
-      - name: Check the unsigned Android release excludes the debug catalog
+      - name: Verify unsigned Android APK and App Bundle contents
         run: |
-          python3 - <<'PYTHON'
-          from pathlib import Path
-          from zipfile import ZipFile
-
-          with ZipFile("app/build/outputs/apk/release/app-release-unsigned.apk") as apk:
-              files = apk.namelist()
-              if "AndroidManifest.xml" not in files or "classes.dex" not in files:
-                  raise SystemExit("Missing Android release application")
-              if any(Path(name).name == "expense-review-samples.json" for name in files):
-                  raise SystemExit("Debug expense catalog found in Android release")
-          PYTHON
+          python3 ../../scripts/android_release_packages.py \
+            app/build/outputs/apk/release/app-release-unsigned.apk \
+            app/build/outputs/bundle/release/app-release.aab
 
   ios:
     name: iOS build and test
