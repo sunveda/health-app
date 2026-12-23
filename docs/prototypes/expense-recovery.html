@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>医療費の送信結果を確認する（操作見本）</title>
+<style>
+  :root { font: 100%/1.65 system-ui, sans-serif; color: #173b34; background: #eef4f1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 38rem; margin: auto; padding: clamp(1rem, 5vw, 2.5rem); overflow-wrap: anywhere; }
+  header { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  header strong { border-left: .32rem solid #18836a; padding-left: .65rem; }
+  h1 { font-size: 1.5rem; line-height: 1.4; margin: 1.25rem 0 .5rem; }
+  h2 { font-size: 1.15rem; margin: 0; }
+  p { margin: .5rem 0 1rem; }
+  button, select { color: inherit; background: white; font: inherit; padding: .65rem .8rem; border-radius: .55rem; border: 1px solid #60776e; min-height: 2.8rem; max-width: 100%; }
+  button { cursor: pointer; font-weight: 650; }
+  select, section button { width: 100%; margin-top: .55rem; }
+  button.primary { color: white; background: #14634f; border-color: #14634f; }
+  :focus-visible, section:focus { outline: .2rem solid #125db7; outline-offset: .2rem; }
+  article, section { border: 1px solid #bfd1c8; padding: 1.1rem; margin: 1rem 0; border-radius: .85rem; background: white; }
+  section[data-state="unknown"] { background: #fff7e2; border-color: #a57925; color: #573c0d; }
+  article p, footer { font-size: .9rem; color: #496059; }
+  dl { margin: 1rem 0; }
+  dl div { display: flex; gap: .25rem .75rem; flex-wrap: wrap; justify-content: space-between; margin: .25rem 0; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  dl div:last-child { border-top: 1px dashed #99b3a8; align-items: baseline; padding-top: .5rem; font-weight: bold; }
+  dl div:last-child dd { font-size: 1.55rem; }
+</style>
+<main>
+  <header><strong>医療費　操作見本</strong><button id="reset" type="button">見本をリセット</button></header>
+  <h1>送信結果の確認</h1>
+  <p>架空の明細で操作を試せます。実際の送信やファイルの作成は行いません。</p>
+  <label for="scenario">通信のシナリオ</label>
+  <select id="scenario" autocomplete="off">
+    <option value="accepted">受付後に応答が届かない</option>
+    <option value="missing">受付前に通信が切れる</option>
+    <option value="rejected">受付先から断られる</option>
+  </select>
+  <article aria-labelledby="bill">
+    <h2 id="bill">2024年分　記録のある診察費</h2>
+    <p>明細 SYNTH-LINE-001</p>
+    <dl>
+      <div><dt>支払額</dt><dd>15,000円</dd></div>
+      <div><dt>補てん額</dt><dd>3,000円</dd></div>
+      <div><dt>集計対象額（見本）</dt><dd>12,000円</dd></div>
+    </dl>
+    <div>送信先　テスト用の受付窓口</div>
+    <div>計算ルール　synthetic-expenses-v1</div>
+  </article>
+  <section tabindex="-1" aria-labelledby="heading" aria-describedby="message">
+    <h2 id="heading"></h2>
+    <p id="message"></p>
+    <div id="actions"></div>
+  </section>
+  <footer>この見本では最初の照会に失敗します。シナリオの変更、リセット、再読み込みで新しい練習を始めます。<p id="counts"></p></footer>
+</main>
+<script>
+  // S9 storyboard. Only the synthetic example above exists. Each scenario has its own dummy destination.
+  const $ = id => document.getElementById(id);
+  const panel = document.querySelector('section');
+  let attempts, lookups, receipt;
+  const screens = {
+    review: ['明細を確認してください', '金額と送信先を確認してから次に進んでください。', ['内容を確認しました', 'confirm']],
+    confirm: ['送信を試しますか？', '2024年分の12,000円の明細をテスト用の受付窓口に送る練習です。', ['送信を試す', 'send'], ['キャンセル', 'review']],
+    unknown: ['受付状況は不明です', '応答が届きませんでした。重複を防ぐため、もう一度送信する前に受付状況を確認してください。', ['受付状況を照会', 'lookup']],
+    offline: ['照会できませんでした', '受付状況はまだ不明です。時間をおいてもう一度照会してください。', ['もう一度照会', 'lookup']],
+    absent: ['受付記録はありません', '受付先に確認した結果、明細は届いていません。内容を確認してから再送できます。', ['明細に戻る', 'review']],
+    rejected: ['受け付けられませんでした', '受付先が今回の依頼を断りました。内容を確認してから再送できます。', ['明細に戻る', 'review']],
+    done: ['受付済みです', '受付番号（見本） DEMO-001。再送は不要です。'],
+  };
+  function show(state, focus = true) {
+    const [title, message, ...buttons] = screens[state];
+    panel.dataset.state = state;
+    $('heading').textContent = title;
+    $('message').textContent = message;
+    $('actions').replaceChildren();
+    buttons.forEach(([label, next], index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      if (!index) button.className = 'primary';
+      button.onclick = () => {
+        if (!button.isConnected) return;
+        if (next === 'send') {
+          attempts++;
+          const first = attempts === 1;
+          const scenario = $('scenario').value;
+          if (!first || scenario === 'accepted') receipt = true;
+          if (!first) show('done');
+          else show(scenario === 'rejected' ? 'rejected' : 'unknown');
+        } else if (next === 'lookup') {
+          lookups++;
+          if (lookups === 1) show('offline');
+          else show(receipt ? 'done' : 'absent');
+        } else show(next);
+      };
+      $('actions').append(button);
+    });
+    $('counts').textContent = '送信操作 ' + attempts + '回　照会 ' + lookups + '回';
+    if (focus) panel.focus();
+  }
+  function reset(focus) {
+    attempts = lookups = 0;
+    receipt = false;
+    show('review', focus);
+  }
+  $('reset').onclick = () => reset(true);
+  $('scenario').onchange = () => reset(false);
+  reset(false);
+</script>
+</html>

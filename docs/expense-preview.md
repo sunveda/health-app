@@ -57,6 +57,18 @@ On iOS and Android, select **要確認の明細のみ表示** in a case with bot
 4. If the user cancels, return to their expense details. If confirmation succeeds but its response is lost, a retry for the same confirmed preview returns the prior outcome. A failure keeps the status visible and allows a retry without creating a duplicate export. If a delivery outcome is unknown, resolve that attempt before offering to send again.
 5. Keep amounts, payees, receipts, line narratives and exported contents out of telemetry. A summary visible to one signed-in resident must disappear on sign-out. The current fixture demonstration requires no clinical upload or identity claim.
 
+## Try the Japanese receipt screens offline
+
+Open the [receipt recovery storyboard](prototypes/expense-recovery.html) in a browser from a local checkout. It uses the documented 2024 consultation above and a fictional destination. No data leaves the page. Choose **内容を確認しました** to review the proposed action, then **キャンセル** to return or **送信を試す** to simulate it.
+
+| Scenario | What to check |
+| --- | --- |
+| 受付後に応答が届かない | Select **受付状況を照会**. The first lookup fails. Select **もう一度照会** to recover receipt DEMO-001. The counter still shows one send. |
+| 受付前に通信が切れる | The second lookup confirms no record. Return to the details and confirm again to complete a second attempt. |
+| 受付先から断られる | The destination explicitly rejects the first attempt. A fresh review allows another attempt without a lookup. |
+
+The first two scenarios deliberately show the same uncertain outcome until the destination replies. Check that focus moves to the result and that the result offers only a lookup while delivery is uncertain. The counters count simulated attempts and lookups. Changing the scenario, resetting or reloading starts an independent exercise and discards all page state. Use the separate restart rehearsal below to check persistence. This design example does not select a destination for Q7 or implement an app export.
+
 ## Run the confirmation acceptance examples
 
 From the repository root, run the six scenarios against a fresh in-memory destination for each test.

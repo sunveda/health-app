@@ -1,0 +1,112 @@
+import { expect, type Page, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+const prototype = new URL(
+	"../../../docs/prototypes/expense-recovery.html",
+	import.meta.url,
+);
+const samples = JSON.parse(
+	readFileSync(
+		new URL(
+			"../../../packages/domain/native-samples/expense-review-samples.json",
+			import.meta.url,
+		),
+		"utf8",
+	),
+);
+const button = (page: Page, name: string) =>
+	page.getByRole("button", { name, exact: true });
+const panel = (page: Page) => page.getByRole("region");
+async function send(page: Page) {
+	await button(page, "内容を確認しました").press("Enter");
+	await expect(panel(page)).toBeFocused();
+	await button(page, "送信を試す").press("Enter");
+}
+test.beforeEach(async ({ page, context }) => {
+	await context.setOffline(true);
+	await page.goto(prototype.href);
+});
+
+test("the offline example matches the bundled sample and cancels before any attempt", async ({
+	page,
+}) => {
+	const sample = samples.cases.find(
+		(row: { caseId: string }) =>
+			row.caseId === "SYNTH-CASE-documented-consultation",
+	);
+	expect(sample.calculationStatus).toBe("ready_for_export");
+	expect(sample.lines).toHaveLength(1);
+	const item = sample.lines[0];
+	const article = page.getByRole("article");
+	for (const value of [
+		sample.taxYear + "年分",
+		sample.titleJa,
+		item.lineId,
+		samples.rulesVersion,
+		...[item.amountJpy, item.reimbursedJpy, sample.eligibleAmountJpy].map(
+			(amount) => amount.toLocaleString("ja-JP") + "円",
+		),
+	]) {
+		await expect(article).toContainText(value);
+	}
+	await button(page, "内容を確認しました").click();
+	await button(page, "キャンセル").click();
+	await expect(panel(page)).toBeFocused();
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await expect(page.locator("#counts")).toHaveText("送信操作 0回　照会 0回");
+});
+
+for (const scenario of ["accepted", "missing"]) {
+	test(
+		"lost response allows lookup only until resolved for " + scenario,
+		async ({ page }) => {
+			await page.setViewportSize({ width: 320, height: 720 });
+			await page.getByLabel("通信のシナリオ").selectOption(scenario);
+			await send(page);
+			await expect(panel(page)).toHaveAccessibleName("受付状況は不明です");
+			await expect(panel(page).getByRole("button")).toHaveCount(1);
+			await button(page, "受付状況を照会").click();
+			await expect(panel(page)).toBeFocused();
+			await expect(panel(page)).toHaveAccessibleDescription(/まだ不明/);
+			await expect(panel(page).getByRole("button")).toHaveCount(1);
+			await expect(page.locator("#counts")).toHaveText(
+				"送信操作 1回　照会 1回",
+			);
+			await button(page, "もう一度照会").click();
+			if (scenario === "missing") {
+				await expect(panel(page)).toHaveAccessibleName("受付記録はありません");
+				await button(page, "明細に戻る").click();
+				await expect(button(page, "送信を試す")).toHaveCount(0);
+				await send(page);
+			}
+			await expect(panel(page)).toHaveAccessibleName("受付済みです");
+			await expect(panel(page)).toHaveAccessibleDescription(/DEMO-001/);
+			await expect(panel(page).getByRole("button")).toHaveCount(0);
+			await expect(page.locator("#counts")).toHaveText(
+				"送信操作 " + (scenario === "missing" ? 2 : 1) + "回　照会 2回",
+			);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBe(320);
+			await button(page, "見本をリセット").click();
+			await expect(panel(page)).not.toContainText("DEMO-001");
+			await expect(page.locator("#counts")).toHaveText(
+				"送信操作 0回　照会 0回",
+			);
+		},
+	);
+}
+
+test("changing scenarios discards confirmation and a rejection permits a reviewed retry", async ({
+	page,
+}) => {
+	await button(page, "内容を確認しました").click();
+	await page.getByLabel("通信のシナリオ").selectOption("rejected");
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await send(page);
+	await expect(panel(page)).toHaveAccessibleName("受け付けられませんでした");
+	await button(page, "明細に戻る").click();
+	await send(page);
+	await expect(panel(page)).toHaveAccessibleName("受付済みです");
+	await expect(page.locator("#counts")).toHaveText("送信操作 2回　照会 0回");
+});

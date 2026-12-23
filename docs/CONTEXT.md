@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [Expense receipt rehearsal #116](https://github.com/sunveda/health-app/pull/116) adds a Japanese offline design example for lost replies, missing requests and rejected attempts. Q7 remains open. The app has no sending or receipt service.
+
 - [iOS test evidence #115](https://github.com/sunveda/health-app/pull/115) requires all 18 current unit tests and seven UI tests by name. The simulator summary and individual case counts must agree. This changes CI verification only.
 
 - [Compressed release resources #114](https://github.com/sunveda/health-app/pull/114) extends the native checks to ZIP and gzip resources on both platforms. Unreadable archives and limit violations stop verification. Signed builds, other compression formats and transformed case IDs still need review.
