@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-23)
 
+- [iOS test verification #106](https://github.com/sunveda/health-app/pull/106) requires nine named unit checks for privacy, disabled integrations and expense confirmation alongside the seven UI cases.
+
 - [Hosting update #105](https://github.com/sunveda/health-app/pull/105) retires the planned Vercel deployment. No replacement provider or region is selected. Keep tests synthetic and identity and clinical uploads disabled.
 
 - [Web expense review #104](https://github.com/sunveda/health-app/pull/104) keeps the yen symbol consistent when the page becomes interactive. Web CI now runs the synthetic expense samples and editing flows in Chromium and iPhone-sized WebKit.
