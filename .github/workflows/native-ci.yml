@@ -51,6 +51,9 @@ jobs:
         shell: bash
         run: python3 -m unittest discover -s packages/domain -t packages/domain -p 'test_*.py'
 
+      - name: Test Android report verification
+        run: python3 -m unittest discover -s scripts -t scripts -p 'test_android_*.py'
+
       - name: Test iOS simulator helpers
         shell: bash
         run: python3 -m unittest discover -s scripts -t scripts -p 'test_ios_*.py'
@@ -81,6 +84,9 @@ jobs:
 
       - name: Build and test Android app
         run: ./gradlew --no-daemon test assembleDebug
+
+      - name: Verify Android debug test results
+        run: python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUnitTest
 
       - name: Verify packaged debug expense samples
         run: |
