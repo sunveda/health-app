@@ -13,6 +13,12 @@ IOS = {
     "MinimumOSVersion": "17.0",
     "CFBundlePackageType": "APPL",
     "CFBundleSupportedPlatforms": ["iPhoneOS"],
+    "UIDeviceFamily": [1, 2],
+    "UILaunchScreen": {},
+    "UISupportedInterfaceOrientations": [
+        "UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft",
+        "UIInterfaceOrientationLandscapeRight", "UIInterfaceOrientationPortraitUpsideDown",
+    ],
 }
 
 
@@ -28,6 +34,26 @@ class ReleaseMetadataTests(unittest.TestCase):
         for fmt in (plistlib.FMT_BINARY, plistlib.FMT_XML):
             check_ios(plistlib.dumps(IOS, fmt=fmt))
         check_android(manifest('<uses-permission android:name="com.sunveda.healthapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>'))
+
+    def test_checks_ios_launch_screen_and_phone_and_tablet_targets(self):
+        for key, invalid in (("UILaunchScreen", "true"), ("UIDeviceFamily", [1]),
+                             ("UIDeviceFamily", [True, 2]), ("UIDeviceFamily", [2])):
+            missing = IOS.copy()
+            del missing[key]
+            for metadata in (missing, {**IOS, key: invalid}):
+                with self.subTest(key=key, value=metadata.get(key)), self.assertRaises(ValueError):
+                    check_ios(plistlib.dumps(metadata))
+
+    def test_checks_tablet_orientations_including_device_specific_overrides(self):
+        key = "UISupportedInterfaceOrientations"
+        orientations = IOS[key]
+        check_ios(plistlib.dumps({**IOS, key: orientations[::-1]}))
+        for suffix in ("", "~ipad", "-iphoneos~ipad", "-iphoneos"):
+            for invalid in (orientations[1:], [orientations[0]] * 4, "portrait", [[]]):
+                with self.subTest(suffix=suffix, value=invalid), self.assertRaises(ValueError):
+                    check_ios(plistlib.dumps({**IOS, key + suffix: invalid}))
+        with self.assertRaises(ValueError):
+            check_ios(plistlib.dumps({k: v for k, v in IOS.items() if k != key}))
 
     def test_rejects_missing_and_mismatched_ios_versions(self):
         for key, unexpected in (
