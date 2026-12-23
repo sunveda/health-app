@@ -109,4 +109,25 @@ Health and Settings shells (and a Home status line) read adapter status and show
 
 Under **健康 → 架空の文書で確認と削除を試す**, start with a single quarantined sample. Try a successful scan, open revision 1 as the sample owner, then switch to the other viewer. Returning to the owner requires reopening the revision before confirming review. The owner can reopen the confirmed revision for reading until deletion starts. A rejected scan or scanner error offers cleanup with the same generic message. Requesting deletion closes review immediately. Interrupt cleanup to see the pending status, then retry to complete removal.
 
-The exercise holds a stage and a sample viewer in page memory. Reloading starts a fresh exercise. It uses no file bytes, credentials or delivery service. The Health tab continues to show the configured adapter status. Transfer authorization, retention expiry, restored backups and provider integration require separate acceptance checks.
+The exercise holds a stage and a sample viewer in page memory. Reloading starts a fresh exercise. It uses no file bytes, credentials or delivery service. The Health tab continues to show the configured adapter status. Transfer authorization and provider integration require separate acceptance checks. The offline exercise below covers expiry and restore using a synthetic backup.
+
+### Rehearse retention expiry and recovery from an older backup
+
+Open the [offline Japanese retention and restore exercise](prototypes/clinical-retention.html). The synthetic backup contains two documents from before expiry. A is awaiting a scan and B is already available. Complete A’s scan and open it, then simulate expiry. Its contents disappear immediately and cleanup remains pending. You can also expire A while its scan is pending.
+
+Restore the older backup and deliver the scan result again. The exercise checks a separate deletion record before publishing the restored rows or accepting the result. A stays inaccessible, B remains available, and a failed cleanup still needs a retry. Repeat the restore after cleanup succeeds. Reloading starts the exercise again. The exercise uses page memory and fictional labels. It sets no retention duration or backup-erasure deadline.
+
+
+#### Try a previous read permission
+
+After opening A, open B and choose **前の閲覧許可で文書 A を開く**. The earlier permission still works. Restore the older backup and complete the scan again. Open B and retry the same permission. It must leave B on screen even though the regular button can open A again.
+
+Open A normally to obtain a fresh permission. Choose either **文書 A を削除する** or **文書 A の保存期限を過ぎる**. Confirm the viewer clears immediately. Repeat the previous permission check during cleanup, after an interruption and after a successful retry. Include a backup restore and a late scan each time. B must remain readable throughout. Reloading clears all sample state.
+
+This exercise models a read permission with an in-memory counter. An actual storage adapter still needs an independent test that an issued read handle stops returning bytes when removal starts.
+
+### Rehearse an interrupted transfer confirmation
+
+Open the [offline Japanese transfer exercise](prototypes/clinical-transfer.html). It starts with a fictional transfer whose bytes have already arrived. Simulate losing the reply to finalization, then confirm the same transfer again. The exercise keeps the receiver’s quarantine receipt separate from the reply on screen. The first accepted request creates one quarantine entry. Retries with valid authorization recover the same receipt.
+
+Expire the permission and try confirming again. The old permission cannot create an entry or retrieve the receipt. Reload and expire the permission before the first confirmation to verify the count stays at zero. The count is visible to the exercise reviewer for inspection. The page uses no file, network request, credential or provider API.
