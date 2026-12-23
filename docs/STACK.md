@@ -145,7 +145,7 @@ All device kits go through **Core / platform adapters** built only by `Compositi
 | Tool | Purpose |
 |---|---|
 | GitHub Actions `native-ci.yml` | contracts JSON syntax and portal schema fixtures · forbidden-pattern scan · domain tests · Android `test assembleDebug` · iOS XcodeGen + `xcodebuild test` |
-| GitHub Actions `web-ci.yml` | Web gates: pattern checker tests + `scripts/check-web-patterns.py`; frozen install, production audit, typecheck, lint, unit tests, build and browser interaction tests |
+| GitHub Actions `web-ci.yml` | Web gates: pattern checker tests + `scripts/check-web-patterns.py`; frozen install, production audit, typecheck, lint, unit tests, build and browser interaction tests in Chromium plus wellness and expense checks in mobile WebKit |
 | `scripts/check-web-patterns.py` | Web forbidden patterns: browser storage, XSS sinks, SDKs outside `core/`, secrets, public blob, unpinned deps |
 | `scripts/check-forbidden-patterns.py` | Reject secrets / prohibited samples / kit constructors outside CompositionRoot |
 | `scripts/ios_simulator_destination.py` | Pick simulator destination for CI |

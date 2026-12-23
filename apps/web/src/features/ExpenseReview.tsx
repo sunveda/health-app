@@ -13,6 +13,12 @@ const yen = new Intl.NumberFormat("ja-JP", {
   style: "currency",
   currency: "JPY",
 });
+// WebKit can return U+00A5 where the server renders U+FFE5. Keep the
+// currency symbol identical during hydration and after edits.
+function formatYen(value: number): string {
+  return yen.format(value).replace("¥", "￥");
+}
+
 const destination = "このブラウザの画面";
 const notice =
   "架空の明細と仮の判定ルールを使った操作例です。税務申告には使用できません。";
@@ -259,7 +265,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
             {provisional ? "暫定小計" : "集計額"}
           </div>
           <strong className="amount">
-            {yen.format(preview.eligibleAmountJpy)}
+            {formatYen(preview.eligibleAmountJpy)}
           </strong>
           <p className="summary-status">
             {labels.status[preview.calculationStatus]}
@@ -299,15 +305,15 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
             <dl className="values">
               <div>
                 <dt>支払額</dt>
-                <dd>{yen.format(line.amountJpy)}</dd>
+                <dd>{formatYen(line.amountJpy)}</dd>
               </div>
               <div>
                 <dt>補填額</dt>
-                <dd>{yen.format(line.reimbursedJpy)}</dd>
+                <dd>{formatYen(line.reimbursedJpy)}</dd>
               </div>
               <div>
                 <dt>集計対象額</dt>
-                <dd>{yen.format(line.eligibleAmountJpy)}</dd>
+                <dd>{formatYen(line.eligibleAmountJpy)}</dd>
               </div>
             </dl>
             <label className="case-select">
@@ -473,12 +479,12 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
               {original.titleJa} · {preview.taxYear}年分
             </p>
             <p className="dialog-total">
-              集計額　{yen.format(preview.eligibleAmountJpy)}
+              集計額　{formatYen(preview.eligibleAmountJpy)}
             </p>
             <ul>
               {included.map((line) => (
                 <li key={line.lineId}>
-                  {line.lineId}　{yen.format(line.eligibleAmountJpy)}
+                  {line.lineId}　{formatYen(line.eligibleAmountJpy)}
                 </li>
               ))}
             </ul>
