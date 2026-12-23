@@ -35,6 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-23)
 
+- [Packaged versions #111](https://github.com/sunveda/health-app/pull/111) checks version 0.1.0, build 1 and supported OS versions in the unsigned app artifacts.
 - [Simulator startup #110](https://github.com/sunveda/health-app/pull/110) waits for the selected iPhone to finish booting before tests. A startup failure stops the job before Xcode runs. All required walkthroughs still run once.
 
 - [Release metadata #109](https://github.com/sunveda/health-app/pull/109) checks the Android APK manifest and iPhoneOS app plist against the current privacy baseline. Signed entitlements and Play splits still need separate verification.

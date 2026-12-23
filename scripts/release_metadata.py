@@ -8,6 +8,8 @@ import sys
 from xml.etree import ElementTree
 
 APP_ID = "com.sunveda.healthapp"
+RELEASE_VERSION = "0.1.0"
+RELEASE_BUILD = "1"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 RESTRICTED = {
     "ACTIVITY_RECOGNITION", "BODY_SENSORS", "BODY_SENSORS_BACKGROUND",
@@ -22,6 +24,15 @@ def check_android(data: bytes) -> None:
     root = ElementTree.fromstring(data)
     if root.tag != "manifest" or root.get("package") != APP_ID:
         raise ValueError("Unexpected Android application ID")
+    if (root.get(ANDROID + "versionName") != RELEASE_VERSION
+            or root.get(ANDROID + "versionCode") != RELEASE_BUILD
+            or root.get(ANDROID + "versionCodeMajor", "0") != "0"):
+        raise ValueError("Unexpected Android version or build")
+    sdk = root.findall("uses-sdk")
+    if (len(sdk) != 1 or sdk[0].get(ANDROID + "minSdkVersion") != "26"
+            or sdk[0].get(ANDROID + "targetSdkVersion") != "37"
+            or ANDROID + "maxSdkVersion" in sdk[0].attrib):
+        raise ValueError("Unexpected Android platform requirements")
     apps = root.findall("application")
     if len(apps) != 1 or apps[0].get(ANDROID + "allowBackup") != "false":
         raise ValueError("Android backups must be explicitly disabled")
@@ -45,6 +56,10 @@ def check_ios(data: bytes) -> None:
         or info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]
     ):
         raise ValueError("Expected the HealthApp iPhoneOS application")
+    if (info.get("CFBundleShortVersionString") != RELEASE_VERSION
+            or info.get("CFBundleVersion") != RELEASE_BUILD
+            or info.get("MinimumOSVersion") != "17.0"):
+        raise ValueError("Unexpected iOS version, build or deployment target")
     for key in info:
         # Include device and platform variants such as Key-iphoneos~ipad.
         base = key.split("~", 1)[0].split("-", 1)[0]
