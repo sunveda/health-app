@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -6,11 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ios_release_resources import CATALOG, verify_app
+from ios_release_resources import CATALOG, READ_SIZE, verify_app
 
 
 class ReleaseResourcesTest(unittest.TestCase):
-    catalog = b"synthetic test catalog"
+    catalog = CATALOG.read_bytes()
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -37,6 +38,31 @@ class ReleaseResourcesTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify_app(self.app, self.catalog)
                 target.unlink()
+
+    def test_reformatted_and_partial_debug_resources_are_rejected(self):
+        original = json.loads(self.catalog)
+        renamed = self.resources / "localized.dat"
+        for value in (json.dumps(original, sort_keys=True, separators=(",", ":")),
+                      json.dumps(original["cases"][-1], indent=2)):
+            for encoding in ("utf-8", "utf-16-le", "utf-16-be"):
+                with self.subTest(encoding=encoding, length=len(value)):
+                    renamed.write_bytes(value.encode(encoding))
+                    with self.assertRaises(ValueError):
+                        verify_app(self.app, self.catalog)
+
+    def test_looks_across_reads_and_checks_the_executable(self):
+        label = json.loads(self.catalog)["cases"][0]["caseId"]
+        marker = label.encode("utf-16-le")
+        self.binary.write_bytes(b"X" * (READ_SIZE - 3) + marker + b"trailer")
+        with self.assertRaisesRegex(ValueError, "Debug catalog case"):
+            verify_app(self.app, self.catalog)
+
+    def test_unrelated_samples_are_allowed_and_bad_references_fail_closed(self):
+        (self.resources / "different.json").write_text('{"caseId":"SYNTH-CASE-unrelated"}')
+        verify_app(self.app, self.catalog)
+        for bad in [b"bad", b"[]", b'{"cases":[]}', b'{"cases":[{}]}', b'{"cases":[{"caseId":"x"}]}']:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                verify_app(self.app, bad)
 
     def test_requires_root_components_and_nonempty_reference(self):
         with self.assertRaises(ValueError):
@@ -68,7 +94,7 @@ class ReleaseResourcesTest(unittest.TestCase):
                 verify_app(self.app, self.catalog)
 
     def test_command_reports_failure_without_resource_paths_or_content(self):
-        (self.resources / "private-resource").write_bytes(CATALOG.read_bytes())
+        (self.resources / "private-resource").write_text(json.dumps(json.loads(self.catalog)["cases"][0]))
         command = [sys.executable, str(Path(__file__).with_name("ios_release_resources.py"))]
         for app in (self.app, self.app / "missing"):
             result = subprocess.run([*command, str(app)], capture_output=True)

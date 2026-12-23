@@ -133,7 +133,7 @@ python3 scripts/ios_release_resources.py "$IOS_APP"
 python3 -m unittest discover -s scripts -p 'test_ios_release_resources.py'
 ```
 
-The check requires a nonempty Info.plist and executable. It walks nested resources, including extensions and localized bundles, and rejects the debug catalog name in any letter case or a byte-identical file under another name. It fails on unreadable directories, symbolic links and special files. The current app uses regular files and directories only. Verify any new packaging requirements before accepting a layout change. No resource contents or paths appear in the result. Compressed or transformed copies under other names still require review. Check metadata, entitlements and signatures separately.
+The check requires a nonempty Info.plist and executable. It walks nested resources, including extensions and localized bundles, and rejects the debug catalog name in any letter case or a byte-identical file under another name. The checker scans every regular file, including executables, for any current sample case ID in UTF-8 or either UTF-16 byte order. This catches reformatted JSON, individual cases and identifiers split across reads. It also rejects an invalid reference catalog, unreadable files or directories, symbolic links and special files. The current app uses regular files and directories only. Verify any new packaging requirements before accepting a layout change. No resource contents or paths appear in the result. Inspect compressed resources and transformed copies whose case IDs were removed, escaped or changed separately. Check metadata, entitlements and signatures separately.
 
 ### Release metadata
 
