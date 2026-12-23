@@ -83,7 +83,7 @@ jobs:
         uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
       - name: Build and test Android app
-        run: ./gradlew --no-daemon test assembleDebug
+        run: ./gradlew --no-daemon test assembleDebug assembleRelease
 
       - name: Verify Android debug test results
         run: python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUnitTest
@@ -93,6 +93,20 @@ jobs:
           set -euo pipefail
           unzip -p app/build/outputs/apk/debug/app-debug.apk assets/expense-review-samples.json |
             cmp - ../../packages/domain/native-samples/expense-review-samples.json
+
+      - name: Check the unsigned Android release excludes the debug catalog
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          with ZipFile("app/build/outputs/apk/release/app-release-unsigned.apk") as apk:
+              files = apk.namelist()
+              if "AndroidManifest.xml" not in files or "classes.dex" not in files:
+                  raise SystemExit("Missing Android release application")
+              if any(Path(name).name == "expense-review-samples.json" for name in files):
+                  raise SystemExit("Debug expense catalog found in Android release")
+          PYTHON
 
   ios:
     name: iOS build and test
@@ -167,3 +181,18 @@ jobs:
         run: |
           product="$RUNNER_TEMP/HealthApp-derived/Build/Products/Debug-iphonesimulator/HealthApp.app"
           cmp ../../packages/domain/native-samples/expense-review-samples.json "$product/expense-review-samples.json"
+
+      - name: Check the unsigned iOS release excludes the debug catalog
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project HealthApp.xcodeproj -scheme HealthApp \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/HealthApp-release" CODE_SIGNING_ALLOWED=NO build
+          product="$RUNNER_TEMP/HealthApp-release/Build/Products/Release-iphoneos/HealthApp.app"
+          test -x "$product/HealthApp"
+          found="$(find "$product" -name expense-review-samples.json -print -quit)"
+          if [[ -n "$found" ]]; then
+            echo "Debug expense catalog found in iOS release" >&2
+            exit 1
+          fi

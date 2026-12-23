@@ -60,7 +60,7 @@ python3 -m venv "$portal_env"
 
 ```bash
 cd apps/android
-./gradlew --no-daemon test assembleDebug
+./gradlew --no-daemon test assembleDebug assembleRelease
 python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUnitTest
 ```
 
@@ -101,6 +101,8 @@ The browser suite checks the rendered Japanese amounts, reasons and preview cont
 Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storage may be imported **only** under `apps/web/src/core/`; stub adapters are constructed **only** in `apps/web/src/core/composition-root.ts`; Preview and local environments use synthetic data and separate credentials; never commit `.env*` files except `.env.example`.
 
 ## 3. CI jobs
+
+**BUILT — Native CI.** Both debug apps must include the shared `expense-review-samples.json` exactly. The unsigned Android release APK and the unsigned iOS device Release app must omit it. CI checks that each release contains an application before inspecting its resources. The separate iPhone simulator test step still requires an available simulator and passing tests.
 
 `Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build, the full Chromium browser suite and the offline wellness and synthetic expense walkthroughs in WebKit using the iPhone 13 profile. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
 

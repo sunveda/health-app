@@ -26,6 +26,9 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: My Health
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         SWIFT_EMIT_LOC_STRINGS: YES
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: "$(inherited) expense-review-samples.json"
   HealthAppTests:
     type: bundle.unit-test
     platform: iOS
