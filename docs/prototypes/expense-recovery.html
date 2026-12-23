@@ -14,9 +14,13 @@
   h1 { font-size: 1.5rem; line-height: 1.4; margin: 1.25rem 0 .5rem; }
   h2 { font-size: 1.15rem; margin: 0; }
   p { margin: .5rem 0 1rem; }
-  button, select { color: inherit; background: white; font: inherit; padding: .65rem .8rem; border-radius: .55rem; border: 1px solid #60776e; min-height: 2.8rem; max-width: 100%; }
-  button { cursor: pointer; font-weight: 650; }
-  select, section button { width: 100%; margin-top: .55rem; }
+  button { cursor: pointer; color: inherit; background: white; font: inherit; padding: .65rem .8rem; border-radius: .55rem; border: 1px solid #60776e; min-height: 2.8rem; max-width: 100%; font-weight: 650; }
+  section button { width: 100%; margin-top: .55rem; }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { padding: 0; font-weight: 650; }
+  label { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr); align-items: center; gap: .6rem; margin-top: .5rem; padding: .65rem; cursor: pointer; border: 1px solid #60776e; border-radius: .55rem; background: white; }
+  label:has(:checked) { border-color: #14634f; background: #dbefe6; font-weight: 650; }
+  input { margin: 0; width: 1.25rem; height: 1.25rem; accent-color: #14634f; }
   button.primary { color: white; background: #14634f; border-color: #14634f; }
   :focus-visible, section:focus { outline: .2rem solid #125db7; outline-offset: .2rem; }
   article, section { border: 1px solid #bfd1c8; padding: 1.1rem; margin: 1rem 0; border-radius: .85rem; background: white; }
@@ -32,12 +36,12 @@
   <header><strong>医療費　操作見本</strong><button id="reset" type="button">見本をリセット</button></header>
   <h1>送信結果の確認</h1>
   <p>架空の明細で操作を試せます。実際の送信やファイルの作成は行いません。</p>
-  <label for="scenario">通信のシナリオ</label>
-  <select id="scenario" autocomplete="off">
-    <option value="accepted">受付後に応答が届かない</option>
-    <option value="missing">受付前に通信が切れる</option>
-    <option value="rejected">受付先から断られる</option>
-  </select>
+  <fieldset id="scenario">
+    <legend>通信のシナリオ</legend>
+    <label><input type="radio" name="scenario" value="accepted" autocomplete="off" checked><span>受付後に応答が届かない</span></label>
+    <label><input type="radio" name="scenario" value="missing" autocomplete="off"><span>受付前に通信が切れる</span></label>
+    <label><input type="radio" name="scenario" value="rejected" autocomplete="off"><span>受付先から断られる</span></label>
+  </fieldset>
   <article aria-labelledby="bill">
     <h2 id="bill">2024年分　記録のある診察費</h2>
     <p>明細 SYNTH-LINE-001</p>
@@ -86,7 +90,7 @@
         if (next === 'send') {
           attempts++;
           const first = attempts === 1;
-          const scenario = $('scenario').value;
+          const scenario = $('scenario').querySelector(':checked').value;
           if (!first || scenario === 'accepted') receipt = true;
           if (!first) show('done');
           else show(scenario === 'rejected' ? 'rejected' : 'unknown');

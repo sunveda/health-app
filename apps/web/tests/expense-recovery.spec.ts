@@ -61,7 +61,14 @@ for (const scenario of ["accepted", "missing"]) {
 		"lost response allows lookup only until resolved for " + scenario,
 		async ({ page }) => {
 			await page.setViewportSize({ width: 320, height: 720 });
-			await page.getByLabel("通信のシナリオ").selectOption(scenario);
+			await page
+				.getByRole("radio", {
+					name:
+						scenario === "accepted"
+							? "受付後に応答が届かない"
+							: "受付前に通信が切れる",
+				})
+				.check();
 			await send(page);
 			await expect(panel(page)).toHaveAccessibleName("受付状況は不明です");
 			await expect(panel(page).getByRole("button")).toHaveCount(1);
@@ -101,7 +108,7 @@ test("changing scenarios discards confirmation and a rejection permits a reviewe
 	page,
 }) => {
 	await button(page, "内容を確認しました").click();
-	await page.getByLabel("通信のシナリオ").selectOption("rejected");
+	await page.getByRole("radio", { name: "受付先から断られる" }).check();
 	await expect(button(page, "送信を試す")).toHaveCount(0);
 	await send(page);
 	await expect(panel(page)).toHaveAccessibleName("受け付けられませんでした");
@@ -109,4 +116,38 @@ test("changing scenarios discards confirmation and a rejection permits a reviewe
 	await send(page);
 	await expect(panel(page)).toHaveAccessibleName("受付済みです");
 	await expect(page.locator("#counts")).toHaveText("送信操作 2回　照会 0回");
+});
+
+test("the full scenario labels wrap at double text size and arrow keys reset a pending confirmation", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await page.evaluate(() => {
+		document.documentElement.style.fontSize = "200%";
+	});
+	const scenarios = page.getByRole("group", { name: "通信のシナリオ" });
+	const options = scenarios.getByRole("radio");
+	await expect(options).toHaveCount(3);
+	await expect(options.first()).toBeChecked();
+	const labels = scenarios.locator("label span");
+	await expect(labels).toHaveCount(3);
+	for (const label of await labels.all()) {
+		const fits = await label.evaluate(
+			(el) =>
+				el.scrollWidth <= el.clientWidth &&
+				el.scrollHeight <= el.clientHeight &&
+				el.clientHeight >= 1.9 * parseFloat(getComputedStyle(el).lineHeight),
+		);
+		expect(fits).toBe(true);
+	}
+	await button(page, "内容を確認しました").press("Enter");
+	await expect(button(page, "送信を試す")).toBeVisible();
+	await options.first().press("ArrowDown");
+	await expect(options.nth(1)).toBeChecked();
+	await expect(options.nth(1)).toBeFocused();
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await expect(page.locator("#counts")).toHaveText("送信操作 0回　照会 0回");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
 });

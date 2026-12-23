@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [Offline scenario accessibility #117](https://github.com/sunveda/health-app/pull/117) shows all three Japanese receipt scenarios as wrapping radio labels. Check keyboard selection and confirmation reset with enlarged text. This is a design example only.
+
 - [Expense receipt rehearsal #116](https://github.com/sunveda/health-app/pull/116) adds a Japanese offline design example for lost replies, missing requests and rejected attempts. Q7 remains open. The app has no sending or receipt service.
 
 - [iOS test evidence #115](https://github.com/sunveda/health-app/pull/115) requires all 18 current unit tests and seven UI tests by name. The simulator summary and individual case counts must agree. This changes CI verification only.
