@@ -60,6 +60,25 @@ def check_ios(data: bytes) -> None:
             or info.get("CFBundleVersion") != RELEASE_BUILD
             or info.get("MinimumOSVersion") != "17.0"):
         raise ValueError("Unexpected iOS version, build or deployment target")
+    families = info.get("UIDeviceFamily")
+    if (not isinstance(families, list) or not all(type(item) is int for item in families)
+            or sorted(families) != [1, 2]):
+        raise ValueError("Expected both iPhone and iPad targets")
+    if not isinstance(info.get("UILaunchScreen"), dict):
+        raise ValueError("Missing generated iOS launch screen")
+    orientations = {
+        "UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown",
+        "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight",
+    }
+    # A tablet or platform override can narrow the shared declaration.
+    key = "UISupportedInterfaceOrientations"
+    for suffix in ("", "~ipad", "-iphoneos", "-iphoneos~ipad"):
+        if suffix and key + suffix not in info:
+            continue
+        values = info.get(key + suffix)
+        if (not isinstance(values, list) or not all(isinstance(item, str) for item in values)
+                or set(values) != orientations):
+            raise ValueError("Missing required iPad interface orientations")
     for key in info:
         # Include device and platform variants such as Key-iphoneos~ipad.
         base = key.split("~", 1)[0].split("-", 1)[0]
