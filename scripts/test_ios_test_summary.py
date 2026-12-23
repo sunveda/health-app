@@ -1,4 +1,9 @@
 import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 from ios_test_summary import report, report_targets
@@ -109,3 +114,45 @@ class TestTargetResults(unittest.TestCase):
         for tree in [{}, {"testNodes": [None]}, {"testNodes": [{"children": None}]}]:
             with self.subTest(tree=tree), self.assertRaises(ValueError):
                 report_targets(tree, io.StringIO())
+
+    def test_command_reconciles_the_same_run_without_printing_private_input(self):
+        unit = self.bundle("Unit test bundle", "HealthAppTests", ["Passed"])
+        ui = self.bundle("UI test bundle", "HealthAppUITests", ["Passed", "Skipped"])
+        unit_case = unit["children"][0]["children"][0]
+        ui_cases = ui["children"][0]["children"]
+        unit_case["nodeIdentifier"] = ui_cases[0]["nodeIdentifier"] = "Example/testA()"
+        ui_cases[1]["nodeIdentifier"] = "Private/testB()"
+        tree = {"testNodes": [unit, ui]}
+        good = {**summary(2, 0, 1), "totalTestCount": 3, "result": "Passed"}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "private-tree.json"
+
+            def run(data):
+                result = subprocess.run(
+                    [sys.executable, str(Path(__file__).with_name("ios_test_summary.py")),
+                     "--test-tree", str(path), "--require-ui-case", "Example/testA()",
+                     "--require-unit-case", "Example/testA()"],
+                    input=json.dumps(data), capture_output=True, text=True, check=False,
+                )
+                self.assertNotIn("private", (result.stdout + result.stderr).lower())
+                self.assertNotIn("Traceback", result.stderr)
+                return result.returncode
+
+            path.write_text(json.dumps(tree))
+            self.assertEqual(run(good), 0)
+            for changes in ({"totalTestCount": 4}, {"totalTestCount": True}, {"result": "Failed"},
+                            {"passedTests": 3, "skippedTests": 0}, {"passedTests": 1, "totalTestCount": 2}):
+                with self.subTest(changes=changes):
+                    self.assertEqual(run({**good, **changes}), 1)
+            for changes in ({"nodeIdentifier": "Example/testA()"}, {"nodeIdentifier": None},
+                            {"result": "Failed"}, {"result": "unknown"}):
+                original = ui_cases[1]
+                ui_cases[1] = {**original, **changes, "failureText": "private fixture"}
+                path.write_text(json.dumps(tree))
+                with self.subTest(changes=changes):
+                    self.assertEqual(run(good), 1)
+                ui_cases[1] = original
+            path.write_bytes(b"\xffprivate")
+            self.assertEqual(run(good), 1)
+            path.unlink()
+            self.assertEqual(run(good), 1)
