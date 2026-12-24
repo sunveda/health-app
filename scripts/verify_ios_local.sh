@@ -47,7 +47,7 @@ PY
 build=(xcodebuild -quiet -project HealthApp.xcodeproj -scheme HealthApp CODE_SIGNING_ALLOWED=NO)
 "${build[@]}" -configuration Debug -sdk iphonesimulator -derivedDataPath "$work/debug" \
   -destination "platform=iOS Simulator,id=$device" -resultBundlePath "$work/HealthApp.xcresult" test
-bash ../../scripts/verify_ios_results.sh "$work/HealthApp.xcresult"
+bash ../../scripts/verify_ios_results.sh "$work/HealthApp.xcresult" "$device"
 debug="$work/debug/Build/Products/Debug-iphonesimulator/HealthApp.app"
 cmp ../../packages/domain/native-samples/expense-review-samples.json "$debug/expense-review-samples.json"
 

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import sys
 
 
@@ -18,6 +19,34 @@ def report(summary, output):
     total = summary.get("totalTestCount", sum(counts))
     return (passed > 0 and failed == 0 and type(total) is int and total == sum(counts)
             and summary.get("result", "Passed") == "Passed")
+
+
+def check_destination(summary, tree, simulator_id):
+    """Bind both xcresulttool views to the single destination used by xcodebuild."""
+    def single(data, key):
+        values = data.get(key) if isinstance(data, dict) else None
+        if not isinstance(values, list) or len(values) != 1 or not isinstance(values[0], dict):
+            raise ValueError("Expected one simulator and one configuration")
+        return values[0]
+
+    if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", simulator_id):
+        raise ValueError("Invalid simulator identifier")
+    run = single(summary, "devicesAndConfigurations")
+    for device in (run.get("device"), single(tree, "devices")):
+        if (not isinstance(device, dict) or device.get("platform") != "iOS Simulator"
+                or not isinstance(device.get("deviceId"), str)
+                or device["deviceId"].lower() != simulator_id.lower()):
+            raise ValueError("Unexpected test destination")
+
+    plan = single(tree, "testPlanConfigurations")
+    configuration = run.get("testPlanConfiguration")
+    identifier = plan.get("configurationId")
+    if (not isinstance(configuration, dict) or not isinstance(identifier, str)
+            or not identifier.strip() or configuration.get("configurationId") != identifier):
+        raise ValueError("Inconsistent simulator configuration")
+    for key in ("passedTests", "failedTests", "skippedTests"):
+        if type(run.get(key)) is not int or run[key] != summary.get(key):
+            raise ValueError("Inconsistent simulator counts")
 
 
 def report_targets(tree, output, required_ui_cases=(), required_unit_cases=(), *, summary=None):
@@ -80,21 +109,26 @@ def report_targets(tree, output, required_ui_cases=(), required_unit_cases=(), *
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--simulator-id", help="Require results for this single iOS simulator")
     parser.add_argument("--test-tree", help="Check the unit and UI bundles from xcresulttool get test-results tests")
     parser.add_argument("--require-ui-case", action="append", default=[], metavar="IDENTIFIER",
                         help="Require this exact test case to pass in HealthAppUITests (repeatable)")
     parser.add_argument("--require-unit-case", action="append", default=[], metavar="IDENTIFIER",
                         help="Require this exact test case to pass in HealthAppTests (repeatable)")
     args = parser.parse_args()
-    if (args.require_ui_case or args.require_unit_case) and not args.test_tree:
-        parser.error("Required test cases need --test-tree")
+    if (args.require_ui_case or args.require_unit_case or args.simulator_id is not None) and not args.test_tree:
+        parser.error("Destination and case checks need --test-tree")
     try:
         summary = json.load(sys.stdin)
         success = report(summary, sys.stdout)
         if args.test_tree:
             with open(args.test_tree, encoding="utf-8") as test_tree:
+                tree = json.load(test_tree)
+                if args.simulator_id is not None:
+                    check_destination(summary, tree, args.simulator_id)
+                    print("Verified the selected iOS simulator and test configuration.")
                 targets_passed = report_targets(
-                    json.load(test_tree), sys.stdout, args.require_ui_case, args.require_unit_case,
+                    tree, sys.stdout, args.require_ui_case, args.require_unit_case,
                     summary=summary,
                 )
             success = success and targets_passed
