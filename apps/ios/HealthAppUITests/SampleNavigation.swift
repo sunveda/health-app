@@ -19,7 +19,11 @@ extension XCUIApplication {
             if target.exists {
                 let frame = target.frame
                 let height = bounds.height
-                let clearOfBar = !towardTop || frame.midY > height * 0.2
+                // On iPad the year picker can be fully visible in the top
+                // fifth of the window. Scrolling back any further just bounces.
+                let clearOfBar = !towardTop || frame.midY > height * 0.2 ||
+                    (picker && navigationBars.firstMatch.exists &&
+                     frame.minY >= navigationBars.firstMatch.frame.maxY)
                 if target.isHittable && clearOfBar && (!picker || frame.midY < height * 0.68) { return }
                 if frame.maxY < height * 0.25 { up = true }
                 if frame.midY > height * 0.68 { up = false }
