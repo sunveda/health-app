@@ -132,6 +132,40 @@ final class ExpenseWalkthroughTests: XCTestCase {
         }
     }
 
+    func testRelaunchRequiresFreshConfirmationAfterAcknowledgementAndPreview() {
+        let app = XCUIApplication()
+        let acknowledge = app.buttons["注意事項を理解しました"]
+        let open = app.buttons["出力プレビューを表示"]
+        let preview = app.navigationBars["出力プレビュー（見本）"]
+        func launchReview() {
+            app.launch()
+            let expenses = app.buttons.matching(identifier: "Expenses").firstMatch
+            XCTAssertTrue(expenses.waitForExistence(timeout: 5))
+            expenses.tap()
+            XCTAssertFalse(preview.exists)
+            openSample("ineligible-does-not-block", in: app)
+            XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5))
+            for _ in 0..<5 where !acknowledge.isHittable { app.swipeUp() }
+            XCTAssertTrue(acknowledge.isHittable)
+            XCTAssertFalse(app.buttons["確認を取り消す"].exists)
+            XCTAssertFalse(open.exists)
+            XCTAssertFalse(preview.exists)
+        }
+
+        launchReview()
+        acknowledge.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        app.terminate()
+
+        launchReview()
+        acknowledge.tap()
+        tap(open, in: app)
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        app.terminate()
+
+        launchReview()
+    }
+
     func testReadySampleCanCancelOpenAndDismissPreview() {
         let app = XCUIApplication()
         app.launch()

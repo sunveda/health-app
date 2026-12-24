@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- The iOS expense check now interrupts a synthetic review after acknowledgement and again in preview. Both launches must return to an unconfirmed review. The [hosted iOS run for #125](https://github.com/sunveda/health-app/actions/runs/51589881879/job/159461097156) passed 27 cases before this addition.
+
 - [Draft #125](https://github.com/sunveda/health-app/pull/125) checks that relaunching the iOS app clears a synthetic wellness session. The previous [hosted iOS run](https://github.com/sunveda/health-app/actions/runs/51585888756/job/159439251962) passed all 26 cases on #124. Real health data access remains disabled.
 
 - [Simulator evidence #124](https://github.com/sunveda/health-app/pull/124) checks the selected iOS simulator against both Xcode result files. The single test configuration and its counts must also match. No device names or IDs are added to the verification summary.
