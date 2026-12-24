@@ -33,7 +33,9 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-12-24)
+## Current status (2026-12-25)
+
+- [Draft #126](https://github.com/sunveda/health-app/pull/126) adds a rotation check for the synthetic expense confirmation and dismissal controls. The [hosted run before this addition](https://github.com/sunveda/health-app/actions/runs/51601627900/job/159500517909) passed all 28 cases, including the interrupted review. Physical device checks remain open.
 
 - The iOS expense check now interrupts a synthetic review after acknowledgement and again in preview. Both launches must return to an unconfirmed review. The [hosted iOS run for #125](https://github.com/sunveda/health-app/actions/runs/51589881879/job/159461097156) passed 27 cases before this addition.
 
