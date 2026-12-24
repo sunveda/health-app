@@ -27,9 +27,12 @@ xcrun xcresulttool get test-results summary --path "$bundle" |
     --require-unit-case 'HealthAppTests/testInMemoryConsentStoreRecordsGrantedAndDeniedWithoutPayloads()' \
     --require-unit-case 'HealthAppTests/testNotConfiguredWellnessAdaptersRejectReadsAndKeepEmptyScopes()' \
     --require-unit-case 'HealthAppTests/testNotConfiguredClinicalAdaptersRejectPipelineWork()' \
+    --require-ui-case 'ExpenseWalkthroughTests/testRotationKeepsPreviewBehindConfirmationAndClearsItOnDismissal()' \
     --require-ui-case 'ExpenseWalkthroughTests/testExpenseYearSurvivesRotation()' \
     --require-ui-case 'ExpenseWalkthroughTests/testYearSelectionKeepsOnlyTheSelectedSamplesAndSurvivesReturning()' \
     --require-ui-case 'ExpenseWalkthroughTests/testEmptyAndProvisionalSamplesKeepPreviewUnavailable()' \
+    --require-ui-case 'ExpenseWalkthroughTests/testRelaunchRequiresFreshConfirmationAfterAcknowledgementAndPreview()' \
+    --require-ui-case 'ExpenseWalkthroughTests/testEqualTotalsRequireFreshConfirmationAcrossExpenseYears()' \
     --require-ui-case 'ExpenseWalkthroughTests/testReadySampleCanCancelOpenAndDismissPreview()' \
     --require-ui-case 'WellnessSampleTests/testRelaunchClearsSampleScenarioPeriodAndEmptyRefresh()' \
     --require-ui-case 'WellnessSampleTests/testEmptyReadsAndLimitedHistoryFromHealthTab()' \

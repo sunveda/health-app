@@ -1,28 +1,35 @@
 import XCTest
 
 final class ExpenseWalkthroughTests: XCTestCase {
-    private func tap(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<5 {
-            if element.isHittable { element.tap(); return }
-            app.swipeUp()
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    private func selectYear(_ year: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) {
+        // A menu picker can report a hittable label while the value is below the tab bar.
+        app.reveal(year, towardTop: towardTop, picker: true)
+        // A compact row has an inline value. At the largest text size
+        // the value wraps below the label, so tap the lower line.
+        if year.frame.height > 100 {
+            year.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+        } else {
+            year.tap()
         }
-        XCTFail("Expected a reachable walkthrough control")
     }
 
     private func openSample(_ id: String, in app: XCUIApplication) {
-        let row = app.buttons["SYNTH-CASE-" + id]
-        // A full swipe can skip a sample on an iPhone SE.
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
-        for _ in 0..<10 {
-            if row.exists && row.isHittable { break }
-            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        app.tapRow(app.buttons["SYNTH-CASE-" + id])
+    }
+
+    private func waitForLayout(in app: XCUIApplication, landscape: Bool) {
+        let layout = NSPredicate { _, _ in
+            let frame = app.windows.firstMatch.frame
+            return !frame.isEmpty && (landscape ? frame.width > frame.height : frame.height > frame.width)
         }
-        guard row.exists && row.isHittable else {
-            XCTFail("Could not reach expense sample " + id)
-            return
-        }
-        row.tap()
+        let ready = XCTNSPredicateExpectation(predicate: layout, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
     }
 
     func testExpenseYearSurvivesRotation() {
@@ -35,27 +42,18 @@ final class ExpenseWalkthroughTests: XCTestCase {
         let year = app.buttons["expense-sample-year"]
         XCTAssertTrue(year.waitForExistence(timeout: 5))
 
-        func waitForLayout(landscape: Bool) {
-            let layout = NSPredicate { _, _ in
-                let frame = app.windows.firstMatch.frame
-                return !frame.isEmpty && (landscape ? frame.width > frame.height : frame.height > frame.width)
-            }
-            let ready = XCTNSPredicateExpectation(predicate: layout, object: nil)
-            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
-        }
-
         device.orientation = .landscapeLeft
-        waitForLayout(landscape: true)
-        tap(year, in: app)
+        waitForLayout(in: app, landscape: true)
+        selectYear(year, in: app)
         let option = app.buttons["2025年"]
         XCTAssertTrue(option.waitForExistence(timeout: 5))
         option.tap()
         let prescription = app.buttons["SYNTH-CASE-prescription-and-dental"]
         XCTAssertTrue(prescription.waitForExistence(timeout: 5))
         device.orientation = .portrait
-        waitForLayout(landscape: false)
+        waitForLayout(in: app, landscape: false)
         XCTAssertFalse(app.buttons["SYNTH-CASE-documented-consultation"].exists)
-        tap(prescription, in: app)
+        app.tapRow(prescription)
         XCTAssertTrue(app.staticTexts["2025年 ｜ プレビューを確認できます"].waitForExistence(timeout: 5))
     }
 
@@ -66,19 +64,20 @@ final class ExpenseWalkthroughTests: XCTestCase {
         let year = app.buttons["expense-sample-year"]
         XCTAssertTrue(year.waitForExistence(timeout: 5))
         let consultation = app.buttons["SYNTH-CASE-documented-consultation"]
+        if !consultation.exists { app.reveal(consultation) }
         XCTAssertTrue(consultation.exists)
-        year.tap()
+        selectYear(year, in: app)
         app.buttons["2025年"].tap()
         let prescription = app.buttons["SYNTH-CASE-prescription-and-dental"]
         XCTAssertTrue(prescription.waitForExistence(timeout: 5))
         XCTAssertFalse(consultation.exists)
-        prescription.tap()
-        XCTAssertTrue(app.staticTexts["2025年 ｜ プレビューを確認できます"].exists)
+        app.tapRow(prescription)
+        XCTAssertTrue(app.staticTexts["2025年 ｜ プレビューを確認できます"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["集計額　12,000円"].exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(prescription.waitForExistence(timeout: 5))
         XCTAssertFalse(consultation.exists)
-        year.tap()
+        selectYear(year, in: app, towardTop: true)
         app.buttons["すべての年"].tap()
         XCTAssertTrue(consultation.waitForExistence(timeout: 5))
     }
@@ -105,7 +104,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
                 let reviewOnly = app.switches["expense-review-only"]
                 if id == "mixed-documented-and-review" {
                     // The filter should hide the included line while keeping the unresolved reason.
-                    for _ in 0..<4 where !reviewOnly.isHittable { app.swipeUp() }
+                    app.reveal(reviewOnly)
                     XCTAssertTrue(reviewOnly.isHittable)
                     reviewOnly.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
                     XCTAssertEqual(reviewOnly.value as? String, "1")
@@ -120,7 +119,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
                 }
                 for text in details {
                     let field = app.staticTexts[text]
-                    for _ in 0..<3 where !field.exists { app.swipeUp() }
+                    if !field.exists { app.reveal(field) }
                     XCTAssertTrue(field.exists, "Expected fixture detail: " + text)
                 }
                 // The confirmation controls would follow the line items at the bottom of the list.
@@ -132,6 +131,124 @@ final class ExpenseWalkthroughTests: XCTestCase {
         }
     }
 
+    func testRotationKeepsPreviewBehindConfirmationAndClearsItOnDismissal() {
+        let device = XCUIDevice.shared
+        device.orientation = .portrait
+        defer { device.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons.matching(identifier: "Expenses").firstMatch.tap()
+        openSample("ineligible-does-not-block", in: app)
+        let review = app.navigationBars["明細の確認"]
+        let preview = app.navigationBars["出力プレビュー（見本）"]
+        let acknowledge = app.buttons["注意事項を理解しました"]
+        let open = app.buttons["出力プレビューを表示"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+
+        device.orientation = .landscapeLeft
+        waitForLayout(in: app, landscape: true)
+        app.reveal(acknowledge)
+        XCTAssertFalse(open.exists)
+        acknowledge.tap()
+        app.reveal(open)
+
+        device.orientation = .portrait
+        waitForLayout(in: app, landscape: false)
+        XCTAssertFalse(preview.exists)
+        app.tapRow(open)
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+
+        device.orientation = .landscapeRight
+        waitForLayout(in: app, landscape: true)
+        XCTAssertTrue(preview.exists)
+        let close = app.buttons["プレビューを閉じる"]
+        app.reveal(close)
+        close.tap()
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        device.orientation = .portrait
+        waitForLayout(in: app, landscape: false)
+        XCTAssertTrue(acknowledge.waitForExistence(timeout: 5))
+        XCTAssertFalse(open.exists)
+        XCTAssertFalse(preview.exists)
+    }
+
+    func testRelaunchRequiresFreshConfirmationAfterAcknowledgementAndPreview() {
+        let app = XCUIApplication()
+        let acknowledge = app.buttons["注意事項を理解しました"]
+        let open = app.buttons["出力プレビューを表示"]
+        let preview = app.navigationBars["出力プレビュー（見本）"]
+        func launchReview() {
+            app.launch()
+            let expenses = app.buttons.matching(identifier: "Expenses").firstMatch
+            XCTAssertTrue(expenses.waitForExistence(timeout: 5))
+            expenses.tap()
+            XCTAssertFalse(preview.exists)
+            openSample("ineligible-does-not-block", in: app)
+            XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5))
+            app.reveal(acknowledge)
+            XCTAssertTrue(acknowledge.isHittable)
+            XCTAssertFalse(app.buttons["確認を取り消す"].exists)
+            XCTAssertFalse(open.exists)
+            XCTAssertFalse(preview.exists)
+        }
+
+        launchReview()
+        acknowledge.tap()
+        // At maximum text size the new row can be below the iPad viewport.
+        // Verify that the preview is reachable without opening it on this launch.
+        app.reveal(open)
+        XCTAssertTrue(open.isHittable)
+        XCTAssertFalse(preview.exists)
+        app.terminate()
+
+        launchReview()
+        acknowledge.tap()
+        app.tapRow(open)
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        app.terminate()
+
+        launchReview()
+    }
+
+    func testEqualTotalsRequireFreshConfirmationAcrossExpenseYears() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons.matching(identifier: "Expenses").firstMatch.tap()
+        let year = app.buttons["expense-sample-year"]
+        let acknowledge = app.buttons["注意事項を理解しました"]
+        let open = app.buttons["出力プレビューを表示"]
+
+        func review(_ id: String, yearLabel: String) {
+            openSample(id, in: app)
+            XCTAssertTrue(app.staticTexts[yearLabel + "年 ｜ プレビューを確認できます"].waitForExistence(timeout: 5))
+            let subtotal = app.staticTexts["集計額　12,000円"]
+            if !subtotal.exists { app.reveal(subtotal) }
+            XCTAssertTrue(subtotal.exists)
+            app.reveal(acknowledge)
+            XCTAssertTrue(acknowledge.isHittable)
+            XCTAssertFalse(app.buttons["確認を取り消す"].exists)
+            XCTAssertFalse(open.exists)
+        }
+
+        func acknowledgeAndLeave() {
+            acknowledge.tap()
+            app.reveal(open)
+            XCTAssertTrue(open.isHittable)
+            XCTAssertFalse(app.navigationBars["出力プレビュー（見本）"].exists)
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            selectYear(year, in: app, towardTop: true)
+        }
+
+        // The same amount cannot identify the review or carry its acknowledgement.
+        review("documented-consultation", yearLabel: "2024")
+        acknowledgeAndLeave()
+        app.buttons["2025年"].tap()
+        review("prescription-and-dental", yearLabel: "2025")
+        acknowledgeAndLeave()
+        app.buttons["2024年"].tap()
+        review("documented-consultation", yearLabel: "2024")
+    }
+
     func testReadySampleCanCancelOpenAndDismissPreview() {
         let app = XCUIApplication()
         app.launch()
@@ -141,24 +258,24 @@ final class ExpenseWalkthroughTests: XCTestCase {
         let excluded = app.staticTexts["SYNTH-LINE-009"]
         let included = app.staticTexts["SYNTH-LINE-010"]
         XCTAssertTrue(app.staticTexts["集計額　20,000円"].exists)
-        for _ in 0..<3 where !excluded.exists { app.swipeUp() }
+        if !excluded.exists { app.reveal(excluded) }
         XCTAssertTrue(excluded.exists)
         XCTAssertTrue(app.staticTexts["対象外の区分"].exists)
         let acknowledge = app.buttons["注意事項を理解しました"]
         let open = app.buttons["出力プレビューを表示"]
         XCTAssertFalse(open.exists)
-        tap(acknowledge, in: app)
-        tap(app.buttons["確認を取り消す"], in: app)
+        app.tapRow(acknowledge)
+        app.tapRow(app.buttons["確認を取り消す"])
         XCTAssertFalse(open.exists)
-        tap(acknowledge, in: app)
-        tap(open, in: app)
+        app.tapRow(acknowledge)
+        app.tapRow(open)
         XCTAssertTrue(app.navigationBars["出力プレビュー（見本）"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["集計額　20,000円"].exists)
-        for _ in 0..<3 where !included.exists { app.swipeUp() }
+        if !included.exists { app.reveal(included) }
         XCTAssertTrue(included.exists)
         XCTAssertTrue(app.staticTexts["集計対象額　20,000円"].exists)
         XCTAssertFalse(excluded.exists)
-        tap(app.buttons["プレビューを閉じる"], in: app)
+        app.tapRow(app.buttons["プレビューを閉じる"])
         XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5))
         XCTAssertFalse(open.exists)
     }

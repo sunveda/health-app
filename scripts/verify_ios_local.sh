@@ -2,14 +2,15 @@
 # Reproduce the iOS checks from a clean local snapshot without using a personal simulator.
 set -euo pipefail
 umask 077
-if [[ $# == 0 ]]; then
-  model=iPhone-15
-elif [[ $# == 1 && "$1" == --ipad ]]; then
-  model=iPad-A16
-else
-  echo "Usage: bash scripts/verify_ios_local.sh [--ipad]" >&2
-  exit 2
-fi
+model=iPhone-15
+largest=false
+for arg in "$@"; do
+  case "$arg" in
+    --ipad) model=iPad-A16 ;;
+    --largest-text) largest=true ;;
+    *) echo "Usage: bash scripts/verify_ios_local.sh [--ipad] [--largest-text]" >&2; exit 2 ;;
+  esac
+done
 root="$(cd "$(dirname "$0")/.." && pwd)"
 revision="$(git -C "$root" rev-parse --verify HEAD)"
 work="$(mktemp -d)"
@@ -44,9 +45,25 @@ subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"],
                check=True, timeout=BOOT_TIMEOUT_SECONDS)
 PY
 
+check_text_size() {
+  local actual
+  actual="$(xcrun simctl ui "$device" content_size)"
+  echo "Simulator text size $actual"
+  if [[ "$actual" != "$size" ]]; then
+    echo "Expected $size on the temporary simulator" >&2
+    exit 1
+  fi
+}
+if $largest; then
+  size=accessibility-extra-extra-extra-large
+  xcrun simctl ui "$device" content_size "$size"
+  check_text_size
+fi
+
 build=(xcodebuild -quiet -project HealthApp.xcodeproj -scheme HealthApp CODE_SIGNING_ALLOWED=NO)
 "${build[@]}" -configuration Debug -sdk iphonesimulator -derivedDataPath "$work/debug" \
   -destination "platform=iOS Simulator,id=$device" -resultBundlePath "$work/HealthApp.xcresult" test
+if $largest; then check_text_size; fi
 bash ../../scripts/verify_ios_results.sh "$work/HealthApp.xcresult" "$device"
 debug="$work/debug/Build/Products/Debug-iphonesimulator/HealthApp.app"
 cmp ../../packages/domain/native-samples/expense-review-samples.json "$debug/expense-review-samples.json"
