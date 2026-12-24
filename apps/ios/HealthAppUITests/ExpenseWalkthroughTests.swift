@@ -210,6 +210,45 @@ final class ExpenseWalkthroughTests: XCTestCase {
         launchReview()
     }
 
+    func testEqualTotalsRequireFreshConfirmationAcrossExpenseYears() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons.matching(identifier: "Expenses").firstMatch.tap()
+        let year = app.buttons["expense-sample-year"]
+        let acknowledge = app.buttons["注意事項を理解しました"]
+        let open = app.buttons["出力プレビューを表示"]
+
+        func review(_ id: String, yearLabel: String) {
+            openSample(id, in: app)
+            XCTAssertTrue(app.staticTexts[yearLabel + "年 ｜ プレビューを確認できます"].waitForExistence(timeout: 5))
+            let subtotal = app.staticTexts["集計額　12,000円"]
+            if !subtotal.exists { app.reveal(subtotal) }
+            XCTAssertTrue(subtotal.exists)
+            app.reveal(acknowledge)
+            XCTAssertTrue(acknowledge.isHittable)
+            XCTAssertFalse(app.buttons["確認を取り消す"].exists)
+            XCTAssertFalse(open.exists)
+        }
+
+        func acknowledgeAndLeave() {
+            acknowledge.tap()
+            app.reveal(open)
+            XCTAssertTrue(open.isHittable)
+            XCTAssertFalse(app.navigationBars["出力プレビュー（見本）"].exists)
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            selectYear(year, in: app, towardTop: true)
+        }
+
+        // The same amount cannot identify the review or carry its acknowledgement.
+        review("documented-consultation", yearLabel: "2024")
+        acknowledgeAndLeave()
+        app.buttons["2025年"].tap()
+        review("prescription-and-dental", yearLabel: "2025")
+        acknowledgeAndLeave()
+        app.buttons["2024年"].tap()
+        review("documented-consultation", yearLabel: "2024")
+    }
+
     func testReadySampleCanCancelOpenAndDismissPreview() {
         let app = XCUIApplication()
         app.launch()

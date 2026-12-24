@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-25)
 
+- [Draft #126](https://github.com/sunveda/health-app/pull/126) checks that acknowledgement does not carry between two synthetic ¥12,000 expense reviews. The iOS check leaves the 2024 review, selects 2025 and returns to 2024. Each visit must start unconfirmed.
+
 - [Draft #126](https://github.com/sunveda/health-app/pull/126) now scrolls to verify that the preview button is reachable on the first launch before interrupting the expense walkthrough. At maximum text size on iPad (A16), the acknowledgement had succeeded but the following row was outside the accessibility tree. The test still checks that relaunching clears both acknowledgement and preview.
 
 - [Draft #126](https://github.com/sunveda/health-app/pull/126) adds a local `--largest-text` check for all 29 simulator cases. At the previous revision the [standard hosted run](https://github.com/sunveda/health-app/actions/runs/51615779072/job/159549422224) passed, but 11 interface tests failed with the largest text size. The tests now scroll to controls after rotation, navigation and relaunch. No app or health data access changed.
