@@ -25,6 +25,40 @@ final class ExpenseWalkthroughTests: XCTestCase {
         row.tap()
     }
 
+    func testExpenseYearSurvivesRotation() {
+        let device = XCUIDevice.shared
+        device.orientation = .portrait
+        defer { device.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Expenses"].tap()
+        let year = app.buttons["expense-sample-year"]
+        XCTAssertTrue(year.waitForExistence(timeout: 5))
+
+        func waitForLayout(landscape: Bool) {
+            let layout = NSPredicate { _, _ in
+                let frame = app.windows.firstMatch.frame
+                return !frame.isEmpty && (landscape ? frame.width > frame.height : frame.height > frame.width)
+            }
+            let ready = XCTNSPredicateExpectation(predicate: layout, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
+        }
+
+        device.orientation = .landscapeLeft
+        waitForLayout(landscape: true)
+        tap(year, in: app)
+        let option = app.buttons["2025年"]
+        XCTAssertTrue(option.waitForExistence(timeout: 5))
+        option.tap()
+        let prescription = app.buttons["SYNTH-CASE-prescription-and-dental"]
+        XCTAssertTrue(prescription.waitForExistence(timeout: 5))
+        device.orientation = .portrait
+        waitForLayout(landscape: false)
+        XCTAssertFalse(app.buttons["SYNTH-CASE-documented-consultation"].exists)
+        tap(prescription, in: app)
+        XCTAssertTrue(app.staticTexts["2025年 ｜ プレビューを確認できます"].waitForExistence(timeout: 5))
+    }
+
     func testYearSelectionKeepsOnlyTheSelectedSamplesAndSurvivesReturning() {
         let app = XCUIApplication()
         app.launch()
