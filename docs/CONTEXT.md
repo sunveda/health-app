@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [iOS rotation check #122](https://github.com/sunveda/health-app/pull/122) adds a required simulator exercise for changing the expense sample year in landscape and reopening a matching sample in portrait. The previous [hosted iOS run](https://github.com/sunveda/health-app/actions/runs/51456004461/job/159009286654) passed all 25 checks on #121.
+
 - The iOS release check now verifies the generated launch screen, the iPhone and iPad targets, and all four iPad orientations in the [built app](development.md#release-metadata). Physical rotation and signed distribution still need device testing.
 
 - [Offline review access #120](https://github.com/sunveda/health-app/pull/120) brings [the S8 exercise](clinical-baseline.md#run-the-offline-acceptance-exercise) from #67 alongside the Japanese walkthrough. Run `--rescan` to compare previous and fresh viewing permissions after a simulated restore. No file or account service is connected.
