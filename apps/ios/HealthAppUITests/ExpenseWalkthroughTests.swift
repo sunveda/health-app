@@ -10,7 +10,13 @@ final class ExpenseWalkthroughTests: XCTestCase {
     private func selectYear(_ year: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) {
         // A menu picker can report a hittable label while the value is below the tab bar.
         app.reveal(year, towardTop: towardTop, picker: true)
-        year.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+        // A compact row has an inline value. At the largest text size
+        // the value wraps below the label, so tap the lower line.
+        if year.frame.height > 100 {
+            year.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).tap()
+        } else {
+            year.tap()
+        }
     }
 
     private func openSample(_ id: String, in app: XCUIApplication) {
