@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-25)
 
+- [Draft #126](https://github.com/sunveda/health-app/pull/126) adds a local `--largest-text` check for all 29 simulator cases. At the previous revision the [standard hosted run](https://github.com/sunveda/health-app/actions/runs/51615779072/job/159549422224) passed, but 11 interface tests failed with the largest text size. The tests now scroll to controls after rotation, navigation and relaunch. No app or health data access changed.
+
 - [Draft #126](https://github.com/sunveda/health-app/pull/126) adds a rotation check for the synthetic expense confirmation and dismissal controls. The [hosted run before this addition](https://github.com/sunveda/health-app/actions/runs/51601627900/job/159500517909) passed all 28 cases, including the interrupted review. Physical device checks remain open.
 
 - The iOS expense check now interrupts a synthetic review after acknowledgement and again in preview. Both launches must return to an unconfirmed review. The [hosted iOS run for #125](https://github.com/sunveda/health-app/actions/runs/51589881879/job/159461097156) passed 27 cases before this addition.
