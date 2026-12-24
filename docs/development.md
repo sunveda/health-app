@@ -72,6 +72,8 @@ From the repository root, test the report checker with `python3 -m unittest disc
 
 To verify the current commit while a hosted Mac is unavailable, run `bash scripts/verify_ios_local.sh` from the repository root. Install Xcode with an iPhone 15 compatible simulator runtime (iOS 17 or newer), XcodeGen and Python 3 first. The script prints the commit, exports tracked sources from that revision and uses a new simulator on the newest compatible runtime. Uncommitted app changes are excluded. It checks the required tests, Debug sample and unsigned Release app, then removes its temporary device, build products and result bundle. Save the console output if you need a record. Record the GitHub job separately.
 
+For an iPad run, install the iPad (A16) simulator device type with a compatible runtime and run `bash scripts/verify_ios_local.sh --ipad`. With no arguments the script uses iPhone 15. Both runs require the same expense and wellness exercises, including the year selection after rotating the device. On iPad the floating tabs can appear twice in the accessibility tree without a tab bar container. The tests tap the first matching button by name and check the destination controls. Use a physical tablet separately for device acceptance.
+
 To test changes in your working tree using an existing simulator, run the following commands from the repository root.
 
 ```bash

@@ -31,7 +31,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
         defer { device.orientation = .portrait }
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["Expenses"].tap()
+        app.buttons.matching(identifier: "Expenses").firstMatch.tap()
         let year = app.buttons["expense-sample-year"]
         XCTAssertTrue(year.waitForExistence(timeout: 5))
 
@@ -62,7 +62,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
     func testYearSelectionKeepsOnlyTheSelectedSamplesAndSurvivesReturning() {
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["Expenses"].tap()
+        app.buttons.matching(identifier: "Expenses").firstMatch.tap()
         let year = app.buttons["expense-sample-year"]
         XCTAssertTrue(year.waitForExistence(timeout: 5))
         let consultation = app.buttons["SYNTH-CASE-documented-consultation"]
@@ -96,7 +96,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
         for (id, status, amount, details) in cases {
             XCTContext.runActivity(named: id) { _ in
                 app.launch()
-                app.tabBars.buttons["Expenses"].tap()
+                app.buttons.matching(identifier: "Expenses").firstMatch.tap()
                 openSample(id, in: app)
                 let detail = app.navigationBars["明細の確認"]
                 XCTAssertTrue(detail.waitForExistence(timeout: 5))
@@ -135,7 +135,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
     func testReadySampleCanCancelOpenAndDismissPreview() {
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["Expenses"].tap()
+        app.buttons.matching(identifier: "Expenses").firstMatch.tap()
         openSample("ineligible-does-not-block", in: app)
         XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5))
         let excluded = app.staticTexts["SYNTH-LINE-009"]

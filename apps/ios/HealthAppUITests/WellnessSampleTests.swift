@@ -14,7 +14,7 @@ final class WellnessSampleTests: XCTestCase {
     func testEmptyReadsAndLimitedHistoryFromHealthTab() {
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["Health"].tap()
+        app.buttons.matching(identifier: "Health").firstMatch.tap()
         app.buttons["wellness-sample-entry"].tap()
 
         let empty = app.staticTexts["この期間に表示できるデータはありません"]
@@ -53,7 +53,7 @@ final class WellnessSampleTests: XCTestCase {
     func testEmptyRefreshReplacesOnlyTheSelectedMetric() {
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["Health"].tap()
+        app.buttons.matching(identifier: "Health").firstMatch.tap()
         app.buttons["wellness-sample-entry"].tap()
         tapRow("一部の期間のみ", in: app)
         tapRow("wellness-purpose-歩数", in: app)
@@ -84,7 +84,7 @@ final class WellnessSampleTests: XCTestCase {
     func testRefreshAndRetryChangeOnlyTheSelectedDates() {
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["Health"].tap()
+        app.buttons.matching(identifier: "Health").firstMatch.tap()
         app.buttons["wellness-sample-entry"].tap()
         tapRow("一部の期間のみ", in: app, towardTop: true)
 
@@ -123,7 +123,7 @@ final class WellnessSampleTests: XCTestCase {
     func testChangingDayRequiresANewReadAndDistinguishesZero() {
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["Health"].tap()
+        app.buttons.matching(identifier: "Health").firstMatch.tap()
         app.buttons["wellness-sample-entry"].tap()
         tapRow("一部の期間のみ", in: app, towardTop: true)
         let empty = app.staticTexts["この期間に表示できるデータはありません"]

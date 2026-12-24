@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-24)
 
+- [Tablet verification #123](https://github.com/sunveda/health-app/pull/123) adds a temporary iPad option to the [local iOS checks](development.md#ios-macos). The UI tests select the Health and Expenses tabs without depending on a phone tab bar. The app still uses only synthetic walkthrough data.
+
 - [iOS rotation check #122](https://github.com/sunveda/health-app/pull/122) adds a required simulator exercise for changing the expense sample year in landscape and reopening a matching sample in portrait. The previous [hosted iOS run](https://github.com/sunveda/health-app/actions/runs/51456004461/job/159009286654) passed all 25 checks on #121.
 
 - The iOS release check now verifies the generated launch screen, the iPhone and iPad targets, and all four iPad orientations in the [built app](development.md#release-metadata). Physical rotation and signed distribution still need device testing.
