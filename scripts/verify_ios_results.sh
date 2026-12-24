@@ -2,12 +2,13 @@
 # Apply the same required test identifiers locally and in the hosted iOS job.
 set -euo pipefail
 bundle="${1:?Expected an Xcode result bundle path}"
+device="${2:?Expected the selected simulator identifier}"
 scripts="$(cd "$(dirname "$0")" && pwd)"
 tree="$(mktemp)"
 trap 'rm -f "$tree"' EXIT
 xcrun xcresulttool get test-results tests --path "$bundle" > "$tree"
 xcrun xcresulttool get test-results summary --path "$bundle" |
-  python3 "$scripts/ios_test_summary.py" --test-tree "$tree" \
+  python3 "$scripts/ios_test_summary.py" --test-tree "$tree" --simulator-id "$device" \
     --require-unit-case 'ExpenseReviewTests/testPackagedSamplesRequireTwoActionsAndRetainOnlyIncludedLines()' \
     --require-unit-case 'HealthAppTests/testCompositionRootWiresNotConfiguredAdapters()' \
     --require-unit-case 'HealthAppTests/testRootViewAcceptsCompositionRootDependencies()' \

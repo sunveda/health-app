@@ -156,3 +156,48 @@ class TestTargetResults(unittest.TestCase):
             self.assertEqual(run(good), 1)
             path.unlink()
             self.assertEqual(run(good), 1)
+
+
+class DestinationTests(unittest.TestCase):
+    def test_cli_requires_matching_single_simulator_configuration_and_counts(self):
+        device_id = "A1234567-1234-1234-1234-123456789ABC"
+        device = {"deviceId": device_id, "platform": "iOS Simulator", "deviceName": "private name"}
+        plan = {"configurationId": "1", "configurationName": "private plan"}
+        run = {"device": device, "testPlanConfiguration": plan, **summary(2, 0, 0)}
+        data = {**summary(2, 0, 0), "devicesAndConfigurations": [run]}
+        bundles = []
+        for kind, name in [("Unit", "HealthAppTests"), ("UI", "HealthAppUITests")]:
+            bundles.append({"name": name, "nodeType": kind + " test bundle", "children": [
+                {"nodeType": "Test Case", "nodeIdentifier": "Test/testExample()", "result": "Passed"}
+            ]})
+        tree = {"devices": [device], "testPlanConfigurations": [plan], "testNodes": bundles}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "tree.json"
+
+            def verify(summary_data=data, nodes=tree, selected=device_id.lower()):
+                path.write_text(json.dumps(nodes))
+                result = subprocess.run(
+                    [sys.executable, str(Path(__file__).with_name("ios_test_summary.py")),
+                     "--test-tree", str(path), "--simulator-id", selected],
+                    input=json.dumps(summary_data), capture_output=True, text=True, check=False,
+                )
+                output = (result.stdout + result.stderr).lower()
+                self.assertNotIn(device_id.lower(), output)
+                self.assertNotIn("private", output)
+                self.assertNotIn("traceback", output)
+                return result.returncode
+
+            self.assertEqual(verify(), 0)
+            self.assertEqual(verify(selected=""), 1)
+            self.assertEqual(verify(selected="B" + device_id[1:]), 1)
+            for runs in [[], [run, run], [None], [{**run, "device": None}],
+                         [{**run, "testPlanConfiguration": {"configurationId": "2"}}],
+                         [{**run, "passedTests": 1}], [{**run, "skippedTests": False}],
+                         [{**run, "device": {**device, "platform": "iOS"}}]]:
+                self.assertEqual(verify({**data, "devicesAndConfigurations": runs}), 1)
+            for changes in [{"devices": []}, {"devices": [device, device]},
+                            {"devices": [{**device, "deviceId": "private other"}]},
+                            {"devices": [{**device, "platform": "iOS"}]},
+                            {"testPlanConfigurations": [plan, plan]},
+                            {"testPlanConfigurations": [{}]}]:
+                self.assertEqual(verify(nodes={**tree, **changes}), 1)
