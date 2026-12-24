@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-25)
 
+- [Draft #126](https://github.com/sunveda/health-app/pull/126) now scrolls to verify that the preview button is reachable on the first launch before interrupting the expense walkthrough. At maximum text size on iPad (A16), the acknowledgement had succeeded but the following row was outside the accessibility tree. The test still checks that relaunching clears both acknowledgement and preview.
+
 - [Draft #126](https://github.com/sunveda/health-app/pull/126) adds a local `--largest-text` check for all 29 simulator cases. At the previous revision the [standard hosted run](https://github.com/sunveda/health-app/actions/runs/51615779072/job/159549422224) passed, but 11 interface tests failed with the largest text size. The tests now scroll to controls after rotation, navigation and relaunch. No app or health data access changed.
 
 - [Draft #126](https://github.com/sunveda/health-app/pull/126) adds a rotation check for the synthetic expense confirmation and dismissal controls. The [hosted run before this addition](https://github.com/sunveda/health-app/actions/runs/51601627900/job/159500517909) passed all 28 cases, including the interrupted review. Physical device checks remain open.

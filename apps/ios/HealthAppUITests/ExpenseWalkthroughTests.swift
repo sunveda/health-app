@@ -194,7 +194,11 @@ final class ExpenseWalkthroughTests: XCTestCase {
 
         launchReview()
         acknowledge.tap()
-        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        // At maximum text size the new row can be below the iPad viewport.
+        // Verify that the preview is reachable without opening it on this launch.
+        app.reveal(open)
+        XCTAssertTrue(open.isHittable)
+        XCTAssertFalse(preview.exists)
         app.terminate()
 
         launchReview()
