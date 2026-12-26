@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-26)
 
+- The iOS verifier now rejects failure records that contradict passing counts. Local replay accepted the earlier 26-case pass and reported five source locations for the saved compact-screen failure. [Draft #129](https://github.com/sunveda/health-app/pull/129) passed [30 hosted cases](https://github.com/sunveda/health-app/actions/runs/51912324324/job/160500354260) before this verifier change. Physical VoiceOver review remains open.
+
 - [Draft #128](https://github.com/sunveda/health-app/pull/128) resolved the five compact-screen test failures seen on #126. At `e4cd375`, all 30 tests passed on the local iPhone SE simulator at maximum text and in the [standard GitHub iOS job](https://github.com/sunveda/health-app/actions/runs/51905396454/job/160483547190). The [physical VoiceOver checks](accessibility-localization.md#compact-iphone-with-voiceover) remain pending.
 
 - [Draft #126](https://github.com/sunveda/health-app/pull/126) checks that acknowledgement does not carry between two synthetic ¥12,000 expense reviews. The iOS check leaves the 2024 review, selects 2025 and returns to 2024. Each visit must start unconfirmed.
