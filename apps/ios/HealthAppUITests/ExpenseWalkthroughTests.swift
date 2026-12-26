@@ -9,7 +9,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
 
     private func selectYear(_ year: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) {
         // A menu picker can report a hittable label while the value is below the tab bar.
-        app.reveal(year, towardTop: towardTop, picker: true)
+        app.reveal(year, towardTop: towardTop, coordinateTap: true)
         // A compact row has an inline value. At the largest text size
         // the value wraps below the label, so tap the lower line.
         if year.frame.height > 100 {
@@ -40,7 +40,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
         app.launch()
         app.buttons.matching(identifier: "Expenses").firstMatch.tap()
         let year = app.buttons["expense-sample-year"]
-        if !year.exists { app.reveal(year, picker: true) }
+        if !year.exists { app.reveal(year, coordinateTap: true) }
         XCTAssertTrue(year.waitForExistence(timeout: 5))
 
         device.orientation = .landscapeLeft
@@ -64,7 +64,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
         app.launch()
         app.buttons.matching(identifier: "Expenses").firstMatch.tap()
         let year = app.buttons["expense-sample-year"]
-        if !year.exists { app.reveal(year, picker: true) }
+        if !year.exists { app.reveal(year, coordinateTap: true) }
         XCTAssertTrue(year.waitForExistence(timeout: 5))
         let consultation = app.buttons["SYNTH-CASE-documented-consultation"]
         if !consultation.exists { app.reveal(consultation) }
@@ -112,7 +112,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
                 let reviewOnly = app.switches["expense-review-only"]
                 if id == "mixed-documented-and-review" {
                     // The filter should hide the included line while keeping the unresolved reason.
-                    app.reveal(reviewOnly)
+                    app.reveal(reviewOnly, coordinateTap: true)
                     XCTAssertTrue(reviewOnly.isHittable)
                     reviewOnly.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
                     XCTAssertEqual(reviewOnly.value as? String, "1")
@@ -125,7 +125,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
                     if !reason.exists { app.reveal(reason) }
                     XCTAssertTrue(reason.exists)
                     XCTAssertFalse(app.buttons["出力プレビューを表示"].exists)
-                    if !reviewOnly.exists || !reviewOnly.isHittable { app.reveal(reviewOnly, towardTop: true) }
+                    app.reveal(reviewOnly, towardTop: true, coordinateTap: true)
                     reviewOnly.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
                     XCTAssertEqual(reviewOnly.value as? String, "0")
                 } else {

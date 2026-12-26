@@ -3,7 +3,7 @@ import XCTest
 extension XCUIApplication {
     // Short, controlled drags avoid skipping a row on compact screens. Recompute
     // coordinates on each call because some checks rotate between interactions.
-    func reveal(_ target: XCUIElement, towardTop: Bool = false, picker: Bool = false,
+    func reveal(_ target: XCUIElement, towardTop: Bool = false, coordinateTap: Bool = false,
                 file: StaticString = #filePath, line: UInt = #line) {
         let window = windows.firstMatch
         // The expense menu consumes drags that start on its value. Use the
@@ -22,9 +22,12 @@ extension XCUIApplication {
                 // On iPad the year picker can be fully visible in the top
                 // fifth of the window. Scrolling back any further just bounces.
                 let clearOfBar = !towardTop || frame.midY > height * 0.2 ||
-                    (picker && navigationBars.firstMatch.exists &&
+                    (coordinateTap && navigationBars.firstMatch.exists &&
                      frame.minY >= navigationBars.firstMatch.frame.maxY)
-                if target.isHittable && clearOfBar && (!picker || frame.midY < height * 0.68) { return }
+                // A menu label or switch can be partly hittable while the planned
+                // tap still lands on a floating tab. Scroll the value clear first.
+                let clearOfTabs = !coordinateTap || frame.midY < height * 0.68
+                if target.isHittable && clearOfBar && clearOfTabs { return }
                 if frame.maxY < height * 0.25 { up = true }
                 if frame.midY > height * 0.68 { up = false }
             }
