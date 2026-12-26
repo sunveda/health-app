@@ -64,7 +64,7 @@ cd apps/android
 python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUnitTest
 ```
 
-Use the checked-in wrapper. CI checks the Gradle JUnit XML for all 27 named debug cases. It rejects missing or duplicate cases, skips, failures and inconsistent totals. Update the required names and helper tests together when intentionally renaming a case. The Compose walkthroughs use Robolectric with SDK 35. Device checks remain separate.
+Use the checked-in wrapper. CI checks the Gradle JUnit XML for all 29 named debug cases. It rejects missing or duplicate cases, skips, failures and inconsistent totals. Update the required names and helper tests together when intentionally renaming a case. The Compose walkthroughs use Robolectric with SDK 35. Device checks remain separate.
 
 From the repository root, test the report checker with `python3 -m unittest discover -s scripts -t scripts -p 'test_android_*.py'` without an Android SDK.
 

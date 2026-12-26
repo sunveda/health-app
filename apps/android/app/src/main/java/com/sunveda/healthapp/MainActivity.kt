@@ -50,7 +50,7 @@ internal fun HealthApp(dependencies: PlatformDependencies) {
                     NavigationBarItem(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
-                        icon = { Icon(Icons.Default.Favorite, contentDescription = label) },
+                        icon = { Icon(Icons.Default.Favorite, contentDescription = null) },
                         label = { Text(label) },
                     )
                 }
