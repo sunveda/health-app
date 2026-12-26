@@ -27,6 +27,7 @@ xcrun xcresulttool get test-results summary --path "$bundle" |
     --require-unit-case 'HealthAppTests/testInMemoryConsentStoreRecordsGrantedAndDeniedWithoutPayloads()' \
     --require-unit-case 'HealthAppTests/testNotConfiguredWellnessAdaptersRejectReadsAndKeepEmptyScopes()' \
     --require-unit-case 'HealthAppTests/testNotConfiguredClinicalAdaptersRejectPipelineWork()' \
+    --require-ui-case 'PortalStatusTests/testDisabledServicesRemainReachableAcrossTabs()' \
     --require-ui-case 'ExpenseWalkthroughTests/testRotationKeepsPreviewBehindConfirmationAndClearsItOnDismissal()' \
     --require-ui-case 'ExpenseWalkthroughTests/testExpenseYearSurvivesRotation()' \
     --require-ui-case 'ExpenseWalkthroughTests/testYearSelectionKeepsOnlyTheSelectedSamplesAndSurvivesReturning()' \
