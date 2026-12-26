@@ -33,7 +33,9 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-12-25)
+## Current status (2026-12-26)
+
+- The iOS checks on [#126](https://github.com/sunveda/health-app/pull/126) passed on GitHub. A separate iPhone SE (3rd generation) run at maximum text size exposed five interface test failures. Use `bash scripts/verify_ios_local.sh --compact --largest-text` to repeat the walkthroughs with synthetic data. The tests now scroll to offscreen rows before checking them.
 
 - [Draft #126](https://github.com/sunveda/health-app/pull/126) checks that acknowledgement does not carry between two synthetic ¥12,000 expense reviews. The iOS check leaves the 2024 review, selects 2025 and returns to 2024. Each visit must start unconfirmed.
 
