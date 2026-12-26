@@ -34,15 +34,24 @@ final class PortalStatusTests: XCTestCase {
         }
 
         func checkDisabled(_ name: String, last: Bool = false, line: UInt = #line) {
-            let label = NSPredicate(format: "label == %@ OR label == %@", name, name + ", Not configured")
-            let row = app.staticTexts.matching(label).firstMatch
+            // SwiftUI can expose both a combined accessibility element and a
+            // non-hittable child label. Scroll the list cell, then verify the
+            // status inside that cell so a neighboring service cannot satisfy it.
+            let disabled = "Not configured"
+            let combined = name + ", " + disabled
+            let label = NSPredicate(format: "label == %@ OR label == %@", name, combined)
+            let row = app.cells.containing(label).firstMatch
             if last {
                 reachEnd(row, line: line)
             } else {
                 app.reveal(row, line: line)
             }
-            XCTAssertTrue(row.value as? String == "Not configured" || row.label == name + ", Not configured",
-                          "Expected disabled status for " + name, line: line)
+            let status = NSPredicate(format: "label == %@ OR (label == %@ AND value == %@)",
+                                     combined, name, disabled)
+            let elements = row.descendants(matching: .any)
+            let paired = elements.matching(status).firstMatch.exists
+            let separate = row.staticTexts[name].exists && row.staticTexts[disabled].exists
+            XCTAssertTrue(paired || separate, "Expected disabled status for " + name, line: line)
         }
 
         XCTAssertTrue(app.navigationBars["My Health"].waitForExistence(timeout: 5))
