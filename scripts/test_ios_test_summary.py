@@ -21,6 +21,15 @@ class TestSummaryTests(unittest.TestCase):
         report_failure_locations({"testNodes": [{"children": [message, dict(message, nodeType="Test Case")]}]}, output)
         self.assertEqual(output.getvalue(), "ExpenseWalkthroughTests.swift:72\n")
 
+    def test_reports_portal_status_failures_without_the_status_or_device_path(self):
+        output = io.StringIO()
+        report_failure_locations({"testNodes": [{
+            "nodeType": "Failure Message",
+            "name": "private status",
+            "sourceLocation": {"filePath": "/private/PortalStatusTests.swift", "lineNumber": 33},
+        }]}, output)
+        self.assertEqual(output.getvalue(), "PortalStatusTests.swift:33\n")
+
     def test_omits_unavailable_or_invalid_locations(self):
         output = io.StringIO()
         locations = [None, {}, "private assertion", ["private"], {"filePath": "ExpenseReviewTests.swift", "lineNumber": False},

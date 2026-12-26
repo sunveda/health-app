@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-26)
 
+- [Draft #131](https://github.com/sunveda/health-app/pull/131) passed [30 iOS tests](https://github.com/sunveda/health-app/actions/runs/51930943323/job/160559690761) and [29 Android tests](https://github.com/sunveda/health-app/actions/runs/51930943323/job/160559690719). The next required iOS case checks [status rows across the four tabs](accessibility-localization.md#evidence-to-collect), including the disabled clinical pipeline and NFC. Physical VoiceOver and Japanese copy checks remain open.
+
 - [Draft #130](https://github.com/sunveda/health-app/pull/130) passed the [hosted iOS checks](https://github.com/sunveda/health-app/actions/runs/51922766197/job/160533866434). Android Home, Settings and the Release Expenses placeholder now scroll. Two required Compose cases cover [compact status screens](accessibility-localization.md#evidence-to-collect) at 2× text size. Japanese localization and physical screen reader checks remain open.
 
 - The iOS verifier now rejects failure records that contradict passing counts. Local replay accepted the earlier 26-case pass and reported five source locations for the saved compact-screen failure. [Draft #129](https://github.com/sunveda/health-app/pull/129) passed [30 hosted cases](https://github.com/sunveda/health-app/actions/runs/51912324324/job/160500354260) before this verifier change. Physical VoiceOver review remains open.

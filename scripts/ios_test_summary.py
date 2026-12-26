@@ -9,7 +9,7 @@ import sys
 # Only these checked-in basenames may appear in a local or hosted failure summary.
 TEST_SOURCES = {
     "ExpenseReviewTests.swift", "HealthAppTests.swift", "ExpenseWalkthroughTests.swift",
-    "SampleNavigation.swift", "WellnessSampleTests.swift",
+    "PortalStatusTests.swift", "SampleNavigation.swift", "WellnessSampleTests.swift",
 }
 
 
