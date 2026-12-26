@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-from ios_test_summary import report, report_targets
+from ios_test_summary import report, report_failure_locations, report_targets
 
 
 def summary(passed, failed, skipped):
@@ -14,6 +14,23 @@ def summary(passed, failed, skipped):
 
 
 class TestSummaryTests(unittest.TestCase):
+    def test_reports_only_failure_source_locations(self):
+        message = {"nodeType": "Failure Message", "name": "private assertion",
+                   "sourceLocation": {"filePath": "/private/tmp/Walkthrough.swift", "lineNumber": 72}}
+        output = io.StringIO()
+        report_failure_locations({"testNodes": [{"children": [message, dict(message, nodeType="Test Case")]}]}, output)
+        self.assertEqual(output.getvalue(), "Walkthrough.swift:72\n")
+
+    def test_omits_unavailable_or_invalid_locations(self):
+        output = io.StringIO()
+        locations = [None, {}, {"filePath": "Test.swift", "lineNumber": False},
+                     {"filePath": "Test.swift", "lineNumber": 0},
+                     {"filePath": "fixture\nTest.swift", "lineNumber": 72}]
+        report_failure_locations({"testNodes": [
+            {"nodeType": "Failure Message", "sourceLocation": source} for source in locations
+        ]}, output)
+        self.assertEqual(output.getvalue(), "")
+
     def test_reports_counts_without_printing_test_contents(self):
         data = summary(17, 0, 1)
         data["testFailures"] = [{"failureText": "fixture details"}]

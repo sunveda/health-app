@@ -6,6 +6,24 @@ import re
 import sys
 
 
+def report_failure_locations(tree, output):
+    """Show Swift source locations without printing assertions or full local paths."""
+    nodes = list(tree.get("testNodes", []))
+    while nodes:
+        node = nodes.pop()
+        nodes.extend(node.get("children", []))
+        if node.get("nodeType") != "Failure Message":
+            continue
+        source = node.get("sourceLocation") or {}
+        path = source.get("filePath")
+        line = source.get("lineNumber")
+        if not isinstance(path, str) or type(line) is not int or line < 1:
+            continue
+        filename = path.rsplit("/", 1)[-1]
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*[.]swift", filename):
+            print(f"{filename}:{line}", file=output)
+
+
 def report(summary, output):
     if not isinstance(summary, dict):
         raise ValueError("Expected an Xcode test summary object")

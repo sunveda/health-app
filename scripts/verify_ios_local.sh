@@ -73,7 +73,12 @@ build=(xcodebuild -quiet -project HealthApp.xcodeproj -scheme HealthApp CODE_SIG
   status=$?
   # The temporary bundle is removed on exit. Keep source locations in the log.
   if [[ -d "$work/HealthApp.xcresult" ]]; then
-    xcrun xcresulttool get test-results summary --path "$work/HealthApp.xcresult" >&2 || true
+    xcrun xcresulttool get test-results tests --path "$work/HealthApp.xcresult" |
+      PYTHONPATH=../../scripts python3 -c '
+import json, sys
+from ios_test_summary import report_failure_locations
+report_failure_locations(json.load(sys.stdin), sys.stderr)
+' || true
   fi
   exit "$status"
 }
