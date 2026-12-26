@@ -6,21 +6,34 @@ import re
 import sys
 
 
+# Only these checked-in basenames may appear in a local or hosted failure summary.
+TEST_SOURCES = {
+    "ExpenseReviewTests.swift", "HealthAppTests.swift", "ExpenseWalkthroughTests.swift",
+    "SampleNavigation.swift", "WellnessSampleTests.swift",
+}
+
+
 def report_failure_locations(tree, output):
     """Show Swift source locations without printing assertions or full local paths."""
-    nodes = list(tree.get("testNodes", []))
+    roots = tree.get("testNodes") if isinstance(tree, dict) else None
+    nodes = roots.copy() if isinstance(roots, list) else []
     while nodes:
         node = nodes.pop()
-        nodes.extend(node.get("children", []))
+        if not isinstance(node, dict):
+            continue
+        if isinstance(node.get("children"), list):
+            nodes.extend(node["children"])
         if node.get("nodeType") != "Failure Message":
             continue
-        source = node.get("sourceLocation") or {}
+        source = node.get("sourceLocation")
+        if not isinstance(source, dict):
+            continue
         path = source.get("filePath")
         line = source.get("lineNumber")
         if not isinstance(path, str) or type(line) is not int or line < 1:
             continue
         filename = path.rsplit("/", 1)[-1]
-        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*[.]swift", filename):
+        if filename in TEST_SOURCES:
             print(f"{filename}:{line}", file=output)
 
 
@@ -34,6 +47,9 @@ def report(summary, output):
 
     passed, failed, skipped = counts
     print(f"iOS simulator tests: {passed} passed, {failed} failed, {skipped} skipped.", file=output)
+    if not failed and summary.get("testFailures", []) != []:
+        print("Simulator summary has inconsistent failure evidence.", file=output)
+        return False
     total = summary.get("totalTestCount", sum(counts))
     return (passed > 0 and failed == 0 and type(total) is int and total == sum(counts)
             and summary.get("result", "Passed") == "Passed")
@@ -80,14 +96,20 @@ def report_targets(tree, output, required_ui_cases=(), required_unit_cases=(), *
     missing = {bundle: cases.copy() for bundle, cases in required.items()}
     counts = {"Passed": 0, "Failed": 0, "Skipped": 0}
     seen = set()
+    failure_found = False
 
     def visit(nodes, bundle=None):
+        nonlocal failure_found
         if not isinstance(nodes, list):
             raise ValueError("Expected child test nodes")
         for node in nodes:
             if not isinstance(node, dict):
                 raise ValueError("Expected a test node")
             kind = node.get("nodeType")
+            # A failed suite, failed attempt or failure message can contradict
+            # passing case totals. This scheme has no expected failures or retries.
+            if kind == "Failure Message" or node.get("result") == "Failed":
+                failure_found = True
             owner = bundle
             if kind in ("Unit test bundle", "UI test bundle"):
                 if not isinstance(node.get("name"), str):
@@ -118,6 +140,10 @@ def report_targets(tree, output, required_ui_cases=(), required_unit_cases=(), *
         for identifier in sorted(cases):
             status = "did not pass" if identifier in missing[bundle] else "passed"
             print(f"{bundle[1]} / {identifier}: {status}.", file=output)
+    if failure_found:
+        print("Simulator test tree contains a failure.", file=output)
+        report_failure_locations(tree, output)
+        return False
     if summary is not None and any(count != summary.get(status.lower() + "Tests")
                                    for status, count in counts.items()):
         print("Simulator test tree and summary counts disagree.", file=output)

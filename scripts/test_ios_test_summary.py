@@ -16,15 +16,16 @@ def summary(passed, failed, skipped):
 class TestSummaryTests(unittest.TestCase):
     def test_reports_only_failure_source_locations(self):
         message = {"nodeType": "Failure Message", "name": "private assertion",
-                   "sourceLocation": {"filePath": "/private/tmp/Walkthrough.swift", "lineNumber": 72}}
+                   "sourceLocation": {"filePath": "/private/tmp/ExpenseWalkthroughTests.swift", "lineNumber": 72}}
         output = io.StringIO()
         report_failure_locations({"testNodes": [{"children": [message, dict(message, nodeType="Test Case")]}]}, output)
-        self.assertEqual(output.getvalue(), "Walkthrough.swift:72\n")
+        self.assertEqual(output.getvalue(), "ExpenseWalkthroughTests.swift:72\n")
 
     def test_omits_unavailable_or_invalid_locations(self):
         output = io.StringIO()
-        locations = [None, {}, {"filePath": "Test.swift", "lineNumber": False},
-                     {"filePath": "Test.swift", "lineNumber": 0},
+        locations = [None, {}, "private assertion", ["private"], {"filePath": "ExpenseReviewTests.swift", "lineNumber": False},
+                     {"filePath": "ExpenseReviewTests.swift", "lineNumber": 0},
+                     {"filePath": "/private/tmp/Private.swift", "lineNumber": 10},
                      {"filePath": "fixture\nTest.swift", "lineNumber": 72}]
         report_failure_locations({"testNodes": [
             {"nodeType": "Failure Message", "sourceLocation": source} for source in locations
@@ -33,10 +34,17 @@ class TestSummaryTests(unittest.TestCase):
 
     def test_reports_counts_without_printing_test_contents(self):
         data = summary(17, 0, 1)
-        data["testFailures"] = [{"failureText": "fixture details"}]
+        data["testFailures"] = []
         output = io.StringIO()
         self.assertTrue(report(data, output))
         self.assertEqual(output.getvalue(), "iOS simulator tests: 17 passed, 0 failed, 1 skipped.\n")
+
+    def test_summary_cannot_pass_with_failures_or_a_malformed_failure_list(self):
+        for failures in [[{"failureText": "private assertion"}], None, {}, False, "private"]:
+            with self.subTest(failures=failures):
+                output = io.StringIO()
+                self.assertFalse(report({**summary(2, 0, 0), "testFailures": failures}, output))
+                self.assertNotIn("private", output.getvalue())
 
     def test_empty_all_skipped_and_failed_runs_do_not_pass(self):
         for data in [summary(0, 0, 0), summary(0, 0, 3), summary(17, 1, 0)]:
@@ -126,6 +134,49 @@ class TestTargetResults(unittest.TestCase):
         self.assertTrue(report_targets(tree, io.StringIO(), [shared], [shared]))
         ui["children"][0]["children"][0]["nodeIdentifier"] = "Different/testRead()"
         self.assertFalse(report_targets(tree, io.StringIO(), [shared], [shared]))
+
+    def test_failed_parent_or_nested_failure_overrides_passing_case_counts(self):
+        for kind in ["Test Plan", "Unit test bundle", "UI test bundle", "Test Suite",
+                     "Test Case Run", "Failure Message"]:
+            unit = self.bundle("Unit test bundle", "HealthAppTests", ["Passed"])
+            ui = self.bundle("UI test bundle", "HealthAppUITests", ["Passed"])
+            for target in [unit, ui]:
+                target["children"][0]["children"][0]["nodeIdentifier"] = "Example/testA()"
+            plan = {"nodeType": "Test Plan", "children": [unit, ui]}
+            if kind in ("Failure Message", "Test Case Run"):
+                node = {"nodeType": kind, "name": "private detail"}
+                ui["children"][0]["children"][0]["children"] = [node]
+            else:
+                node = next(n for n in [plan, unit, ui, ui["children"][0]] if n["nodeType"] == kind)
+            if kind != "Failure Message":
+                node["result"] = "Failed"
+            with self.subTest(kind=kind):
+                output = io.StringIO()
+                self.assertFalse(report_targets({"testNodes": [plan]}, output, summary=summary(2, 0, 0)))
+                self.assertNotIn("private", output.getvalue())
+
+    def test_cli_reports_only_known_test_source_locations_on_failure(self):
+        unit = self.bundle("Unit test bundle", "HealthAppTests", ["Passed"])
+        ui = self.bundle("UI test bundle", "HealthAppUITests", ["Failed"])
+        for target in [unit, ui]:
+            target["children"][0]["children"][0]["nodeIdentifier"] = "Private/testFixture()"
+        ui["children"][0]["children"][0]["children"] = [
+            {"nodeType": "Failure Message", "name": "private assertion", "sourceLocation": location}
+            for location in [{"filePath": "/private/tests/ExpenseWalkthroughTests.swift", "lineNumber": 51},
+                             {"filePath": "/private/Private.swift", "lineNumber": 72}, ["private"], None]
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "private-tree.json"
+            path.write_text(json.dumps({"testNodes": [unit, ui]}))
+            result = subprocess.run(
+                [sys.executable, str(Path(__file__).with_name("ios_test_summary.py")), "--test-tree", str(path)],
+                input=json.dumps({**summary(1, 1, 0), "testFailures": [{"name": "private text"}]}),
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("ExpenseWalkthroughTests.swift:51", result.stdout)
+        self.assertNotIn("private", (result.stdout + result.stderr).lower())
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_rejects_unreadable_tree(self):
         for tree in [{}, {"testNodes": [None]}, {"testNodes": [{"children": None}]}]:
