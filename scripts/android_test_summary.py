@@ -6,6 +6,8 @@ from xml.etree import ElementTree as ET
 # Require the actual tests by class and method. An unrelated new test cannot
 # silently replace a removed privacy safeguard or sample walkthrough.
 REQUIRED = {
+    "features.PortalNavigationTest#compactPortraitKeepsStatusRowsReachable",
+    "features.PortalNavigationTest#compactLandscapeKeepsStatusRowsReachable",
     "platform.CapabilityStatusMappingTest#mapsAdapterStatusesToUserFacingLabels",
     "platform.CompositionRootTest#wiresNotConfiguredAdapters",
     "platform.SecureStoreStubTest#notConfiguredStoreRejectsBothLanes",

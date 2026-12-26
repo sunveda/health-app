@@ -11,6 +11,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sunveda.healthapp.platform.ClinicalCopyPlaceholder
 import com.sunveda.healthapp.platform.ClinicalPresentation
@@ -43,7 +45,7 @@ internal fun HealthStatusScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Health", style = MaterialTheme.typography.headlineMedium)
+        Text("Health", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         sampleEntry()
         Text(
             text = "Health data source: ${snapshot.availability.toDisplayLabel()}",
@@ -111,11 +113,11 @@ internal fun HealthStatusScreen(
 @Composable
 fun SettingsScreen(dependencies: PlatformDependencies, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        Text("Settings", modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         Text(
             text = "Application secure store: ${dependencies.secureStore.applicationStoreStatus.toDisplayLabel()}",
             modifier = Modifier.padding(top = 12.dp),
@@ -227,11 +229,11 @@ fun SettingsScreen(dependencies: PlatformDependencies, modifier: Modifier = Modi
 @Composable
 internal fun PortalPlaceholder(title: String, detail: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         Text(
             text = detail,
             modifier = Modifier.padding(top = 12.dp),

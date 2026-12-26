@@ -28,7 +28,7 @@ class AndroidReports(unittest.TestCase):
         ET.ElementTree(suite).write(self.directory / f"TEST-{suite.get('name')}.xml")
 
     def test_counts_passes_without_echoing_test_output(self):
-        self.assertEqual(len(REQUIRED), 27)
+        self.assertEqual(len(REQUIRED), 29)
         ET.SubElement(self.suite, "system-out").text = "private fixture"
         ET.SubElement(self.suite, "testcase", classname=self.suite.get("name"), name="additional")
         self.suite.set("tests", str(len(self.suite.findall("testcase"))))
@@ -36,7 +36,7 @@ class AndroidReports(unittest.TestCase):
         out = StringIO()
         with redirect_stdout(out):
             self.assertEqual(main(self.directory), 0)
-        self.assertIn("28 cases", out.getvalue())
+        self.assertIn("30 cases", out.getvalue())
         self.assertNotIn("private", out.getvalue())
 
     def test_replacing_any_required_method_with_another_case_fails(self):
