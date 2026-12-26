@@ -2,15 +2,22 @@
 # Reproduce the iOS checks from a clean local snapshot without using a personal simulator.
 set -euo pipefail
 umask 077
-model=iPhone-15
+model=""
 largest=false
 for arg in "$@"; do
   case "$arg" in
-    --ipad) model=iPad-A16 ;;
+    --ipad|--compact)
+      if [[ -n "$model" ]]; then
+        echo "Choose one simulator option: --ipad or --compact" >&2
+        exit 2
+      fi
+      if [[ "$arg" == --ipad ]]; then model=iPad-A16; else model=iPhone-SE-3rd-generation; fi
+      ;;
     --largest-text) largest=true ;;
-    *) echo "Usage: bash scripts/verify_ios_local.sh [--ipad] [--largest-text]" >&2; exit 2 ;;
+    *) echo "Usage: bash scripts/verify_ios_local.sh [--ipad | --compact] [--largest-text]" >&2; exit 2 ;;
   esac
 done
+model="${model:-iPhone-15}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 revision="$(git -C "$root" rev-parse --verify HEAD)"
 work="$(mktemp -d)"
@@ -62,7 +69,19 @@ fi
 
 build=(xcodebuild -quiet -project HealthApp.xcodeproj -scheme HealthApp CODE_SIGNING_ALLOWED=NO)
 "${build[@]}" -configuration Debug -sdk iphonesimulator -derivedDataPath "$work/debug" \
-  -destination "platform=iOS Simulator,id=$device" -resultBundlePath "$work/HealthApp.xcresult" test
+  -destination "platform=iOS Simulator,id=$device" -resultBundlePath "$work/HealthApp.xcresult" test || {
+  status=$?
+  # The temporary bundle is removed on exit. Keep source locations in the log.
+  if [[ -d "$work/HealthApp.xcresult" ]]; then
+    xcrun xcresulttool get test-results tests --path "$work/HealthApp.xcresult" |
+      PYTHONPATH=../../scripts python3 -c '
+import json, sys
+from ios_test_summary import report_failure_locations
+report_failure_locations(json.load(sys.stdin), sys.stderr)
+' || true
+  fi
+  exit "$status"
+}
 if $largest; then check_text_size; fi
 bash ../../scripts/verify_ios_results.sh "$work/HealthApp.xcresult" "$device"
 debug="$work/debug/Build/Products/Debug-iphonesimulator/HealthApp.app"

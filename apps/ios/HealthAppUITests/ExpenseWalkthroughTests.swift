@@ -9,7 +9,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
 
     private func selectYear(_ year: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) {
         // A menu picker can report a hittable label while the value is below the tab bar.
-        app.reveal(year, towardTop: towardTop, picker: true)
+        app.reveal(year, towardTop: towardTop, coordinateTap: true)
         // A compact row has an inline value. At the largest text size
         // the value wraps below the label, so tap the lower line.
         if year.frame.height > 100 {
@@ -40,6 +40,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
         app.launch()
         app.buttons.matching(identifier: "Expenses").firstMatch.tap()
         let year = app.buttons["expense-sample-year"]
+        if !year.exists { app.reveal(year, coordinateTap: true) }
         XCTAssertTrue(year.waitForExistence(timeout: 5))
 
         device.orientation = .landscapeLeft
@@ -49,6 +50,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
         XCTAssertTrue(option.waitForExistence(timeout: 5))
         option.tap()
         let prescription = app.buttons["SYNTH-CASE-prescription-and-dental"]
+        if !prescription.exists { app.reveal(prescription) }
         XCTAssertTrue(prescription.waitForExistence(timeout: 5))
         device.orientation = .portrait
         waitForLayout(in: app, landscape: false)
@@ -62,23 +64,29 @@ final class ExpenseWalkthroughTests: XCTestCase {
         app.launch()
         app.buttons.matching(identifier: "Expenses").firstMatch.tap()
         let year = app.buttons["expense-sample-year"]
+        if !year.exists { app.reveal(year, coordinateTap: true) }
         XCTAssertTrue(year.waitForExistence(timeout: 5))
         let consultation = app.buttons["SYNTH-CASE-documented-consultation"]
         if !consultation.exists { app.reveal(consultation) }
         XCTAssertTrue(consultation.exists)
-        selectYear(year, in: app)
+        selectYear(year, in: app, towardTop: true)
         app.buttons["2025年"].tap()
         let prescription = app.buttons["SYNTH-CASE-prescription-and-dental"]
+        if !prescription.exists { app.reveal(prescription) }
         XCTAssertTrue(prescription.waitForExistence(timeout: 5))
         XCTAssertFalse(consultation.exists)
         app.tapRow(prescription)
         XCTAssertTrue(app.staticTexts["2025年 ｜ プレビューを確認できます"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["集計額　12,000円"].exists)
+        let amount = app.staticTexts["集計額　12,000円"]
+        if !amount.exists { app.reveal(amount) }
+        XCTAssertTrue(amount.exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        if !prescription.exists { app.reveal(prescription) }
         XCTAssertTrue(prescription.waitForExistence(timeout: 5))
         XCTAssertFalse(consultation.exists)
         selectYear(year, in: app, towardTop: true)
         app.buttons["すべての年"].tap()
+        if !consultation.exists { app.reveal(consultation) }
         XCTAssertTrue(consultation.waitForExistence(timeout: 5))
     }
 
@@ -104,14 +112,20 @@ final class ExpenseWalkthroughTests: XCTestCase {
                 let reviewOnly = app.switches["expense-review-only"]
                 if id == "mixed-documented-and-review" {
                     // The filter should hide the included line while keeping the unresolved reason.
-                    app.reveal(reviewOnly)
+                    app.reveal(reviewOnly, coordinateTap: true)
                     XCTAssertTrue(reviewOnly.isHittable)
                     reviewOnly.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
                     XCTAssertEqual(reviewOnly.value as? String, "1")
+                    // The filtered line may not have been created yet on a short screen.
+                    let unresolved = app.staticTexts["SYNTH-LINE-005"]
+                    if !unresolved.exists { app.reveal(unresolved) }
+                    XCTAssertTrue(unresolved.exists)
                     XCTAssertFalse(app.staticTexts["SYNTH-LINE-004"].exists)
-                    XCTAssertTrue(app.staticTexts["SYNTH-LINE-005"].exists)
-                    XCTAssertTrue(app.staticTexts["必要な記録がありません"].exists)
+                    let reason = app.staticTexts["必要な記録がありません"]
+                    if !reason.exists { app.reveal(reason) }
+                    XCTAssertTrue(reason.exists)
                     XCTAssertFalse(app.buttons["出力プレビューを表示"].exists)
+                    app.reveal(reviewOnly, towardTop: true, coordinateTap: true)
                     reviewOnly.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
                     XCTAssertEqual(reviewOnly.value as? String, "0")
                 } else {

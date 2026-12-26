@@ -74,6 +74,8 @@ To verify the current commit while a hosted Mac is unavailable, run `bash script
 
 For an iPad run, install the iPad (A16) simulator device type with a compatible runtime and run `bash scripts/verify_ios_local.sh --ipad`. With no arguments the script uses iPhone 15. Both runs require the same expense and wellness exercises, including the year selection after rotating the device. On iPad the floating tabs can appear twice in the accessibility tree without a tab bar container. The tests tap the first matching button by name and check the destination controls. Use a physical tablet separately for device acceptance.
 
+For a 375-by-667 point display, run `bash scripts/verify_ios_local.sh --compact --largest-text`. This selects a temporary iPhone SE (3rd generation) simulator. Install its device type and a compatible runtime first. Choose one device per run. The default remains iPhone 15. On a failed test run, the script prints Swift filenames and line numbers from failed assertions when available before cleaning up the simulator and bundle.
+
 For an additional Dynamic Type run, use `bash scripts/verify_ios_local.sh --largest-text`. Combine it with `--ipad` for a tablet. The script sets the largest accessibility text size on the temporary simulator and checks it before and after the test run. The same 30 cases, sample resources and unsigned release checks are required. The walkthroughs scroll within the current window to reach offscreen controls. This does not verify every label, VoiceOver, physical devices or the full accessibility specification.
 
 To test changes in your working tree using an existing simulator, run the following commands from the repository root.

@@ -48,6 +48,7 @@ final class WellnessSampleTests: XCTestCase {
         launchSample()
         tapRow("一部の期間のみ", in: app)
         tapRow("wellness-purpose-歩数", in: app)
+        if !read.exists { app.reveal(read) }
         XCTAssertTrue(read.waitForExistence(timeout: 5))
         XCTAssertFalse(empty.exists)
         XCTAssertFalse(zero.exists)
@@ -69,6 +70,7 @@ final class WellnessSampleTests: XCTestCase {
         let readSteps = app.buttons["架空の歩数を表示"]
         let close = app.buttons["閉じる"]
         tapRow("wellness-purpose-歩数", in: app)
+        if !readSteps.exists { app.reveal(readSteps) }
         XCTAssertTrue(readSteps.exists)
         XCTAssertFalse(empty.exists)
         app.tapRow(close)
