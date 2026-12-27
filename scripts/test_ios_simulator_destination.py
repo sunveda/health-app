@@ -202,6 +202,39 @@ class SimulatorDestinationTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             select_udid(payload(watch_runtime))
 
+    def test_model_specific_runtime_uses_its_version_and_device_type(self) -> None:
+        runtime = "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4"
+        phone = {
+            "name": "Test device",
+            "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+            "udid": "duo",
+            "isAvailable": True,
+        }
+        only_duo = payload({runtime: [phone]})
+        self.assertEqual(select_udid(only_duo, "27.2"), ("Test device", runtime, "duo"))
+        with self.assertRaises(SystemExit):
+            select_udid(only_duo, "27.2.1")
+        preferred = payload({
+            runtime: [phone],
+            "com.apple.CoreSimulator.SimRuntime.iOS-26-2": [{"name": "iPhone 15", "udid": "standard"}],
+        })
+        self.assertEqual(select_udid(preferred, "17")[2], "standard")
+        self.assertEqual(select_udid(preferred, "27")[2], "duo")
+
+    def test_rejects_other_suffixes_and_mismatched_model_evidence(self) -> None:
+        runtime = "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4"
+        phone = {"name": "iPhone Duo", "udid": "duo",
+                 "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo"}
+        for key, row in [
+            (runtime + "-beta", phone),
+            (runtime.replace("iPhone19-4", "iPhone19-5"), phone),
+            (runtime, {"name": "iPhone Duo", "udid": "name-only"}),
+            (runtime, {**phone, "isAvailable": False}),
+            (runtime, {**phone, "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-15"}),
+        ]:
+            with self.subTest(runtime=key, row=row), self.assertRaises(SystemExit):
+                select_udid(payload({key: [row]}))
+
     def test_fails_when_only_ipads_are_available(self) -> None:
         data = payload(
             {
