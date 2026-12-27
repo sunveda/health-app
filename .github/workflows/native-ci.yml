@@ -122,13 +122,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Set up XcodeGen
-        shell: bash
-        run: brew install xcodegen
-
       - name: Generate Xcode project
         shell: bash
-        run: xcodegen generate --spec project.yml
+        run: bash ../../scripts/generate_ios_project_ci.sh
 
       - name: Prepare iOS simulator
         shell: bash

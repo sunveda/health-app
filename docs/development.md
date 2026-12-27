@@ -138,6 +138,8 @@ Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storag
 
 ## 3. CI jobs
 
+The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It checks the SHA-256 of the official [XcodeGen 2.49.1 universal archive](https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1) before extraction and removes the temporary generator after use. This avoids a Homebrew source build on Intel. For upgrades, update the release version and the published digest for `xcodegen.zip` together and verify both runner architectures. Local development still uses your installed XcodeGen.
+
 The first iOS attempt and all pushes to `main` use `macos-15` on Apple silicon. A pull request rerun requests `macos-15-intel` to use a different queue when the first runner is unavailable. Check the runner label in the job log when investigating a failure. Both run the same tests and build the unsigned iPhoneOS Release app. A local simulator result cannot replace a missing GitHub check.
 
 **BUILT — Native CI.** Both debug apps must include the shared `expense-review-samples.json` exactly. The unsigned Android release APK, all modules in the unsigned Android App Bundle and the unsigned iOS device Release app must omit it. CI checks that each release contains an application before inspecting its resources. The separate iPhone simulator test step still requires an available simulator and passing tests.
