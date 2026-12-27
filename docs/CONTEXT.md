@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#144](https://github.com/sunveda/health-app/pull/144), the WebKit project also runs the privacy purpose and clinical review tests. This covers the full synthetic browser suite. [Hosted #141](https://github.com/sunveda/health-app/actions/runs/52182875023/job/161370126608) and [#143](https://github.com/sunveda/health-app/actions/runs/52185659944/job/161373352999) passed all 31 iOS tests and both package checks. Physical accessibility and local Duo rotation remain open.
+
 - After [#143](https://github.com/sunveda/health-app/pull/143), the contracts job compares the verifier’s required cases with the Swift suites. [Hosted #142](https://github.com/sunveda/health-app/actions/runs/52184269321/job/161368885713) passed 18 unit and 13 UI tests. A fresh local Duo again failed migration before testing. The two rotation checks remain open on that runtime.
 
 - After [#142](https://github.com/sunveda/health-app/pull/142), local and hosted preparation stop on an explicit simulator data migration failure. Local Duo boot logs contained this message despite a successful exit. Repeat the two rotation checks on a clean runtime before drawing conclusions.
