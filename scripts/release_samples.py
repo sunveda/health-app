@@ -1,11 +1,11 @@
-"""Check native release resources for literal case IDs from the synthetic debug catalog."""
+"""Check native releases for debug expense cases and the synthetic wellness walkthrough."""
 
 import gzip
 import io
 import json
 from pathlib import Path
 import re
-from typing import BinaryIO
+from typing import BinaryIO, Iterable
 from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 import zlib
 
@@ -17,20 +17,28 @@ MAX_ARCHIVE_DEPTH = 3
 ZIP_HEADERS = (b"PK\x03\x04", b"PK\x05\x06")
 GZIP_HEADER = b"\x1f\x8b"
 
+# Both debug apps share the Japanese entry title. SwiftUI also assigns the
+# following identifiers to the entry point and the date selector.
+WELLNESS_LABELS = ("健康データの読み取り（見本）", "wellness-sample-entry", "wellness-sample-period")
+
+
+def encoded_markers(labels: Iterable[str]) -> tuple[bytes, ...]:
+    return tuple(label.encode(encoding) for label in labels
+                 for encoding in ("utf-8", "utf-16-le", "utf-16-be"))
+
 
 def sample_markers(catalog: bytes) -> tuple[bytes, ...]:
     data = json.loads(catalog)
     cases = data.get("cases") if isinstance(data, dict) else None
     if not isinstance(cases, list) or not cases:
         raise ValueError("Invalid reference catalog")
-    markers = []
+    labels = []
     for case in cases:
         label = case.get("caseId") if isinstance(case, dict) else None
         if not isinstance(label, str) or not re.fullmatch(r"SYNTH-CASE-[A-Za-z0-9_-]+", label):
             raise ValueError("Invalid reference case")
-        for encoding in ("utf-8", "utf-16-le", "utf-16-be"):
-            markers.append(label.encode(encoding))
-    return tuple(markers)
+        labels.append(label)
+    return encoded_markers(labels)
 
 
 class ReleaseScanner:
@@ -38,7 +46,8 @@ class ReleaseScanner:
 
     def __init__(self, catalog: bytes):
         self.markers = sample_markers(catalog)
-        self.overlap = max(map(len, self.markers)) - 1
+        self.wellness = encoded_markers(WELLNESS_LABELS)
+        self.overlap = max(map(len, self.markers + self.wellness)) - 1
         self.remaining = MAX_ARCHIVE_BYTES
         self.entries = MAX_ARCHIVE_ENTRIES
 
@@ -65,6 +74,8 @@ class ReleaseScanner:
             block = tail + chunk
             if any(marker in block for marker in self.markers):
                 raise ValueError("Debug catalog case found")
+            if any(marker in block for marker in self.wellness):
+                raise ValueError("Debug wellness sample found")
             tail = block[-self.overlap:]
             if buffer is not None:
                 buffer.write(chunk)

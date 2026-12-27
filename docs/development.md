@@ -177,9 +177,13 @@ python3 -m unittest discover -s scripts -p 'test_ios_release_resources.py'
 
 The check requires a nonempty Info.plist and executable. It walks nested resources, including extensions and localized bundles, and rejects the debug catalog name in any letter case or a byte-identical file under another name. The checker scans every regular file, including executables, for any current sample case ID in UTF-8 or either UTF-16 byte order. This catches reformatted JSON, individual cases and identifiers split across reads. It also rejects an invalid reference catalog, unreadable files or directories, symbolic links and special files. The current app uses regular files and directories only. Verify any new packaging requirements before accepting a layout change. No resource contents or paths appear in the result. See [compressed resources](#compressed-resources) for the nested checks. Inspect transformed copies whose case IDs were removed, escaped or changed separately. Check metadata, entitlements and signatures separately.
 
+### Debug wellness walkthrough
+
+The iOS app, Android APK and App Bundle checks also reject the debug title `健康データの読み取り（見本）` and the iOS identifiers `wellness-sample-entry` and `wellness-sample-period`. These checks cover the executable, other ordinary files and the compressed resources described below. They recognize literal UTF-8, UTF-16LE and UTF-16BE strings. A normal health status screen may still appear. When the debug screens change, update the markers in `scripts/release_samples.py` and the native package tests together. Inspect translated, split or otherwise transformed strings separately.
+
 ### Compressed resources
 
-Both native checks recognize ZIP and gzip headers at the start of an individual resource, even after renaming. They inspect the expanded bytes for the same literal case IDs and check ZIP member names for the debug catalog. ZIP members must be stored or deflated and unencrypted. The checks read in memory without extracting files to disk.
+Both native checks recognize ZIP and gzip headers at the start of an individual resource, even after renaming. They inspect the expanded bytes for the same literal case IDs and wellness markers and check ZIP member names for the debug catalog. ZIP members must be stored or deflated and unencrypted. The checks read in memory without extracting files to disk.
 
 Each app, APK or App Bundle gets a separate budget of 64 MiB across nested containers and expanded content, 4,096 ZIP entries and three compression layers. The outer APK or App Bundle does not use a layer. A damaged recognized archive, unsupported ZIP member or exceeded limit stops verification. Inspect the resource locally before changing the limits. Review other formats, embedded archives with leading data, archive metadata and transformed identifiers separately.
 

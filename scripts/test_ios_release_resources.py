@@ -29,6 +29,22 @@ class ReleaseResourcesTest(unittest.TestCase):
         self.plist = self.app / "Info.plist"
         self.plist.write_bytes(b"stub metadata")
 
+    def test_rejects_wellness_walkthrough_in_executable_or_localized_resources(self):
+        visible = "健康データの読み取り（見本）"
+        source = Path(__file__).resolve().parents[1] / "apps/ios/HealthApp/Features/PortalViews.swift"
+        self.assertIn(visible, source.read_text(encoding="utf-8"))
+        for label in (visible, "wellness-sample-entry", "wellness-sample-period"):
+            with self.subTest(label=label):
+                self.binary.write_bytes(b"x" * (READ_SIZE - 1) + label.encode())
+                with self.assertRaisesRegex(ValueError, "Debug wellness sample"):
+                    verify_app(self.app, self.catalog)
+        self.binary.write_bytes(b"Wellness status")
+        for encoding in ("utf-16-be", "utf-16-le"):
+            with self.subTest(encoding=encoding):
+                (self.resources / "Localizable.strings").write_bytes(gzip.compress(visible.encode(encoding)))
+                with self.assertRaisesRegex(ValueError, "Debug wellness sample"):
+                    verify_app(self.app, self.catalog)
+
     def test_distinguishes_unrelated_file_of_same_length(self):
         (self.resources / "sample").write_bytes(b"X" * len(self.catalog))
         verify_app(self.app, self.catalog)

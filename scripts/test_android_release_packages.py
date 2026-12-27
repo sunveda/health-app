@@ -106,6 +106,25 @@ class ReleasePackagesTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         verify_package(path, required, self.catalog)
 
+    def test_wellness_walkthrough_is_debug_only_in_apk_and_feature_modules(self):
+        title = "健康データの読み取り（見本）"
+        source = (Path(__file__).resolve().parents[1] / "apps/android/app/src/debug/java"
+                  / "com/sunveda/healthapp/features/HealthScreen.kt")
+        self.assertIn(title, source.read_text(encoding="utf-8"))
+        self.write(self.apk, APK_FILES, [("classes2.dex", b"synthetic" + title.encode())])
+        self.write(self.bundle, BUNDLE_FILES)
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(title.encode(), result.stdout + result.stderr)
+        self.write(self.apk, APK_FILES, [("assets/help", "健康データの読み取り".encode())])
+        self.assertEqual(self.run_check().returncode, 0)
+        self.write(self.bundle, BUNDLE_FILES, [
+            ("feature/assets/private-name", gzip.compress(title.encode("utf-16-le"))),
+        ])
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(b"private-name", result.stdout + result.stderr)
+
     def test_checks_split_markers_without_logging_the_sample_or_member(self):
         marker = json.loads(self.catalog)["cases"][0]["caseId"].encode()
         self.write(self.apk, APK_FILES)

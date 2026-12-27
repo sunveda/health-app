@@ -1,4 +1,4 @@
-"""Check the built HealthApp.app for the debug expense catalog, including renamed copies."""
+"""Check the built HealthApp.app for debug expense and wellness samples."""
 
 import argparse
 import os
