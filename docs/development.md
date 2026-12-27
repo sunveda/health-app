@@ -72,6 +72,8 @@ From the repository root, test the report checker with `python3 -m unittest disc
 
 To verify the current commit while a hosted Mac is unavailable, run `bash scripts/verify_ios_local.sh` from the repository root. Install Xcode with an iPhone 15 compatible simulator runtime (iOS 17 or newer), XcodeGen and Python 3 first. The script prints the commit, exports tracked sources from that revision and uses a new simulator on the newest compatible runtime. Uncommitted app changes are excluded. It checks the required tests, Debug sample and unsigned Release app, then removes its temporary device, build products and result bundle. Save the console output if you need a record. Record the GitHub job separately.
 
+To use the same generator as CI without installing XcodeGen, add `--pinned-generator`. For example, `bash scripts/verify_ios_local.sh --duo --largest-text --pinned-generator` downloads the pinned release from GitHub, verifies its digest, generates the project in the temporary checkout and removes the generator. A download or digest failure stops the run before simulator creation. Omitting the flag uses only the installed generator.
+
 If xcodebuild fails, the local verifier looks for Swift test locations for up to 30 seconds before removing the temporary simulator and bundle. An interrupted run may have no readable results. In that case, check the earlier xcodebuild output and rerun the original command. The script returns the original build status.
 
 For an iPad run, install the iPad (A16) simulator device type with a compatible runtime and run `bash scripts/verify_ios_local.sh --ipad`. With no arguments the script uses iPhone 15. Both runs require the same expense and wellness exercises, including the year selection after rotating the device. On iPad the floating tabs can appear twice in the accessibility tree without a tab bar container. The tests tap the first matching button by name and check the destination controls. Use a physical tablet separately for device acceptance.
@@ -138,7 +140,7 @@ Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storag
 
 ## 3. CI jobs
 
-The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It checks the SHA-256 of the official [XcodeGen 2.49.1 universal archive](https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1) before extraction and removes the temporary generator after use. This avoids a Homebrew source build on Intel. For upgrades, update the release version and the published digest for `xcodegen.zip` together and verify both runner architectures. Local development still uses your installed XcodeGen.
+The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It checks the SHA-256 of the official [XcodeGen 2.49.1 universal archive](https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1) before extraction and removes the temporary generator after use. This avoids a Homebrew source build on Intel. For upgrades, update the release version and the published digest for `xcodegen.zip` together and verify both runner architectures. The local verifier uses this installer only with `--pinned-generator`.
 
 The first iOS attempt and all pushes to `main` use `macos-15` on Apple silicon. A pull request rerun requests `macos-15-intel` to use a different queue when the first runner is unavailable. Check the runner label in the job log when investigating a failure. Both run the same tests and build the unsigned iPhoneOS Release app. A local simulator result cannot replace a missing GitHub check.
 

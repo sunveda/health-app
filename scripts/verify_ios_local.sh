@@ -4,6 +4,7 @@ set -euo pipefail
 umask 077
 model=""
 largest=false
+pinned=false
 for arg in "$@"; do
   case "$arg" in
     --ipad|--compact|--duo)
@@ -18,7 +19,8 @@ for arg in "$@"; do
       esac
       ;;
     --largest-text) largest=true ;;
-    *) echo "Usage: bash scripts/verify_ios_local.sh [--ipad | --compact | --duo] [--largest-text]" >&2; exit 2 ;;
+    --pinned-generator) pinned=true ;;
+    *) echo "Usage: bash scripts/verify_ios_local.sh [--ipad | --compact | --duo] [--largest-text] [--pinned-generator]" >&2; exit 2 ;;
   esac
 done
 model="${model:-iPhone-15}"
@@ -41,7 +43,14 @@ echo "Checking committed iOS sources at $revision on $model"
 git -C "$root" archive "$revision" apps/ios packages/domain/native-samples scripts |
   tar -xf - -C "$work"
 cd "$work/apps/ios"
-xcodegen generate --spec project.yml
+if $pinned; then
+  RUNNER_TEMP="$work" bash ../../scripts/generate_ios_project_ci.sh
+elif command -v xcodegen >/dev/null 2>&1; then
+  xcodegen generate --spec project.yml
+else
+  echo "Install XcodeGen or add --pinned-generator to download the verified CI version for this run." >&2
+  exit 127
+fi
 created="$(xcrun simctl create "HealthApp verification $$" "com.apple.CoreSimulator.SimDeviceType.$model")"
 if [[ ! "$created" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
   echo "Expected the identifier of a new simulator" >&2
