@@ -43,13 +43,27 @@ final class ExpenseWalkthroughTests: XCTestCase {
         XCTAssertFalse(detail.exists, file: file, line: line)
     }
 
-    private func waitForLayout(in app: XCUIApplication, landscape: Bool) {
+    private func waitForLayout(in app: XCUIApplication, landscape: Bool,
+                               file: StaticString = #filePath, line: UInt = #line) {
         let layout = NSPredicate { _, _ in
             let frame = app.windows.firstMatch.frame
             return !frame.isEmpty && (landscape ? frame.width > frame.height : frame.height > frame.width)
         }
         let ready = XCTNSPredicateExpectation(predicate: layout, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
+        let outcome = XCTWaiter.wait(for: [ready], timeout: 8)
+        guard outcome == .timedOut else {
+            XCTAssertEqual(outcome, .completed, file: file, line: line)
+            return
+        }
+
+        // Device orientation alone cannot establish that the app rotated.
+        let orientation = XCUIDevice.shared.orientation
+        let device = orientation.isLandscape ? "landscape" : (orientation.isPortrait ? "portrait" : "other")
+        let target = landscape ? "landscape" : "portrait"
+        let window = app.windows.firstMatch
+        let frame = window.exists ? window.frame : .zero
+        let size = String(format: "%.0fx%.0f", frame.width, frame.height)
+        XCTFail("Layout timeout expected \(target) device \(device) window \(size)", file: file, line: line)
     }
 
     func testExpenseYearSurvivesRotation() {

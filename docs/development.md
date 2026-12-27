@@ -78,6 +78,8 @@ For an iPad run, install the iPad (A16) simulator device type with a compatible 
 
 For a machine with the iPhone Duo runtime, run `bash scripts/verify_ios_local.sh --duo --largest-text`. The device choices `--duo`, `--compact` and `--ipad` are mutually exclusive. This run uses the same required tests and unsigned builds. Record the model separately. A Duo run cannot establish compact layout or physical VoiceOver coverage.
 
+A timed-out expense rotation points to the test step that requested the layout. For recognized timeout messages the summary includes the expected layout, device orientation category and window dimensions in points. A missing window reports 0x0. A landscape device can still have a portrait window. The test requires the window to change shape within eight seconds. Other failures continue to report just the allowed Swift source location.
+
 The destination selector also recognizes the observed iOS runtime suffix `-iPhone19-4` when the device type identifies iPhone Duo. The numeric iOS version still has to meet the deployment target. An unknown suffix or a mismatched device type cannot qualify based on its display name.
 
 For a 375-by-667 point display, run `bash scripts/verify_ios_local.sh --compact --largest-text`. This selects a temporary iPhone SE (3rd generation) simulator. Install its device type and a compatible runtime first. Choose one device per run. The default remains iPhone 15. On a failed test run, the script prints Swift filenames and line numbers from failed assertions when available before cleaning up the simulator and bundle.

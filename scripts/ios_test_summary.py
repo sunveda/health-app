@@ -34,7 +34,20 @@ def report_failure_locations(tree, output):
             continue
         filename = path.rsplit("/", 1)[-1]
         if filename in TEST_SOURCES:
-            print(f"{filename}:{line}", file=output)
+            detail = ""
+            message = node.get("name")
+            if filename == "ExpenseWalkthroughTests.swift" and isinstance(message, str):
+                # Reconstruct only the fields emitted by waitForLayout. Never
+                # print the assertion itself, attachments, paths or screen text.
+                match = re.fullmatch(
+                    r"(?:failed - )?Layout timeout expected (portrait|landscape) "
+                    r"device (portrait|landscape|other) window ([0-9]{1,5})x([0-9]{1,5})",
+                    message,
+                )
+                if match:
+                    target, device, width, height = match.groups()
+                    detail = f" expected {target}, device {device}, window {width}x{height} pt"
+            print(f"{filename}:{line}{detail}", file=output)
 
 
 def report(summary, output):

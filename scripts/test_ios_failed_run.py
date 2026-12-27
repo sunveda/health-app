@@ -26,6 +26,33 @@ class FailedRunTests(unittest.TestCase):
         self.assertGreater(run.call_args.kwargs["timeout"], 0)
 
     @patch("ios_failed_run.subprocess.run")
+    def test_rotation_reports_only_expected_layout_fields_at_the_call_site(self, run):
+        message = "Layout timeout expected landscape device landscape window 466x678"
+        cases = [
+            (message, " expected landscape, device landscape, window 466x678 pt"),
+            ("failed - " + message, " expected landscape, device landscape, window 466x678 pt"),
+            ("Layout timeout expected portrait device other window 0x0",
+             " expected portrait, device other, window 0x0 pt"),
+            (message + "\nprivate", ""), ("private " + message, ""),
+            (message.replace("466", "123456"), ""), (message.replace("678", "６７８"), ""),
+            (message.replace("device landscape", "device private"), ""), (None, ""), ({}, ""),
+        ]
+        for name, expected in cases:
+            with self.subTest(name=name):
+                node = {"nodeType": "Failure Message", "name": name, "sourceLocation": {
+                    "filePath": "/private/ExpenseWalkthroughTests.swift", "lineNumber": 81}}
+                run.return_value.stdout = json.dumps({"testNodes": [node]}).encode()
+                output = io.StringIO()
+                diagnose("/private/run.xcresult", output)
+                self.assertEqual(output.getvalue(), f"ExpenseWalkthroughTests.swift:81{expected}\n")
+        node["name"] = message
+        node["sourceLocation"]["filePath"] = "PortalStatusTests.swift"
+        run.return_value.stdout = json.dumps({"testNodes": [node]}).encode()
+        output = io.StringIO()
+        diagnose("/private/run.xcresult", output)
+        self.assertEqual(output.getvalue(), "PortalStatusTests.swift:81\n")
+
+    @patch("ios_failed_run.subprocess.run")
     def test_unreadable_bundles_do_not_print_raw_diagnostics(self, run):
         for failure in (OSError("private path"), subprocess.TimeoutExpired("private", 1),
                         subprocess.CalledProcessError(1, "private", stderr=b"private"),
