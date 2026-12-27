@@ -148,7 +148,9 @@ The first iOS attempt and all pushes to `main` use `macos-15` on Apple silicon. 
 
 **BUILT — Native CI.** Both debug apps must include the shared `expense-review-samples.json` exactly. The unsigned Android release APK, all modules in the unsigned Android App Bundle and the unsigned iOS device Release app must omit it. CI checks that each release contains an application before inspecting its resources. The separate iPhone simulator test step still requires an available simulator and passing tests.
 
-`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build, the full Chromium browser suite and the wellness, expense, clinical retention and transfer walkthroughs in WebKit using the iPhone 13 profile. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
+`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build, the full browser suite in Chromium and the same suite in WebKit using the iPhone 13 profile. The clinical review test checks keyboard behavior on an isolated page first. When Tab moves directly between text fields, the test confirms that Alt+Tab reaches a button before using it for navigation. The portal must focus the next-actions group, then reach the expected button or link with one keystroke. No test directly focuses those targets.
+
+`Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
 
 ### Android release packages
 

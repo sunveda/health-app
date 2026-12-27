@@ -1,8 +1,26 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+// Determine the browser's keyboard mode on an isolated page before loading
+// the portal. Some WebKit profiles skip links and buttons with plain Tab.
+async function navigationKey(page: Page) {
+  await page.setContent("<input><button>Action</button><input>");
+  const fields = page.getByRole("textbox");
+  await fields.first().focus();
+  await page.keyboard.press("Tab");
+  if (await fields.last().evaluate((node) => node === document.activeElement)) {
+    await fields.first().focus();
+    await page.keyboard.press("Alt+Tab");
+    await expect(page.getByRole("button")).toBeFocused();
+    return "Alt+Tab";
+  }
+  await expect(page.getByRole("button")).toBeFocused();
+  return "Tab";
+}
 
 test("a reviewer can inspect a clean sample and retry interrupted deletion on a phone", async ({
   page,
 }) => {
+  const tab = await navigationKey(page);
   const unexpected: string[] = [];
   page.on("filechooser", () => unexpected.push("file chooser"));
   page.on("request", (request) => {
@@ -30,7 +48,7 @@ test("a reviewer can inspect a clean sample and retry interrupted deletion on a 
   await expect(status).toContainText("隔離中");
   const nextActions = page.getByRole("group", { name: "次の操作" });
   await expect(nextActions).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab);
   await expect(
     page.getByRole("button", { name: "検査成功を試す" }),
   ).toBeFocused();
@@ -76,7 +94,7 @@ test("a reviewer can inspect a clean sample and retry interrupted deletion on a 
     ),
   ).toBe(true);
   await expect(nextActions).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab);
   await expect(
     page.getByRole("link", { name: "新しいサンプルでやり直す" }),
   ).toBeFocused();
