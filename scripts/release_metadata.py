@@ -48,14 +48,15 @@ def check_android(data: bytes) -> None:
             raise ValueError("Unexpected Android permission request")
 
 
-def check_ios(data: bytes) -> None:
+def check_ios(data: bytes, *, simulator: bool = False) -> None:
+    platform = "iPhoneSimulator" if simulator else "iPhoneOS"
     info = plistlib.loads(data)
     if not isinstance(info, dict) or (
         info.get("CFBundleIdentifier") != APP_ID
         or info.get("CFBundlePackageType") != "APPL"
-        or info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]
+        or info.get("CFBundleSupportedPlatforms") != [platform]
     ):
-        raise ValueError("Expected the HealthApp iPhoneOS application")
+        raise ValueError(f"Expected the HealthApp {platform} application")
     if (info.get("CFBundleShortVersionString") != RELEASE_VERSION
             or info.get("CFBundleVersion") != RELEASE_BUILD
             or info.get("MinimumOSVersion") != "17.0"):
@@ -70,15 +71,17 @@ def check_ios(data: bytes) -> None:
         "UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown",
         "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight",
     }
-    # A tablet or platform override can narrow the shared declaration.
+    # Phones can omit upside-down portrait. Both landscape directions are tested.
+    phone = orientations - {"UIInterfaceOrientationPortraitUpsideDown"}
     key = "UISupportedInterfaceOrientations"
-    for suffix in ("", "~ipad", "-iphoneos", "-iphoneos~ipad"):
+    for suffix in ("", "~ipad", "~iphone", "-iphoneos", "-iphoneos~ipad", "-iphoneos~iphone"):
         if suffix and key + suffix not in info:
             continue
         values = info.get(key + suffix)
+        required = phone if suffix.endswith("~iphone") else orientations
         if (not isinstance(values, list) or not all(isinstance(item, str) for item in values)
-                or set(values) != orientations):
-            raise ValueError("Missing required iPad interface orientations")
+                or not required <= set(values) <= orientations):
+            raise ValueError("Unexpected iOS interface orientations")
     for key in info:
         # Include device and platform variants such as Key-iphoneos~ipad.
         base = key.split("~", 1)[0].split("-", 1)[0]
@@ -90,16 +93,19 @@ def check_ios(data: bytes) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("platform", choices=("android", "ios"))
+    parser.add_argument("platform", choices=("android", "ios", "ios-simulator"))
     args = parser.parse_args()
     try:
-        check = check_ios if args.platform == "ios" else check_android
-        check(sys.stdin.buffer.read())
+        data = sys.stdin.buffer.read()
+        if args.platform == "android":
+            check_android(data)
+        else:
+            check_ios(data, simulator=args.platform == "ios-simulator")
     except Exception:
         # Malformed XML and plist errors can quote the original contents.
-        print(f"Invalid {args.platform} release metadata. Inspect the built package locally.", file=sys.stderr)
+        print(f"Invalid {args.platform} package metadata. Inspect the built package locally.", file=sys.stderr)
         return 1
-    print(f"Verified {args.platform} release metadata.")
+    print(f"Verified {args.platform} package metadata.")
     return 0
 
 

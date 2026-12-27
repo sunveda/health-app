@@ -179,19 +179,22 @@ Each app, APK or App Bundle gets a separate budget of 64 MiB across nested conta
 
 ### Release metadata
 
-Use the packaged app with the same paths as Native CI. From the repository root, run the following with the Android SDK command-line tools on PATH and `IOS_APP` pointing to the unsigned iPhoneOS Release app.
+Use the packaged app with the same paths as Native CI. From the repository root, run the following with the Android SDK command-line tools on PATH, `IOS_APP` pointing to the unsigned iPhoneOS Release app and `IOS_SIM_APP` pointing to the Debug simulator app.
 
 ```bash
 set -o pipefail
 apkanalyzer manifest print apps/android/app/build/outputs/apk/release/app-release-unsigned.apk |
   python3 scripts/release_metadata.py android
+python3 scripts/release_metadata.py ios-simulator < "$IOS_SIM_APP/Info.plist"
 python3 scripts/release_metadata.py ios < "$IOS_APP/Info.plist"
 python3 -m unittest discover -s scripts -p 'test_release_metadata.py'
 ```
 
+The two iOS checks require distinct platforms. Each checks the shared orientation list and any [platform and device overrides](https://developer.apple.com/documentation/bundleresources/managing-your-app-s-information-property-list). Shared and tablet lists need all four directions. Phone overrides may omit upside-down portrait. The UI tests still check whether the window actually rotates.
+
 Compare the packaged version and build with the [release checklist](release-checklist.md). When preparing a version change, update both native projects, the stack and checklist, and the expected values in `scripts/release_metadata.py` with its fixtures. The check reads the OS requirements from the built artifacts, including Android's merged `uses-sdk` element. Missing fields fail the check.
 
-Inspect the merged Android manifest for backup, debugging and permission changes, including permissions added by dependencies. The iOS check reads the built plist, including binary plists. It verifies that Xcode generated a launch screen dictionary, retained iPhone and iPad support, and declared all four orientations for iPad. The check also inspects iPad and platform overrides. These declarations alone cannot verify the layout on a rotating device. Neither command prints the manifest or plist. If a check fails, inspect the local artifact and trace the declaration to its source before changing the baseline. No signing credentials or patient data are needed.
+Inspect the merged Android manifest for backup, debugging and permission changes, including permissions added by dependencies. The iOS check reads the built plist, including binary plists. It verifies that Xcode generated a launch screen dictionary, retained iPhone and iPad support, and declared all four orientations for iPad. No check prints the manifest or plist. If a check fails, inspect the local artifact and trace the declaration to its source before changing the baseline. No signing credentials or patient data are needed.
 
 ## 4. Forbidden-pattern gates
 

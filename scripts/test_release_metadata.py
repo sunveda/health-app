@@ -55,6 +55,31 @@ class ReleaseMetadataTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_ios(plistlib.dumps({k: v for k, v in IOS.items() if k != key}))
 
+    def test_phone_overrides_require_portrait_and_both_landscapes(self):
+        key = "UISupportedInterfaceOrientations"
+        orientations = IOS[key]
+        for suffix in ("~iphone", "-iphoneos~iphone"):
+            for valid in (orientations, orientations[:3]):
+                check_ios(plistlib.dumps({**IOS, key + suffix: valid}))
+            for invalid in (orientations[1:], orientations[::2], orientations[:2],
+                            orientations + ["unknown"], "portrait", [[]]):
+                with self.subTest(suffix=suffix, value=invalid), self.assertRaises(ValueError):
+                    check_ios(plistlib.dumps({**IOS, key + suffix: invalid}))
+
+    def test_simulator_cli_checks_platform_and_package_contract(self):
+        simulator = {**IOS, "CFBundleSupportedPlatforms": ["iPhoneSimulator"]}
+        for info, expected in (
+            (simulator, 0), (IOS, 1), ({**simulator, "CFBundleVersion": "9"}, 1),
+            ({**simulator, "NSCameraUsageDescription~iphone": ""}, 1),
+            ({**simulator, "UISupportedInterfaceOrientations~iphone": []}, 1),
+        ):
+            with self.subTest(info=info):
+                result = subprocess.run(
+                    [sys.executable, str(Path(__file__).with_name("release_metadata.py")), "ios-simulator"],
+                    input=plistlib.dumps(info, fmt=plistlib.FMT_BINARY), capture_output=True,
+                )
+                self.assertEqual(result.returncode, expected)
+
     def test_rejects_missing_and_mismatched_ios_versions(self):
         for key, unexpected in (
             ("CFBundleShortVersionString", "0.1.1"),
@@ -115,7 +140,7 @@ class ReleaseMetadataTests(unittest.TestCase):
                     check_android(manifest(f'<{element} android:name="android.permission.{name}"/>'))
 
     def test_malformed_input_fails_without_echoing_contents(self):
-        for platform in ("android", "ios"):
+        for platform in ("android", "ios", "ios-simulator"):
             for raw in (b"", b"<broken>synthetic-marker"):
                 result = subprocess.run(
                     [sys.executable, str(Path(__file__).with_name("release_metadata.py")), platform],

@@ -35,6 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#138](https://github.com/sunveda/health-app/pull/138), local and hosted iOS verification check the packaged simulator plist alongside the device release plist. Phone overrides must allow portrait and both landscapes. A local iPhone Duo still reported a 466 × 678 app window in both landscape directions at the largest text size, even after relaunch with a generated scene manifest in a disposable build. Keep the rotation assertions and investigate separately.
 - After [#137](https://github.com/sunveda/health-app/pull/137), hosted iOS builds use a checksum-verified XcodeGen 2.49.1 universal release. An [Intel retry](https://github.com/sunveda/health-app/actions/runs/51935592351/job/160579761597) spent nearly eight minutes compiling the tool. Runner selection, simulator requirements and unsigned release checks stay unchanged.
 
 - After [#136](https://github.com/sunveda/health-app/pull/136), rotation timeouts identify the calling step and report device orientation and window size. [Hosted #135](https://github.com/sunveda/health-app/actions/runs/52176046707/job/161342314239) passed 31 tests. Both focused Duo checks still failed at maximum text. The first landscape step in each reported a landscape device and a 466 × 678 point portrait window. The local iOS 27.2 simulator rejected an isolated XCTest hinge angle read. No test was skipped or relaxed.
