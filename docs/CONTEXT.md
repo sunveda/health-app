@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#136](https://github.com/sunveda/health-app/pull/136), rotation timeouts identify the calling step and report device orientation and window size. [Hosted #135](https://github.com/sunveda/health-app/actions/runs/52176046707/job/161342314239) passed 31 tests. Both focused Duo checks still failed at maximum text. The first landscape step in each reported a landscape device and a 466 × 678 point portrait window. The local iOS 27.2 simulator rejected an isolated XCTest hinge angle read. No test was skipped or relaxed.
+
 - After [#135](https://github.com/sunveda/health-app/pull/135), the debug wellness sample starts its results at the top after the purpose screen. All three previously failing wellness cases passed on a fresh Duo simulator at maximum text. The two expense return cases passed separately. Landscape checks remain open on Duo. [Hosted #134](https://github.com/sunveda/health-app/actions/runs/52173923168/job/161335394164) passed 31 tests.
 
 - After [#134](https://github.com/sunveda/health-app/pull/134), two expense return checks passed on a fresh Duo simulator at maximum text using a leading-edge drag when the detail bar lacked a back button. The original Duo run had seven UI failures. Two rotation checks and three wellness result checks still require separate verification.
