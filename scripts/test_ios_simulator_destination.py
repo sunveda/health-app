@@ -6,7 +6,7 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from io import StringIO
 import subprocess
 import unittest
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 from ios_simulator_destination import destination_specifier, main, select_udid
 
@@ -32,16 +32,30 @@ class SimulatorStartupTests(unittest.TestCase):
     def test_boot_finishes_before_destination_is_emitted(self) -> None:
         def simulate_progress(*args, **kwargs):
             self.assertEqual(self.stdout.getvalue(), "")
-            print("Migrating simulator data", file=kwargs["stdout"])
+            print("Migrating simulator data\n[time] Status=4294967295, isTerminal=YES\n\tFinished",
+                  file=kwargs["stdout"])
 
         self.run_command.side_effect = simulate_progress
         self.assertEqual(main(["--boot", "--minimum-ios", "17.0"]), 0)
         self.run_command.assert_called_once_with(
             ["xcrun", "simctl", "bootstatus", "chosen", "-b"],
-            check=True, stdout=self.stderr, timeout=360,
+            check=True, stdout=ANY, stderr=subprocess.STDOUT, timeout=360,
         )
         self.assertIn("Migrating simulator data", self.stderr.getvalue())
         self.assertEqual(self.stdout.getvalue(), "platform=iOS Simulator,id=chosen\n")
+
+    def test_zero_exit_with_failed_migration_never_emits_destination(self) -> None:
+        def migration_failure(*args, **kwargs):
+            print("[time] Status=3, isTerminal=YES, Elapsed=00:25.\n\tData Migration Failed",
+                  file=kwargs["stdout"])
+
+        self.run_command.side_effect = migration_failure
+        with self.assertRaises(SystemExit) as failure:
+            main(["--boot"])
+        self.assertEqual(failure.exception.code, 2)
+        self.assertIn("Data Migration Failed", self.stderr.getvalue())
+        self.assertIn("Simulator startup failed", self.stderr.getvalue())
+        self.assertEqual(self.stdout.getvalue(), "")
 
     def test_default_is_selection_only(self) -> None:
         self.assertEqual(main([]), 0)

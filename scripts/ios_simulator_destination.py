@@ -13,6 +13,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -90,6 +91,23 @@ def load_simctl_devices() -> dict[str, Any]:
     return json.loads(result.stdout)
 
 
+def boot_simulator(udid: str) -> None:
+    # simctl can exit successfully after reporting a failed data migration.
+    # Keep the full diagnostics off the destination stream, even on timeout.
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as log:
+        try:
+            subprocess.run(
+                ["xcrun", "simctl", "bootstatus", udid, "-b"],
+                check=True, stdout=log, stderr=subprocess.STDOUT, timeout=BOOT_TIMEOUT_SECONDS,
+            )
+        finally:
+            log.seek(0)
+            output = log.read()
+            sys.stderr.write(output)
+    if any(line.strip() == "Data Migration Failed" for line in output.splitlines()):
+        raise ValueError("Simulator data migration failed. Check the runtime before testing.")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -113,14 +131,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Resolved iOS simulator {name} ({runtime_id}) -> {udid}", file=sys.stderr)
     if args.boot:
         try:
-            # stdout is consumed by xcodebuild as a single destination string.
-            subprocess.run(
-                ["xcrun", "simctl", "bootstatus", udid, "-b"],
-                check=True, stdout=sys.stderr, timeout=BOOT_TIMEOUT_SECONDS,
-            )
+            boot_simulator(udid)
         except subprocess.TimeoutExpired:
             parser.error(f"Simulator did not finish booting within {BOOT_TIMEOUT_SECONDS} seconds.")
-        except (OSError, subprocess.CalledProcessError) as error:
+        except (OSError, subprocess.CalledProcessError, ValueError) as error:
             parser.error(f"Simulator startup failed. {error}")
     print(destination_specifier(udid))
     return 0
