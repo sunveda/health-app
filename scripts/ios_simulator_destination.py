@@ -19,6 +19,7 @@ from typing import Any
 BOOT_TIMEOUT_SECONDS = 360
 DEVICE_TYPE_PREFIX = "com.apple.CoreSimulator.SimDeviceType."
 IOS_RUNTIME_PREFIX = "com.apple.CoreSimulator.SimRuntime.iOS-"
+DUO_RUNTIME_SUFFIX = "-iPhone19-4"
 VERSION = re.compile(r"([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?")
 
 
@@ -41,7 +42,10 @@ def select_udid(payload: dict[str, Any], minimum_ios: str | None = None) -> tupl
         if not runtime_id.startswith(IOS_RUNTIME_PREFIX):
             continue
         try:
-            version = version_parts(runtime_id[len(IOS_RUNTIME_PREFIX):].replace("-", "."))
+            # The model-specific runtime appends a hardware identifier to the OS version.
+            suffix = runtime_id[len(IOS_RUNTIME_PREFIX):]
+            duo = suffix.endswith(DUO_RUNTIME_SUFFIX)
+            version = version_parts(suffix.removesuffix(DUO_RUNTIME_SUFFIX).replace("-", "."))
         except ValueError:
             continue
         if minimum is not None and version < minimum:
@@ -52,6 +56,8 @@ def select_udid(payload: dict[str, Any], minimum_ios: str | None = None) -> tupl
             if not name or not udid or entry.get("isAvailable") is False:
                 continue
             device_type = entry.get("deviceTypeIdentifier")
+            if duo and device_type != DEVICE_TYPE_PREFIX + "iPhone-Duo":
+                continue
             if device_type:
                 if not device_type.startswith(DEVICE_TYPE_PREFIX + "iPhone-"):
                     continue

@@ -33,6 +33,10 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
+## Current status (2026-12-28)
+
+- [#132](https://github.com/sunveda/health-app/pull/132) passed [all 31 hosted iOS tests](https://github.com/sunveda/health-app/actions/runs/51942750287/job/160596915921) on its updated commit. This Mac currently has the iPhone Duo runtime only. The local verifier now accepts an explicit Duo run. Compact maximum-text and physical VoiceOver checks remain separate.
+
 ## Current status (2026-12-26)
 
 - [Draft #132](https://github.com/sunveda/health-app/pull/132) had [one failure in 31 hosted iOS tests](https://github.com/sunveda/health-app/actions/runs/51935592351/job/160579761597) on an iPhone SE with iOS 26.2. XCTest found the clinical label but could not reach it. The walkthrough now scrolls the enclosing cell and verifies the disabled status within that row. Physical VoiceOver remains open.

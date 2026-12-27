@@ -6,15 +6,19 @@ model=""
 largest=false
 for arg in "$@"; do
   case "$arg" in
-    --ipad|--compact)
+    --ipad|--compact|--duo)
       if [[ -n "$model" ]]; then
-        echo "Choose one simulator option: --ipad or --compact" >&2
+        echo "Choose one simulator option: --ipad, --compact or --duo" >&2
         exit 2
       fi
-      if [[ "$arg" == --ipad ]]; then model=iPad-A16; else model=iPhone-SE-3rd-generation; fi
+      case "$arg" in
+        --ipad) model=iPad-A16 ;;
+        --compact) model=iPhone-SE-3rd-generation ;;
+        --duo) model=iPhone-Duo ;;
+      esac
       ;;
     --largest-text) largest=true ;;
-    *) echo "Usage: bash scripts/verify_ios_local.sh [--ipad | --compact] [--largest-text]" >&2; exit 2 ;;
+    *) echo "Usage: bash scripts/verify_ios_local.sh [--ipad | --compact | --duo] [--largest-text]" >&2; exit 2 ;;
   esac
 done
 model="${model:-iPhone-15}"
