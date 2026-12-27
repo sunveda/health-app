@@ -161,11 +161,12 @@ jobs:
           bash ../../scripts/verify_ios_results.sh "$RUNNER_TEMP/HealthApp.xcresult" "${IOS_DESTINATION##*id=}" |
             tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Verify packaged iOS expense samples
+      - name: Verify packaged iOS simulator metadata and expense samples
         shell: bash
         run: |
           product="$RUNNER_TEMP/HealthApp-derived/Build/Products/Debug-iphonesimulator/HealthApp.app"
           cmp ../../packages/domain/native-samples/expense-review-samples.json "$product/expense-review-samples.json"
+          python3 ../../scripts/release_metadata.py ios-simulator < "$product/Info.plist"
 
       - name: Verify iOS release metadata and exclude the debug catalog
         shell: bash

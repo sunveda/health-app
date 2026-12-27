@@ -83,6 +83,7 @@ if $largest; then check_text_size; fi
 bash ../../scripts/verify_ios_results.sh "$work/HealthApp.xcresult" "$device"
 debug="$work/debug/Build/Products/Debug-iphonesimulator/HealthApp.app"
 cmp ../../packages/domain/native-samples/expense-review-samples.json "$debug/expense-review-samples.json"
+python3 ../../scripts/release_metadata.py ios-simulator < "$debug/Info.plist"
 
 "${build[@]}" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
   -derivedDataPath "$work/release" build
