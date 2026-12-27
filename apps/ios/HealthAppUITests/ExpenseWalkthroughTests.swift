@@ -23,6 +23,26 @@ final class ExpenseWalkthroughTests: XCTestCase {
         app.tapRow(app.buttons["SYNTH-CASE-" + id])
     }
 
+    private func returnToSamples(in app: XCUIApplication,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        let detail = app.navigationBars["明細の確認"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5), file: file, line: line)
+        let back = detail.buttons.firstMatch
+        if back.exists && back.isHittable {
+            back.tap()
+        } else {
+            // On Duo the detail bar can have no button descendants. Use the
+            // leading-edge back gesture and verify the same destination.
+            let window = app.windows.firstMatch
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+            let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTAssertTrue(app.navigationBars["医療費サンプル"].waitForExistence(timeout: 5),
+                      file: file, line: line)
+        XCTAssertFalse(detail.exists, file: file, line: line)
+    }
+
     private func waitForLayout(in app: XCUIApplication, landscape: Bool) {
         let layout = NSPredicate { _, _ in
             let frame = app.windows.firstMatch.frame
@@ -80,7 +100,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
         let amount = app.staticTexts["集計額　12,000円"]
         if !amount.exists { app.reveal(amount) }
         XCTAssertTrue(amount.exists)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        returnToSamples(in: app)
         if !prescription.exists { app.reveal(prescription) }
         XCTAssertTrue(prescription.waitForExistence(timeout: 5))
         XCTAssertFalse(consultation.exists)
@@ -249,7 +269,7 @@ final class ExpenseWalkthroughTests: XCTestCase {
             app.reveal(open)
             XCTAssertTrue(open.isHittable)
             XCTAssertFalse(app.navigationBars["出力プレビュー（見本）"].exists)
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            returnToSamples(in: app)
             selectYear(year, in: app, towardTop: true)
         }
 

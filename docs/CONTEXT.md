@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#134](https://github.com/sunveda/health-app/pull/134), two expense return checks passed on a fresh Duo simulator at maximum text using a leading-edge drag when the detail bar lacked a back button. The original Duo run had seven UI failures. Two rotation checks and three wellness result checks still require separate verification.
+
 - [Draft #133](https://github.com/sunveda/health-app/pull/133) passed [18 unit and 13 UI tests](https://github.com/sunveda/health-app/actions/runs/52171235282/job/161326710912) and the unsigned release checks. Interrupting a separate local Duo run left an incomplete result bundle. The local verifier now preserves the original error and limits failure lookup to 30 seconds.
 
 - [#132](https://github.com/sunveda/health-app/pull/132) passed [all 31 hosted iOS tests](https://github.com/sunveda/health-app/actions/runs/51942750287/job/160596915921) on its updated commit. This Mac currently has the iPhone Duo runtime only. The local verifier now accepts an explicit Duo run. Compact maximum-text and physical VoiceOver checks remain separate.
