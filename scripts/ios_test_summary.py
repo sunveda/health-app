@@ -60,6 +60,18 @@ def report(summary, output):
 
     passed, failed, skipped = counts
     print(f"iOS simulator tests: {passed} passed, {failed} failed, {skipped} skipped.", file=output)
+    # Xcode can count expected failures separately from ordinary failures.
+    # The HealthApp scheme does not permit any, including on a single device.
+    runs = summary.get("devicesAndConfigurations", [])
+    if not isinstance(runs, list):
+        raise ValueError("Expected simulator configurations")
+    for result in [summary, *runs]:
+        if not isinstance(result, dict):
+            raise ValueError("Expected a simulator result")
+        expected = result.get("expectedFailures", 0)
+        if type(expected) is not int or expected != 0:
+            print("Simulator results require zero expected failures.", file=output)
+            return False
     if not failed and summary.get("testFailures", []) != []:
         print("Simulator summary has inconsistent failure evidence.", file=output)
         return False
