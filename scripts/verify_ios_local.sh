@@ -75,15 +75,8 @@ build=(xcodebuild -quiet -project HealthApp.xcodeproj -scheme HealthApp CODE_SIG
 "${build[@]}" -configuration Debug -sdk iphonesimulator -derivedDataPath "$work/debug" \
   -destination "platform=iOS Simulator,id=$device" -resultBundlePath "$work/HealthApp.xcresult" test || {
   status=$?
-  # The temporary bundle is removed on exit. Keep source locations in the log.
-  if [[ -d "$work/HealthApp.xcresult" ]]; then
-    xcrun xcresulttool get test-results tests --path "$work/HealthApp.xcresult" |
-      PYTHONPATH=../../scripts python3 -c '
-import json, sys
-from ios_test_summary import report_failure_locations
-report_failure_locations(json.load(sys.stdin), sys.stderr)
-' || true
-  fi
+  # A cancelled run can leave a partial bundle. Keep the original exit code.
+  python3 ../../scripts/ios_failed_run.py "$work/HealthApp.xcresult" || true
   exit "$status"
 }
 if $largest; then check_text_size; fi
