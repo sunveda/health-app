@@ -185,6 +185,9 @@ if __name__ == "__main__":
     parser.add_argument("--require-unit-case", action="append", default=[], metavar="IDENTIFIER",
                         help="Require this exact test case to pass in HealthAppTests (repeatable)")
     args = parser.parse_args()
+    for cases in (args.require_unit_case, args.require_ui_case):
+        if len(set(cases)) != len(cases):
+            parser.error("Duplicate required case in the same iOS test bundle")
     if (args.require_ui_case or args.require_unit_case or args.simulator_id is not None) and not args.test_tree:
         parser.error("Destination and case checks need --test-tree")
     try:

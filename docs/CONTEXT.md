@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#143](https://github.com/sunveda/health-app/pull/143), the contracts job compares the verifier’s required cases with the Swift suites. [Hosted #142](https://github.com/sunveda/health-app/actions/runs/52184269321/job/161368885713) passed 18 unit and 13 UI tests. A fresh local Duo again failed migration before testing. The two rotation checks remain open on that runtime.
+
 - After [#142](https://github.com/sunveda/health-app/pull/142), local and hosted preparation stop on an explicit simulator data migration failure. Local Duo boot logs contained this message despite a successful exit. Repeat the two rotation checks on a clean runtime before drawing conclusions.
 - After [#141](https://github.com/sunveda/health-app/pull/141), Web CI separates Playwright installation and test execution with a ten-minute limit each. The [#140 web run](https://github.com/sunveda/health-app/actions/runs/52181747222) spent over 20 minutes downloading system dependencies before the tests could start. Hosted iOS [#139](https://github.com/sunveda/health-app/actions/runs/52180761767/job/161357553053) and [#140](https://github.com/sunveda/health-app/actions/runs/52181747197/job/161360756264) each passed 31 tests with no skips.
 - After [#140](https://github.com/sunveda/health-app/pull/140), local iOS verification supports `--pinned-generator` on Macs without XcodeGen. The verified download is opt-in and runs from the committed snapshot before simulator creation.
