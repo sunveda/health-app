@@ -56,7 +56,10 @@ jobs:
             pnpm --filter @health-app/web run "$script"
           done
 
-      - name: Run Chromium portal tests and mobile WebKit wellness and expense tests
-        run: |
-          pnpm --filter @health-app/web exec playwright install --with-deps chromium webkit
-          pnpm --filter @health-app/web test:browser
+      - name: Install Chromium, WebKit and system dependencies
+        timeout-minutes: 10
+        run: pnpm --filter @health-app/web exec playwright install --with-deps chromium webkit
+
+      - name: Run Chromium and mobile WebKit portal tests
+        timeout-minutes: 10
+        run: pnpm --filter @health-app/web test:browser
