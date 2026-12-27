@@ -131,6 +131,9 @@ private struct SampleMetricView: View {
             }
             Button("閉じる") { dismiss() }
         }
+        // The purpose can require several screens at large text sizes.
+        // Start the records at the top instead of inheriting that scroll position.
+        .id(showRecords)
         .navigationTitle(metric.rawValue + (showRecords ? "（架空の記録）" : "の利用目的"))
         .navigationBarTitleDisplayMode(.inline)
     }
