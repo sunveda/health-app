@@ -58,11 +58,12 @@ if [[ ! "$created" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit
 fi
 device="$created"
 PYTHONPATH=../../scripts python3 - "$device" <<'PY'
-import subprocess
 import sys
-from ios_simulator_destination import BOOT_TIMEOUT_SECONDS
-subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"],
-               check=True, timeout=BOOT_TIMEOUT_SECONDS)
+from ios_simulator_destination import boot_simulator
+try:
+    boot_simulator(sys.argv[1])
+except ValueError as error:
+    sys.exit(str(error))
 PY
 
 check_text_size() {
