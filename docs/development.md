@@ -1,6 +1,6 @@
 # Development and test guide
 
-**Last updated:** 2026-10-17. Commands below are the ones used by `.github/workflows/native-ci.yml`, `.github/workflows/web-ci.yml` or documented in the repo READMEs. Web app items are **PLANNED** (`apps/web` does not exist yet); web CI gates are **BUILT** and conditional.
+**Last updated:** 2026-12-28. The commands below follow the [native](../.github/workflows/native-ci.yml) and [web](../.github/workflows/web-ci.yml) workflows and the repository READMEs. The portal lives in `apps/web`.
 
 Docs-first mode applies ([ADR-0005](adr/0005-docs-first.md)): no feature coding until the SPEC.md row is owner-approved.
 
@@ -134,6 +134,8 @@ corepack pnpm --filter @health-app/web exec playwright install chromium webkit
 corepack pnpm --filter @health-app/web test:browser
 ```
 
+In Web CI, Playwright installation and browser tests each have ten minutes. An installation timeout blocks the test step. For a test timeout, check the last reported test and the local web server output. Both steps must pass. Run the commands above locally to reproduce the checks with the same browser versions.
+
 The browser suite checks the rendered Japanese amounts, reasons and preview controls for each case against the [shared native fixture catalog](../packages/domain/native-samples/expense-review-samples.json). The Python domain suite checks that catalog against a fresh calculation. The web suite also exercises documentation edits, navigation and a reload while the confirmation dialog is open.
 
 Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storage may be imported **only** under `apps/web/src/core/`; stub adapters are constructed **only** in `apps/web/src/core/composition-root.ts`; Preview and local environments use synthetic data and separate credentials; never commit `.env*` files except `.env.example`.
@@ -146,7 +148,7 @@ The first iOS attempt and all pushes to `main` use `macos-15` on Apple silicon. 
 
 **BUILT — Native CI.** Both debug apps must include the shared `expense-review-samples.json` exactly. The unsigned Android release APK, all modules in the unsigned Android App Bundle and the unsigned iOS device Release app must omit it. CI checks that each release contains an application before inspecting its resources. The separate iPhone simulator test step still requires an available simulator and passing tests.
 
-`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build, the full Chromium browser suite and the offline wellness and synthetic expense walkthroughs in WebKit using the iPhone 13 profile. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
+`Web CI` (`web-ci.yml`) runs on the same triggers with one job (`web-gates`) covering forbidden patterns, frozen installation, dependency audit, the TypeScript/Python comparison, production build, the full Chromium browser suite and the wellness, expense, clinical retention and transfer walkthroughs in WebKit using the iPhone 13 profile. `Native CI` runs on pull requests and pushes to `main`: **contracts** job (JSON syntax, portal schema and fixture validation, whitespace, forbidden patterns, domain tests, simulator resolver tests) → **android** and **ios** jobs (both `needs: contracts`). Merge gate used so far: all three green.
 
 ### Android release packages
 
