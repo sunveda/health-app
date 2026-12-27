@@ -55,6 +55,19 @@ class TestSummaryTests(unittest.TestCase):
                 self.assertFalse(report({**summary(2, 0, 0), "testFailures": failures}, output))
                 self.assertNotIn("private", output.getvalue())
 
+    def test_expected_failures_must_be_zero_in_summary_and_configuration(self):
+        for where in ("summary", "configuration"):
+            for value in (1, -1, False, None, 0.0, "private", ["private"]):
+                with self.subTest(where=where, value=value):
+                    run = {**summary(2, 0, 0), "expectedFailures": 0}
+                    data = {**run, "devicesAndConfigurations": [run]}
+                    target = data if where == "summary" else run
+                    target["expectedFailures"] = value
+                    output = io.StringIO()
+                    self.assertFalse(report(data, output))
+                    self.assertIn("zero expected failures", output.getvalue())
+                    self.assertNotIn("private", output.getvalue())
+
     def test_empty_all_skipped_and_failed_runs_do_not_pass(self):
         for data in [summary(0, 0, 0), summary(0, 0, 3), summary(17, 1, 0)]:
             with self.subTest(data=data):
@@ -265,6 +278,11 @@ class DestinationTests(unittest.TestCase):
                 return result.returncode
 
             self.assertEqual(verify(), 0)
+            clean = {**data, "expectedFailures": 0,
+                     "devicesAndConfigurations": [{**run, "expectedFailures": 0}]}
+            self.assertEqual(verify(clean), 0)
+            self.assertEqual(verify({**clean, "expectedFailures": 1}), 1)
+            self.assertEqual(verify({**clean, "devicesAndConfigurations": [{**run, "expectedFailures": 1}]}), 1)
             self.assertEqual(verify(selected=""), 1)
             self.assertEqual(verify(selected="B" + device_id[1:]), 1)
             for runs in [[], [run, run], [None], [{**run, "device": None}],
