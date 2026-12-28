@@ -67,6 +67,12 @@ python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUn
 
 Use the checked-in wrapper. CI compares the 30 required debug cases with the Kotlin JUnit 4 declarations in both `test` and `testDebug` before checking the Gradle XML. Keep each `@Test` on a parameterless function in a top-level test class. Update the required names with any intentional additions or renames. For new declaration styles, extend the source check first. Reports must have consistent totals and no missing, duplicate, skipped or failed cases. Only plain output and Gradle properties may accompany the results. The Compose walkthroughs use Robolectric with SDK 35. Device checks remain separate.
 
+The `prepareRobolectricImages` Gradle task stages the instrumented SDK 35 JAR under `app/build/robolectric-images` before `testDebugUnitTest`. The tests use [Robolectric’s offline dependency directory](https://robolectric.org/configuring/#system-properties). An uncached image requires a network connection during Gradle resolution. The image is a test input and stays off the application classpath.
+
+To isolate a download problem, run `./gradlew --no-daemon :app:prepareRobolectricImages` from `apps/android`. After that succeeds, `./gradlew --offline --no-daemon :app:prepareRobolectricImages --rerun-tasks` checks the cache. Neither command runs tests. Use the full test command above for acceptance.
+
+When changing Robolectric, Java or the test SDK, verify the image versions against [DefaultSdkProvider in Robolectric 4.16.1](https://github.com/robolectric/robolectric/blob/robolectric-4.16.1/robolectric/src/main/java/org/robolectric/plugins/DefaultSdkProvider.java) or its replacement. The current tests request API 35. Java 17 also uses 35 for compile resources. Java 21 or later can use API 36 for compile resources, so the task stages that additional image separately.
+
 From the repository root, test the report checker with `python3 -m unittest discover -s scripts -t scripts -p 'test_android_*.py'` without an Android SDK.
 
 ### iOS (macOS)
