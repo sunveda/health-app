@@ -31,6 +31,52 @@ class RunStatusTests(unittest.TestCase):
         self.assertNotIn("private", out.getvalue())
         return out.getvalue()
 
+    @staticmethod
+    def timed(job):
+        def stamp(second):
+            return f"2026-01-01T00:00:{second:02d}Z"
+        steps = [dict(step, started_at=stamp(i), completed_at=stamp(i+1))
+                 for i, step in enumerate(job["steps"], 1)]
+        return dict(job, steps=steps, created_at=stamp(0), completed_at=stamp(10))
+
+    def test_retry_warns_on_carried_results_and_can_require_both_platforms_to_run_again(self):
+        ios, android = self.timed(self.job), self.timed(self.mobile())
+        fresh = "--require-fresh"
+        self.assertEqual(self.both([ios, android], fresh).count("Verified fresh execution"), 2)
+        for carried, other in ((ios, android), (android, ios)):
+            jobs = [dict(carried, created_at="2026-01-01T00:01:00Z"), other]
+            self.assertIn("predates", self.both(jobs))
+            self.assertIn("predates", self.both(jobs, fresh, code=2))
+            self.both([jobs[0], dict(other, conclusion="failure")], fresh, code=1)
+
+    def test_strict_stage_times_require_covered_ordered_intervals_on_each_platform(self):
+        for job, other in ((self.job, self.mobile()), (self.mobile(), self.job)):
+            current, valid = self.timed(job), self.timed(other)
+            for change in (dict(started_at=None), dict(started_at="private"),
+                           dict(started_at=current["created_at"]),
+                           dict(completed_at=current["created_at"]),
+                           dict(completed_at="2026-01-01T00:01:00Z")):
+                steps = current["steps"].copy()
+                steps[1] = dict(steps[1], **change)
+                jobs = [dict(current, steps=steps), valid]
+                self.both(jobs)
+                self.assertIn("Cannot verify fresh", self.both(jobs, "--require-fresh", code=2))
+            self.both([valid, dict(current, completed_at="2999-01-01T00:00:00Z")], "--require-fresh", code=2)
+            self.both([valid, dict(job, status="queued", conclusion=None, steps=[])], "--require-fresh", code=3)
+
+    @patch("ios_run_status.test_counts")
+    @patch("ios_run_status.read_jobs")
+    def test_freshness_checks_only_requested_platforms_and_never_reads_carried_ios_logs(self, read, counts):
+        ios = self.timed(self.job)
+        old = dict(ios, id=51, run_attempt=1)
+        carried = dict(ios, created_at="2026-01-01T00:02:00Z")
+        with redirect_stdout(io.StringIO()):
+            read.return_value = dict(total_count=3, jobs=[carried, old, self.mobile()])
+            self.assertEqual(main(["42", "--history", "--require-fresh", "--counts"]), 2)
+            counts.assert_not_called()
+            read.return_value = dict(total_count=3, jobs=[ios, dict(old, created_at=None), self.mobile()])
+            self.assertEqual(main(["42", "--history", "--require-fresh"]), 0)
+
     def test_android_requires_the_same_attempt_head_run_and_unique_gates(self):
         android = self.mobile()
         self.assertIn("APK/App Bundle", self.both([self.job, android]))

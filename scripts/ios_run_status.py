@@ -204,7 +204,34 @@ def missing_gate(steps, gates):
             return label
 
 
-def android_status(jobs, run_id, ios):
+def verified_pass(job, gates, message, require_fresh):
+    """A retry can carry an older successful job under the new attempt number."""
+    try:
+        created = timestamp(job.get("created_at"))
+        completed = timestamp(job.get("completed_at"))
+        if completed < created:
+            return (2 if require_fresh else 0), message + " Result predates this job’s creation."
+        if not require_fresh:
+            return 0, message
+        if completed > datetime.now(timezone.utc):
+            raise ValueError("Future completion")
+        # missing_gate has already verified one successful step per required name.
+        steps = {step["name"]: step for step in job["steps"] if step["name"] in gates}
+        previous = created
+        for name in gates:
+            start = timestamp(steps[name].get("started_at"))
+            end = timestamp(steps[name].get("completed_at"))
+            if not previous <= start <= end <= completed:
+                raise ValueError("Inconsistent stage times")
+            previous = end
+    except ValueError:
+        if require_fresh:
+            return 2, message + " Cannot verify fresh execution."
+        return 0, message
+    return 0, message + " Verified fresh execution."
+
+
+def android_status(jobs, run_id, ios, *, require_fresh=False):
     sha, ios_id, attempt = identity(ios, run_id, None)
     matches = [j for j in jobs if j["name"] == "Android build and test"
                and j["run_attempt"] == attempt]
@@ -232,10 +259,11 @@ def android_status(jobs, run_id, ios):
     missing = missing_gate(steps, ANDROID_GATES)
     if missing:
         return 2, prefix + f"cannot verify {missing}."
-    return 0, prefix + "passed tests, inventory, samples, manifest and APK/App Bundle checks."
+    return verified_pass(job, ANDROID_GATES, prefix +
+                         "passed tests, inventory, samples, manifest and APK/App Bundle checks.", require_fresh)
 
 
-def summarize(data, run_id, head=None, *, timing_at=None):
+def summarize(data, run_id, head=None, *, timing_at=None, require_fresh=False):
     """Return an exit status and a short report without runner names or log text."""
     jobs = data["jobs"]
     if not isinstance(jobs, list) or data["total_count"] != len(jobs):
@@ -282,10 +310,11 @@ def summarize(data, run_id, head=None, *, timing_at=None):
     missing = missing_gate(steps, GATES)
     if missing:
         return 2, prefix + f"Cannot verify {missing}."
-    return 0, prefix + "Passed simulator tests, test inventory and both package checks."
+    return verified_pass(job, GATES, prefix + "Passed simulator tests, test inventory and both package checks.",
+                         require_fresh)
 
 
-def summarize_history(data, run_id, head=None, *, timing_at=None):
+def summarize_history(data, run_id, head=None, *, timing_at=None, require_fresh=False):
     """Group jobs by attempt so a prior green run cannot hide an active retry."""
     jobs = data["jobs"]
     if not isinstance(jobs, list) or type(data["total_count"]) is not int or data["total_count"] != len(jobs):
@@ -305,7 +334,7 @@ def summarize_history(data, run_id, head=None, *, timing_at=None):
     for attempt in sorted(attempts):
         group = attempts[attempt]
         code, text = summarize({"total_count": len(group), "jobs": group}, run_id, head,
-                               timing_at=timing_at)
+                               timing_at=timing_at, require_fresh=require_fresh)
         reports.append(text)
     return code, "\n\n".join(reports)
 
@@ -380,6 +409,8 @@ def main(argv=None):
                         help="Check up to three PRs concurrently and report in argument order")
     parser.add_argument("--both-platforms", action="store_true",
                         help="Require Android gates on the same attempt as the latest iOS job")
+    parser.add_argument("--require-fresh", action="store_true",
+                        help="Require successful stages to have run within each requested job’s lifetime")
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
@@ -447,7 +478,8 @@ def check_run(args, *, pending=None, output=None, errors=None):
         describe = summarize_history if args.history else summarize
         jobs = read_jobs(args.run_id, history=args.history)
         timing_at = datetime.now(timezone.utc) if args.timings else None
-        code, message = describe(jobs, args.run_id, args.head, timing_at=timing_at)
+        code, message = describe(jobs, args.run_id, args.head, timing_at=timing_at,
+                                 require_fresh=args.require_fresh)
         ios = [job for job in jobs["jobs"] if job["name"] == "iOS build and test"]
         if args.pr:
             relevant = jobs["jobs"] if args.history else ios or [
@@ -460,7 +492,8 @@ def check_run(args, *, pending=None, output=None, errors=None):
         if args.both_platforms and latest:
             newest = max(job["run_attempt"] for job in jobs["jobs"])
             if latest["run_attempt"] == newest:
-                android_code, android_message = android_status(jobs["jobs"], args.run_id, latest)
+                android_code, android_message = android_status(
+                    jobs["jobs"], args.run_id, latest, require_fresh=args.require_fresh)
             elif not args.history:
                 raise ValueError("Missing latest iOS attempt")
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):

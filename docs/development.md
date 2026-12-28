@@ -169,6 +169,10 @@ Use `python3 scripts/ios_run_status.py --pr 198 --pr 199 --parallel --both-platf
 
 Only the latest iOS attempt is paired with Android, even with `--history`. An absent Android job once iOS is listed, a different attempt or incomplete coverage cannot pass. While shared contracts are the only job, the prerequisite status still applies. The timing, counts and runner annotation flags refer to iOS. Omit `--both-platforms` to keep the iOS-only verdict.
 
+A single-job retry can list both platforms under the new attempt number while keeping the other platform’s old result. When a passing job’s completion predates its creation, the checker flags that result even without `--timings`. The normal verdict still checks the recorded result. The absence of a warning alone does not prove a fresh run.
+
+Use `python3 scripts/ios_run_status.py --pr 202 --both-platforms --require-fresh` when both platforms must have run again. This adds a timestamp check to each requested platform’s successful result. Each required stage must start and finish in sequence between job creation and completion, no later than the observation time. A carried result or unverifiable timing returns 2. If a platform failed, exit 1 takes priority. An active job still reports its progress. With `--history`, the newest verdict controls the exit code. No extra log access or automatic retries are needed.
+
 Add `--parallel` when checking two or more PRs to run up to three independent checks at once. Reports and summary groups still follow the requested order. Each check verifies its own head and attempt before returning. A slow first PR can delay display of a later result. Omit this flag to make the requests sequentially.
 
 The combined exit status is 1 if any run failed, otherwise 2 if any result could not be verified, otherwise 3 if any job is pending or running. It returns 0 only when all requested checks passed. Use distinct PR numbers. Reserve `--head` for a single PR or run.
