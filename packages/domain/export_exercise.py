@@ -208,19 +208,24 @@ def rehearse_recovery(directory, case_id, desk="A"):
             return
         print("q で終了し、同じディレクトリで再開できます。")
         while True:
-            command = input("s 送信を確認 / l 応答消失を再現して終了 / r 結果を照会 / q 終了 > ").strip().lower()
+            command = input(
+                "s 送信を確認 / b 到達前の中断を再現して終了 / l 応答消失を再現して終了\n"
+                "r 結果を照会 / u 照会できない状態を再現 / q 終了 > "
+            ).strip().lower()
             if command == "q":
                 return
-            if command == "r":
-                result = flow.resolve(preview)
-            elif command in ("s", "l"):
-                result = flow.confirm(preview, "timeout_after_commit" if command == "l" else "delivered")
+            if command in ("r", "u"):
+                result = flow.resolve(preview, destination_available=command == "r")
+            elif command in ("s", "b", "l"):
+                outcome = {"s": "delivered", "b": "timeout_before_commit", "l": "timeout_after_commit"}
+                result = flow.confirm(preview, outcome[command])
             else:
                 continue
             if result == "unknown":
                 print("送信結果は未確認です。再送信する前に結果を照会してください。")
             elif result == "retry_allowed":
-                print("架空の送信先に記録はありません。内容を確認してから再試行できます。")
+                print("架空の送信先に記録はありません。再開して明細と送信先を確認してから再試行してください。")
+                return
             elif result == "resolve_original":
                 print("この明細には結果が未確認の送信があります。元の内容で送信結果を照会してください。")
                 return
@@ -231,5 +236,5 @@ def rehearse_recovery(directory, case_id, desk="A"):
                 print("照会が必要な送信はありません。")
             else:
                 print(f"架空の受付番号 {result}")
-            if command == "l":
+            if command in ("b", "l"):
                 return

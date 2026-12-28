@@ -126,6 +126,12 @@ python3 packages/domain/fixtures.py --rehearse-recovery "$recovery_dir"
 
 On the first run, enter `a` to acknowledge the displayed case, then `l` to simulate losing the response after the dummy destination accepts it. The session exits. On the second run, review the details again and enter `a`, then `s`. The pending attempt asks for lookup. Enter `r` to recover the original synthetic receipt, then `q` to leave. The two fixture databases remain in the temporary directory for another rehearsal. Use a fresh directory to start a separate example.
 
+### Distinguish an unavailable lookup from an absent delivery
+
+Start in a fresh fixture directory. Enter `a`, then `b` to lose the request before the dummy destination records a receipt. This exits with the same unknown status as a lost reply. Reopen, enter `a`, then `u` for a simulated unavailable lookup. Entering `s` still cannot send again. Quit with `q` and reopen with the same directory and desk.
+
+Enter `a`, then `r` for the actual fixture lookup. A confirmed absence ends the session without sending. Reopen, check the amount and destination again, then enter `a` and `s` to make a separate attempt. Only this last step produces a receipt. Repeat with `l` in place of `b` in another directory. The same unavailable lookup leaves that receipt recoverable by `r` with no retry.
+
 To try the same change of destination as the browser exercise, start in a fresh directory. Run the command once with `--desk B` and enter `a`, then `l`. Reopen without that option (desk A) and enter `a`, then `s`. The rehearsal must stop without a second send or a receipt. Reopen with `--desk B`, enter `a`, then `r` to recover the first receipt. The switch accepts only A and B, two labels for the local dummy destination.
 
 Run the restart acceptance checks with `python3 -m unittest discover -s packages/domain -p 'test_export_restart.py' -v`. The tests terminate the client immediately before delivery, after the destination commits and after the local receipt commits. They check lookup before retry, isolation of the original account and reviewed revision, one receipt across two confirming clients, and the terminal walkthrough. A missing or mismatched destination database blocks the rehearsal until the original pair is restored. The receipt stands in for one delivery to a local test double. Device lifecycle, production storage, and the selected export adapter still need their own acceptance checks.
