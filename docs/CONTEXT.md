@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#193](https://github.com/sunveda/health-app/pull/193), the [offline S9 storyboard](expense-preview.md#resume-the-receipt-exercise) lets reviewers distinguish each practice send from its lookups. The log lives only on this page. No production export or storage.
+
 - After [#192](https://github.com/sunveda/health-app/pull/192), the [offline S9 walkthrough](expense-preview.md#rehearse-a-lost-response-across-restarts) points reviewers to the original practice desk for pending results. Synthetic fixture only. Q7 remains open.
 
 - After [#191](https://github.com/sunveda/health-app/pull/191), the [offline S9 rehearsal](expense-preview.md#keep-two-open-reviews-from-authorizing-a-second-delivery) expires an old lookup when a later attempt reuses the same details. Reopen the review to resolve that attempt. No external delivery.

@@ -293,3 +293,71 @@ for (const scenario of ["accepted", "missing"]) {
 		},
 	);
 }
+
+for (const scenario of ["accepted", "missing", "rejected"]) {
+	test(
+		"history only shows observed outcomes on the reviewed desk for " + scenario,
+		async ({ page }) => {
+			await page.setViewportSize({ width: 320, height: 780 });
+			await page.evaluate(() => {
+				document.documentElement.style.fontSize = "200%";
+			});
+			const summary = page.getByText("操作履歴（見本）", { exact: true });
+			const events = page.getByRole("listitem");
+			await expect(summary).toBeHidden();
+			await page.locator('input[value="' + scenario + '"]').check();
+			await page.getByRole("radio", { name: "テスト用の受付窓口 B" }).check();
+			await send(page);
+			await summary.press("Enter");
+			const expected = [
+				"送信 1回目 窓口 B" +
+					(scenario === "rejected"
+						? "受け付けられませんでした"
+						: "受付状況は不明です"),
+			];
+			await expect(events).toHaveText(expected);
+			if (scenario !== "rejected") {
+				await button(page, "受付状況を照会").click();
+				expected.push("照会 1回目 窓口 B照会できませんでした");
+				await expect(events).toHaveText(expected);
+				await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+				await expect(summary).toBeHidden();
+				await button(page, "見本を再開する").click();
+				await expect(events).toHaveCount(0);
+				await summary.click();
+				await expect(events).toHaveText(expected);
+				await button(page, "もう一度照会").click();
+				expected.push(
+					"照会 2回目 窓口 B" +
+						(scenario === "accepted" ? "受付済みです" : "受付記録はありません"),
+				);
+			}
+			if (scenario !== "accepted") {
+				await button(page, "明細に戻る").click();
+				await page.getByRole("radio", { name: "テスト用の受付窓口 A" }).check();
+				await expect(events).toHaveText(expected);
+				await send(page);
+				expected.push("送信 2回目 窓口 A受付済みです");
+			}
+			await expect(events).toHaveText(expected);
+			await expect(page.locator("#history")).not.toContainText(
+				/DEMO-|SYNTH-|円/,
+			);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBe(320);
+			await page
+				.locator(
+					'input[value="' +
+						(scenario === "missing" ? "accepted" : "missing") +
+						'"]',
+				)
+				.check();
+			await expect(summary).toBeHidden();
+			await expect(page.locator("#events li")).toHaveCount(0);
+			await send(page);
+			await button(page, "見本をリセット").click();
+			await expect(page.locator("#events li")).toHaveCount(0);
+		},
+	);
+}
