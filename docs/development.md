@@ -163,6 +163,8 @@ The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It c
 
 ### Check a hosted iOS run
 
+For a pull request, use `python3 scripts/ios_run_status.py --pr 184 --timings --counts`. This reads the PR head and matches the Native CI workflow for that exact commit and PR. Add `--head` to require a particular commit as well. The tool checks the association and attempt again before displaying the result. An absent, ambiguous or changing run returns 2. Check again once GitHub lists the job, or inspect a specific run by ID. The lookup only reads GitHub. It never retries a job.
+
 From a checkout with GitHub CLI access, use the run ID from the Native CI URL, for example `python3 scripts/ios_run_status.py 52214190234 --head 3b10123261b589c62e6591238e7a003ed3d6456e`. The optional full commit SHA prevents a result for an older head from passing. This read-only check reports the latest iOS job for that run, including its own attempt, requested runner label, phase and job link. By default it reads job metadata only. Open the linked job for failure logs.
 
 Add `--counts` for a test breakdown after a successful run. For example, run `python3 scripts/ios_run_status.py 52224139040 --counts --head 0fa7ec6b7ed1659b8866946b2cd5191f5e84a34a`. Once all required stages pass, this option reads the latest iOS job log in memory and displays only unit, UI and total counts from the simulator verifier. It requires positive counts, matching totals and zero failures and skips. Missing, expired or ambiguous log evidence returns 2 even when the stage checks passed. With `--history` it reads only the newest attempt’s log. A running or failed attempt never borrows earlier results.

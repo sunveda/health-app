@@ -19,6 +19,37 @@ GATES = {
 }
 
 
+def read_metadata(path):
+    result = subprocess.run(
+        ["gh", "api", "--method", "GET", "--hostname", "github.com",
+         "repos/sunveda/health-app/" + path],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20, check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def resolve_pr(number, expected_head):
+    """Require one Native CI run linked to this PR at the current head."""
+    pull = read_metadata(f"pulls/{number}")
+    head = pull["head"]["sha"]
+    if (pull["number"] != number or not re.fullmatch("[a-f0-9]{40}", head)
+            or (expected_head and expected_head != head)):
+        raise ValueError("Unexpected pull request")
+    data = read_metadata("actions/workflows/native-ci.yml/runs"
+                         f"?event=pull_request&head_sha={head}&per_page=100")
+    runs = data["workflow_runs"]
+    if not isinstance(runs, list) or type(data["total_count"]) is not int or data["total_count"] != len(runs):
+        raise ValueError("Incomplete workflow list")
+    run, = [row for row in runs if row["name"] == "Native CI"
+            and row["path"] == ".github/workflows/native-ci.yml"
+            and row["event"] == "pull_request" and row["head_sha"] == head
+            and any(pr["number"] == number and pr["head"]["sha"] == head
+                    for pr in row["pull_requests"])]
+    if any(type(n) is not int or n < 1 for n in (run["id"], run["run_attempt"])):
+        raise ValueError("Invalid workflow identifiers")
+    return run["id"], head, run["run_attempt"]
+
+
 def read_jobs(run_id, *, history=False):
     selection = "all" if history else "latest"
     result = subprocess.run(
@@ -255,7 +286,9 @@ def test_counts(job_id):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run_id", type=int)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("run_id", type=int, nargs="?")
+    target.add_argument("--pr", type=int, help="Resolve the current Native CI run for a Health App PR")
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
@@ -266,13 +299,23 @@ def main(argv=None):
                         help="Read the newest verified successful iOS job log for test counts")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
     args = parser.parse_args(argv)
-    if args.run_id <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
-        parser.error("Provide a positive run ID and a full commit SHA when pinning the head.")
+    number = args.pr if args.pr is not None else args.run_id
+    if number <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
+        parser.error("Provide a positive run ID or PR number and a full commit SHA when pinning the head.")
     try:
+        if args.pr:
+            args.run_id, args.head, attempt = resolve_pr(args.pr, args.head)
         describe = summarize_history if args.history else summarize
         jobs = read_jobs(args.run_id, history=args.history)
         timing_at = datetime.now(timezone.utc) if args.timings else None
         code, message = describe(jobs, args.run_id, args.head, timing_at=timing_at)
+        if args.pr:
+            ios = [job for job in jobs["jobs"] if job["name"] == "iOS build and test"]
+            relevant = jobs["jobs"] if args.history else ios or [
+                job for job in jobs["jobs"] if job["name"] == "Validate shared contracts"
+            ]
+            if max(job["run_attempt"] for job in relevant) != attempt:
+                raise ValueError("Current attempt missing")
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
         print("Cannot verify iOS status. Check gh access, the Native CI run and expected head.",
               file=sys.stderr)
@@ -286,10 +329,19 @@ def main(argv=None):
         try:
             counts = test_counts(latest["id"])
         except (OSError, subprocess.SubprocessError, ValueError):
-            print(message)
+            if not args.pr:
+                print(message)
             print("Cannot verify simulator counts from the latest iOS job log.", file=sys.stderr)
             return 2
         message += "\n" + counts
+    if args.pr:
+        try:
+            if resolve_pr(args.pr, args.head) != (args.run_id, args.head, attempt):
+                raise ValueError("Run changed")
+        except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
+            print("Cannot confirm the same PR head and Native CI attempt. Check again.", file=sys.stderr)
+            return 2
+        print(f"Health App PR #{args.pr}")
     print(message)
     return code
 

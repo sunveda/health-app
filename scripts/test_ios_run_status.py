@@ -351,3 +351,78 @@ class RunStatusTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()) as output:
             self.assertEqual(main(["42"]), 2)
         self.assertNotIn("private-path", output.getvalue())
+
+    def pr_metadata(self, **fields):
+        pull = {"number": 17, "head": {"sha": "a"*40}}
+        run = dict(id=42, name="Native CI", event="pull_request", path=".github/workflows/native-ci.yml",
+                   head_sha="a"*40, run_attempt=2, pull_requests=[pull])
+        run.update(fields)
+        return [pull, {"total_count": 1, "workflow_runs": [run]}]
+
+    @patch("ios_run_status.subprocess.run")
+    def test_pr_lookup_pins_head_and_rechecks_before_printing(self, run):
+        metadata = self.pr_metadata()
+        responses = metadata + [self.data] + metadata
+        run.side_effect = [subprocess.CompletedProcess([], 0, json.dumps(data)) for data in responses]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["--pr", "17", "--head", "a"*40]), 0)
+        self.assertIn("Health App PR #17", out.getvalue())
+        self.assertIn("iOS attempt 2", out.getvalue())
+        paths = [call.args[0][-1] for call in run.call_args_list]
+        self.assertTrue(all(call.args[0][3] == "GET" for call in run.call_args_list))
+        self.assertEqual(paths[0], "repos/sunveda/health-app/pulls/17")
+        self.assertEqual(paths[1], "repos/sunveda/health-app/actions/workflows/native-ci.yml/runs"
+                         "?event=pull_request&head_sha=" + "a"*40 + "&per_page=100")
+        self.assertEqual(paths[3:], paths[:2])
+
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.read_metadata")
+    def test_pr_lookup_refuses_an_unrelated_ambiguous_or_incomplete_run_list(self, read, jobs):
+        pull, data = self.pr_metadata()
+        row = data["workflow_runs"][0]
+        for response in [
+            dict(total_count=0, workflow_runs=[]), dict(data, total_count=101),
+            dict(total_count=2, workflow_runs=[row, dict(row, id=43)]),
+            *[self.pr_metadata(**fields)[1] for fields in [
+                {"pull_requests": [dict(pull, number=18)]}, {"pull_requests": []},
+                {"pull_requests": [dict(pull, head={"sha": "b"*40})]},
+                {"head_sha": "b"*40}, {"name": "Web CI"}, {"event": "push"},
+                {"path": "another.yml"}, {"id": True}, {"run_attempt": 0},
+            ]],
+        ]:
+            read.side_effect = [pull, response]
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["--pr", "17"]), 2)
+        read.side_effect = [pull]
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["--pr", "17", "--head", "b"*40]), 2)
+        jobs.assert_not_called()
+
+    @patch("ios_run_status.test_counts")
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.read_metadata")
+    def test_pr_new_attempt_or_head_never_prints_a_stale_success(self, read, jobs, counts):
+        jobs.return_value = self.data
+        counts.return_value = "private counts"
+        for end in [[{"number": 17, "head": {"sha": "b"*40}}],
+                    self.pr_metadata(run_attempt=3), self.pr_metadata(id=43)]:
+            read.side_effect = self.pr_metadata() + end
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["--pr", "17", "--counts"]), 2)
+            self.assertEqual(out.getvalue(), "")
+        counts.reset_mock()
+        read.side_effect = self.pr_metadata(run_attempt=3)
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["--pr", "17", "--counts"]), 2)
+        counts.assert_not_called()
+
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.read_metadata")
+    def test_pr_history_preserves_a_waiting_prerequisite_after_success(self, read, jobs):
+        prior = dict(self.job, id=45, run_attempt=1)
+        waiting = dict(self.job, name="Validate shared contracts", status="queued", conclusion=None)
+        jobs.return_value = dict(total_count=2, jobs=[prior, waiting])
+        read.side_effect = self.pr_metadata()*2
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["--pr", "17", "--history"]), 3)
+        self.assertIn("Waiting for shared contracts", out.getvalue())
