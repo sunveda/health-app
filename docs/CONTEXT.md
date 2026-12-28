@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#200](https://github.com/sunveda/health-app/pull/200), [mobile CI checks](development.md#check-a-hosted-ios-run) can require both Android and iOS on the same attempt with `--both-platforms`. The local verifier also finishes the source archive before extraction to prevent intermittent exit 141.
+
 - After [#199](https://github.com/sunveda/health-app/pull/199), [Android image staging](development.md) allows one later retry after three consecutive HTTP 429 responses, with a time reserve and a separate job summary. [#198](https://github.com/sunveda/health-app/actions/runs/52262497463/job/161619764541) exhausted the old schedule before the build. The test and packaging gates are unchanged.
 
 - After [#198](https://github.com/sunveda/health-app/pull/198), the [hosted iOS checker](development.md#check-a-hosted-ios-run) supports optional parallel reads for batches. Up to three reviews can be checked at once. The tool preserves per-PR verification and output order.

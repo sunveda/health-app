@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from ios_run_status import GATES, main, read_jobs, summarize, summarize_history
+from ios_run_status import ANDROID_GATES, GATES, main, read_jobs, summarize, summarize_history
 
 
 class RunStatusTests(unittest.TestCase):
@@ -18,6 +18,64 @@ class RunStatusTests(unittest.TestCase):
                         workflow_name="Native CI", labels=["macos-15-intel"], head_sha="a" * 40,
                         status="completed", conclusion="success", steps=self.steps)
         self.data = dict(total_count=2, jobs=[dict(name="Android build and test"), self.job])
+
+    def mobile(self):
+        steps = [dict(name=name, status="completed", conclusion="success") for name in ANDROID_GATES]
+        return dict(self.job, id=57, name="Android build and test", steps=steps)
+
+    def both(self, jobs, *args, code=0):
+        out = io.StringIO()
+        with patch("ios_run_status.read_jobs", return_value=dict(total_count=len(jobs), jobs=jobs)), \
+                redirect_stdout(out), redirect_stderr(out):
+            self.assertEqual(main(["42", "--both-platforms", *args]), code, out.getvalue())
+        self.assertNotIn("private", out.getvalue())
+        return out.getvalue()
+
+    def test_android_requires_the_same_attempt_head_run_and_unique_gates(self):
+        android = self.mobile()
+        self.assertIn("APK/App Bundle", self.both([self.job, android]))
+        for changed in [dict(run_attempt=1), dict(run_attempt=3), dict(run_id=43),
+                        dict(id=56), dict(head_sha="b" * 40), dict(steps=None),
+                        dict(status="queued"), dict(conclusion="neutral")]:
+            self.both([self.job, dict(android, **changed)], code=2)
+        for jobs in [[self.job], [self.job, android, dict(android, id=58)]]:
+            self.both(jobs, code=2)
+        for i, label in enumerate(ANDROID_GATES.values()):
+            steps = android["steps"]
+            for changed in [steps[:i] + steps[i+1:], steps + [steps[i]],
+                            steps[:i] + [dict(steps[i], conclusion="skipped")] + steps[i+1:]]:
+                self.assertIn("cannot verify " + label, self.both([self.job, dict(android, steps=changed)], code=2))
+
+    def test_history_does_not_reuse_green_android_or_disclose_unknown_step_names(self):
+        old = [dict(self.mobile(), run_attempt=1, id=51), dict(self.job, run_attempt=1, id=52)]
+        self.both(old + [self.job], "--history", code=2)
+        active = dict(self.mobile(), status="in_progress", conclusion=None,
+                      steps=[dict(name="private", status="in_progress")])
+        self.assertIn("setup or cleanup", self.both([active, self.job] + old, "--history", code=3))
+        active["steps"][0]["name"] = "Stage Robolectric test images"
+        self.assertIn("image staging", self.both([active, self.job], code=3))
+        active.update(status="completed", conclusion="failure")
+        active["steps"][0].update(status="completed", conclusion="failure")
+        with patch("ios_run_status.test_counts", side_effect=ValueError("private")):
+            self.assertIn("failure · image staging", self.both([active, self.job], "--counts", code=1))
+        self.job.update(status="queued", conclusion=None)
+        self.assertIn("failure · image staging", self.both(old + [active, self.job], "--history", code=1))
+
+    @patch("ios_run_status.resolve_pr", return_value=(42, "a" * 40, 2))
+    @patch("ios_run_status.read_jobs")
+    def test_mobile_batch_separates_android_waits_and_suppresses_changed_heads(self, read, resolve):
+        queued = dict(self.mobile(), status="queued", conclusion=None, steps=[])
+        read.return_value = dict(total_count=2, jobs=[queued, self.job])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(["--both-platforms", "--pr", "1", "--pr", "2", "--parallel"]), 3)
+        self.assertIn("mobile summary", out.getvalue())
+        self.assertIn("waiting for Android · #1, #2", out.getvalue())
+        resolve.side_effect = [(42, "a" * 40, 2), (42, "b" * 40, 2)]
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["--both-platforms", "--pr", "1"]), 2)
+        self.assertEqual(out.getvalue(), "")
 
     @staticmethod
     def log(*lines):
