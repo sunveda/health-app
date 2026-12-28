@@ -118,6 +118,8 @@ After lookup returns the existing receipt or confirms absence, review the change
 
 Use two local fixture clients for the same resident and case. Leave a review for desk B open while desk A resolves an uncertain send. Once A finds its receipt or confirms no delivery, confirming the old B screen must close that review with no destination call. This also applies if A finishes while B is still reading the screen, before acknowledgement. Open B again to review the updated situation before sending.
 
+Try another interruption with the same details. Open the same review on A and B. On A, interrupt before delivery, confirm the absence by lookup, then interrupt a new attempt. On B, try to check the outcome with the original screen. It must expire before contacting the dummy destination, even if the destination is unavailable. A fresh review can check the second attempt. If a receipt was already recorded locally, either client can still read it without sending.
+
 The fixture journal records the last closed attempt number for each synthetic resident and case. The check and reservation share one database transaction. A completed receipt for the exact same review stays readable. Unrelated residents and cases keep their own reviews. This acceptance exercise has no external destination.
 
 ## Rehearse a lost response across restarts
