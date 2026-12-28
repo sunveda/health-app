@@ -26,7 +26,7 @@
   <button id="return" hidden>本人に戻る</button>
   <button id="retry-old" hidden>前の送信許可で再試行する</button>
   <div id="owner">
-  <p>架空の文書 A の転送が終わったところから始めます。応答が届かない場合の再試行と、有効期限を過ぎた送信許可の扱いを確認できます。再読み込みで最初に戻ります。</p>
+  <p>架空の文書 A の転送が終わったところから始めます。応答が届かない場合の再試行と、有効期限を過ぎた送信許可の扱いを確認できます。この画面を離れるとサインアウトし、前の送信許可は無効になります。再読み込みで最初に戻ります。</p>
   <p>送信許可 · <span id="permission">有効</span></p>
   <p>隔離中の文書数（検証用） · <span id="count">0</span></p>
   <fieldset id="sizes">
@@ -128,7 +128,25 @@
     result.textContent = '利用者の状態が変わりました。前の送信許可は無効です。';
     (away ? retryOld : finish).focus();
   }
-  leave.onclick = () => changeSession('サインアウト中', true);
+  function signOut() {
+    changeSession('サインアウト中', true);
+  }
+  leave.onclick = signOut;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) signOut();
+  });
+  window.addEventListener('pagehide', signOut);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) signOut();
+  });
+  // Ignore delayed actions from a hidden view, including cleanup and return.
+  document.addEventListener('click', event => {
+    if (document.hidden || event.target.closest('[hidden]')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  if (document.hidden) signOut();
   switchUser.onclick = () => changeSession('別の利用者', true);
   back.onclick = () => changeSession('本人', false);
   retryOld.onclick = () => finalize(false);
