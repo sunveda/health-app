@@ -415,3 +415,82 @@ for (const start of ["unopened", "reviewed", "deleting"] as const) {
 		expect(traffic).toEqual([]);
 	});
 }
+
+for (const exit of ["manual", "hidden", "cache"] as const) {
+	test(`leaving through ${exit} retires document and review permissions without undoing work`, async ({
+		context,
+		page,
+	}) => {
+		await context.setOffline(true);
+		await page.setViewportSize({ width: 320, height: 680 });
+		const requests: string[] = [];
+		page.on("request", (r) => {
+			if (/^https?:/.test(r.url())) requests.push(r.url());
+		});
+		await page.goto(prototype);
+		const actor = page.locator("#actor");
+		const leave = async () => {
+			if (exit === "manual") {
+				await page.locator("#leave").click();
+				await expect(actor).toBeFocused();
+			} else if (exit === "hidden") {
+				await page.evaluate(() => {
+					Object.defineProperty(document, "hidden", {
+						configurable: true,
+						value: true,
+					});
+					document.dispatchEvent(new Event("visibilitychange"));
+				});
+				await actor.selectOption("owner");
+				await expect(page.locator("#owner-view")).toHaveCount(0);
+				await page.evaluate(() => {
+					Reflect.deleteProperty(document, "hidden");
+					document.dispatchEvent(new Event("visibilitychange"));
+				});
+			} else {
+				await page.evaluate(() => {
+					window.dispatchEvent(
+						new PageTransitionEvent("pagehide", { persisted: true }),
+					);
+					window.dispatchEvent(
+						new PageTransitionEvent("pageshow", { persisted: true }),
+					);
+				});
+			}
+			await expect(actor).toHaveValue("out");
+			await expect(page.locator("#owner-view")).toHaveCount(0);
+			await expect(page.locator("body")).not.toContainText(
+				/文書 [AB]|見本内容|削除の再試行待ち|確認記録/,
+			);
+			await expect(page.locator("#leave")).toHaveCount(0);
+		};
+		await page.locator("#scan").click();
+		await page.locator("#open-a").click();
+		await page.locator("#lose-reply").click();
+		const stale = await page.locator("#delete").elementHandle();
+		await leave();
+		await stale.evaluate((el) => (el as HTMLButtonElement).click());
+		await actor.selectOption("owner");
+		await expect(page.locator("#contents")).toBeEmpty();
+		await expect(page.locator("#review-count")).toHaveText("1");
+		await page.locator("#replay").click();
+		await expect(page.locator("#result")).toContainText(
+			"以前の閲覧許可は使えません",
+		);
+		await page.locator("#retry-review").click();
+		await expect(page.locator("#result")).toContainText(
+			"以前の確認はこの文書には使えません",
+		);
+		await page.locator("#open-a").click();
+		await expect(page.locator("#contents")).toBeVisible();
+		await page.locator("#delete").click();
+		await page.locator("#interrupt").click();
+		await leave();
+		await actor.selectOption("owner");
+		await expect(page.locator("#state-a")).toHaveText("削除の再試行待ち");
+		await expect(page.locator("#open-a")).toBeDisabled();
+		await page.locator("#finish").click();
+		await expect(page.locator("#state-a")).toHaveText("削除済み");
+		expect(requests).toEqual([]);
+	});
+}

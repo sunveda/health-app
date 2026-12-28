@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#173](https://github.com/sunveda/health-app/pull/173), [leaving the offline S8 example](clinical-baseline.md#leave-the-retention-exercise) ends the simulated viewing session. The original confirmation or interrupted cleanup survives within the same exercise. No native changes.
+
 - After [#172](https://github.com/sunveda/health-app/pull/172), the [S3 and S7 review cases](contract-expansion-plan.md#local-wellness-reads-and-sync-status) separate local read outcomes from sync receipts. Owner decision pending. The schema and shipping clients are unchanged.
 
 - After [#171](https://github.com/sunveda/health-app/pull/171), the [iOS status check](development.md#check-a-hosted-ios-run) offers `--counts` for a successful attempt. [#169](https://github.com/sunveda/health-app/actions/runs/52224139040/job/161496948269) passed 18 unit tests, 14 UI tests and both package checks.

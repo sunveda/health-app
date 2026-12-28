@@ -163,6 +163,12 @@ Return to **本人**. No document reopens. The sample service remembers one conf
 
 The selector is a fictional actor switch. The page stores no credentials and performs no sign-in. The markers only exercise the access rules in the [Python fixture](../packages/domain/test_clinical_exercise.py).
 
+#### Leave the retention exercise
+
+Open the [offline retention exercise](prototypes/clinical-retention.html), finish the scan, open A and simulate losing the confirmation reply. Choose **見本からサインアウトする** or hide the tab. Returning to the same page, including a browser cache restore, leaves the exercise signed out. Choose **本人** explicitly. The single sample confirmation remains and no document opens. Retry the old read and confirmation, then open A with a fresh permission. Repeat after interrupting a deletion. The cleanup remains pending and A stays unavailable.
+
+These transitions only simulate a session boundary in the standalone example. Selecting an actor cannot verify a person's identity. A full reload starts a new fictional exercise. Native authentication and uploads remain disabled.
+
 #### Try a previous read permission
 
 After opening A, open B and choose **前の閲覧許可で文書 A を開く**. The earlier permission still works. Restore the older backup and complete the scan again. Open B and retry the same permission. It must leave B on screen even though the regular button can open A again.
