@@ -113,6 +113,8 @@ for (const reason of ["文書 A の保存期限を過ぎる", "文書 A を削�
 		await open.click();
 		await expect(viewer).toHaveText("文書 A の見本内容");
 		await control(reason).click();
+		if (reason === "文書 A を削除する")
+			await page.locator("#confirm-delete").click();
 		await expect(restore).toBeFocused();
 		await expect(viewer).toHaveText("");
 		await expect(control("文書 A を削除する")).toBeDisabled();
@@ -187,6 +189,8 @@ for (const reason of ["文書 A の保存期限を過ぎる", "文書 A を削�
 		await restore.click();
 		await hold.click();
 		await button(reason).click();
+		if (reason === "文書 A を削除する")
+			await page.locator("#confirm-delete").click();
 		await stale("削除処理中");
 		await button("削除の中断を試す").click();
 		await restore.click();
@@ -257,6 +261,7 @@ for (const end of ["delete", "expire"]) {
 		await confirm.click();
 		await expect(count).toHaveText("1");
 		await click(end);
+		if (end === "delete") await click("confirm-delete");
 		await stale();
 		await expect(page.locator("#contents")).toBeHidden();
 		await click("interrupt");
@@ -363,6 +368,7 @@ for (const start of ["unopened", "reviewed", "deleting"] as const) {
 			await expect(page.locator("#contents")).toBeVisible();
 			if (start === "deleting") {
 				await control("文書 A を削除する").click();
+				await page.locator("#confirm-delete").click();
 				await control("削除の中断を試す").click();
 			}
 		}
@@ -484,6 +490,7 @@ for (const exit of ["manual", "hidden", "cache"] as const) {
 		await page.locator("#open-a").click();
 		await expect(page.locator("#contents")).toBeVisible();
 		await page.locator("#delete").click();
+		await page.locator("#confirm-delete").click();
 		await page.locator("#interrupt").click();
 		await leave();
 		await actor.selectOption("owner");
@@ -493,4 +500,76 @@ for (const exit of ["manual", "hidden", "cache"] as const) {
 		await expect(page.locator("#state-a")).toHaveText("削除済み");
 		expect(requests).toEqual([]);
 	});
+}
+
+test("deletion requires a fresh choice and cancellation preserves access and review", async ({
+	context,
+	page,
+}) => {
+	await context.setOffline(true);
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.goto(prototype);
+	await page.evaluate(() => {
+		document.documentElement.style.fontSize = "200%";
+	});
+	const open = page.locator("#delete");
+	const dialog = page.getByRole("dialog", { name: "文書 A を削除しますか？" });
+	const keep = dialog.getByRole("button", { name: "キャンセル" });
+	const confirm = dialog.getByRole("button", {
+		name: "文書 A の削除を確定する",
+	});
+	await open.click();
+	await expect(keep).toBeFocused();
+	await keep.click();
+	await expect(open).toBeFocused();
+	await expect(page.locator("#state-a")).toHaveText("隔離中");
+	await page.locator("#scan").click();
+	await page.locator("#open-a").click();
+	await page.locator("#confirm").click();
+	await open.click();
+	await expect(keep).toBeFocused();
+	await expect(dialog).toHaveAccessibleDescription(
+		/バックアップからも復元できません/,
+	);
+	expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+		true,
+	);
+	await page.keyboard.press("Escape");
+	await expect(open).toBeFocused();
+	await expect(page.locator("#contents")).toContainText("文書 A");
+	await expect(page.locator("#review-count")).toHaveText("1");
+	await page.locator("#replay").click();
+	await expect(page.locator("#contents")).toContainText("文書 A");
+	await open.click();
+	await confirm.click();
+	await expect(dialog).toHaveCount(0);
+	await expect(page.locator("#state-a")).toHaveText("削除処理中");
+	await expect(page.locator("#restore")).toBeFocused();
+	await expect(page.locator("#contents")).toBeEmpty();
+	await expect(page.locator("#open-b")).toBeEnabled();
+});
+
+for (const transition of ["pagehide", "restore", "expire"]) {
+	test(
+		"a pending removal is dismissed on " + transition,
+		async ({ context, page }) => {
+			await context.setOffline(true);
+			await page.goto(prototype);
+			await page.locator("#delete").click();
+			const stale = await page.locator("#confirm-delete").elementHandle();
+			await page.evaluate((action) => {
+				if (action === "pagehide")
+					window.dispatchEvent(new PageTransitionEvent("pagehide"));
+				else document.getElementById(action)?.click();
+			}, transition);
+			await expect(page.getByRole("dialog")).toHaveCount(0);
+			if (transition === "pagehide")
+				await page.locator("#actor").selectOption("owner");
+			await stale.evaluate((el) => (el as HTMLButtonElement).click());
+			await expect(page.locator("#state-a")).toHaveText(
+				transition === "expire" ? "削除処理中" : "隔離中",
+			);
+			await expect(page.locator("#open-b")).toBeEnabled();
+		},
+	);
 }
