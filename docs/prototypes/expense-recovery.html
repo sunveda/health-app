@@ -56,7 +56,12 @@
       <div><dt>補てん額</dt><dd>3,000円</dd></div>
       <div><dt>集計対象額（見本）</dt><dd>12,000円</dd></div>
     </dl>
-    <div>送信先　テスト用の受付窓口</div>
+    <fieldset id="destination">
+      <legend>送信先（見本）</legend>
+      <label><input type="radio" name="desk" value="A" autocomplete="off" checked><span>テスト用の受付窓口 A</span></label>
+      <label><input type="radio" name="desk" value="B" autocomplete="off"><span>テスト用の受付窓口 B</span></label>
+    </fieldset>
+    <p>送信先を変更した場合は、もう一度明細を確認してください。</p>
     <div>計算ルール　synthetic-expenses-v1</div>
   </article>
   <section tabindex="-1" aria-labelledby="heading" aria-describedby="message">
@@ -71,10 +76,23 @@
   // S9 storyboard. Only the synthetic example above exists. Each scenario has its own dummy destination.
   const $ = id => document.getElementById(id);
   const panel = document.querySelector('section');
-  let attempts, lookups, receipt;
+  const destination = $('destination');
+  let attempts, lookups, receipt, desk;
+  function selectDesk(value) {
+    desk = value;
+    destination.querySelector('[value="' + desk + '"]').checked = true;
+  }
+  destination.onchange = () => {
+    if (document.hidden || $('exercise').hidden || destination.disabled) {
+      selectDesk(desk);
+      return;
+    }
+    selectDesk(destination.querySelector(':checked').value);
+    show('review', false);
+  };
   const screens = {
     review: ['明細を確認してください', '金額と送信先を確認してから次に進んでください。', ['内容を確認しました', 'confirm']],
-    confirm: ['送信を試しますか？', '2024年分の12,000円の明細をテスト用の受付窓口に送る練習です。', ['送信を試す', 'send'], ['キャンセル', 'review']],
+    confirm: ['送信を試しますか？', '2024年分の12,000円の明細を送る練習です。', ['送信を試す', 'send'], ['キャンセル', 'review']],
     unknown: ['受付状況は不明です', '応答が届きませんでした。重複を防ぐため、もう一度送信する前に受付状況を確認してください。', ['受付状況を照会', 'lookup']],
     offline: ['照会できませんでした', '受付状況はまだ不明です。時間をおいてもう一度照会してください。', ['もう一度照会', 'lookup']],
     absent: ['受付記録はありません', '受付先に確認した結果、明細は届いていません。内容を確認してから再送できます。', ['明細に戻る', 'review']],
@@ -85,7 +103,9 @@
     const [title, message, ...buttons] = screens[state];
     panel.dataset.state = state;
     $('heading').textContent = title;
-    $('message').textContent = message;
+    const reviewedDesk = desk;
+    destination.disabled = state !== 'review' && state !== 'confirm';
+    $('message').textContent = '送信先　テスト用の受付窓口 ' + reviewedDesk + '。' + message;
     $('actions').replaceChildren();
     buttons.forEach(([label, next], index) => {
       const button = document.createElement('button');
@@ -95,16 +115,21 @@
       button.onclick = () => {
         if (!button.isConnected || document.hidden || $('exercise').hidden) return;
         if (next === 'send') {
+          if (reviewedDesk !== desk || destination.querySelector(':checked').value !== reviewedDesk) {
+            selectDesk(desk);
+            show('review');
+            return;
+          }
           attempts++;
           const first = attempts === 1;
           const scenario = $('scenario').querySelector(':checked').value;
-          if (!first || scenario === 'accepted') receipt = true;
+          if (!first || scenario === 'accepted') receipt = reviewedDesk;
           if (!first) show('done');
           else show(scenario === 'rejected' ? 'rejected' : 'unknown');
         } else if (next === 'lookup') {
           lookups++;
           if (lookups === 1) show('offline');
-          else show(receipt ? 'done' : 'absent');
+          else show(receipt === reviewedDesk ? 'done' : 'absent');
         } else show(next);
       };
       $('actions').append(button);
@@ -114,7 +139,8 @@
   }
   function reset(focus) {
     attempts = lookups = 0;
-    receipt = false;
+    receipt = null;
+    selectDesk('A');
     show('review', focus);
   }
   const exercise = $('exercise');
@@ -126,7 +152,7 @@
       resumeState = state === 'confirm' ? 'review' : state;
       exercise.hidden = true;
       $('actions').replaceChildren();
-      $('scenario').disabled = $('reset').disabled = true;
+      destination.disabled = $('scenario').disabled = $('reset').disabled = true;
       paused.hidden = false;
     }
     if (!document.hidden) $('resume').focus();

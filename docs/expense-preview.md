@@ -77,6 +77,12 @@ Under **通信のシナリオ**, compare the three choices without opening a men
 
 The first two scenarios deliberately show the same uncertain outcome until the destination replies. Check that focus moves to the result and that the result offers only a lookup while delivery is uncertain. The counters count simulated attempts and lookups. Changing the scenario, resetting or reloading starts an independent exercise and discards all page state. Use the separate restart rehearsal below to check persistence. This design example does not select a destination for Q7 or implement an app export.
 
+### Change the practice destination
+
+In the [offline receipt exercise](prototypes/expense-recovery.html), select **内容を確認しました** and change **送信先（見本）** from A to B. Switching back to A must still require another review. Check that changing destinations leaves the counters alone. Only the two fictional desks are available. Neither represents a real service or a decision on Q7.
+
+Send once to B with **受付後に応答が届かない** selected. The outcome and lookup screens must name B and lock the destination. Pause and resume, fail one lookup and retry. The receipt must still name B and show only one send. Repeat with **受付前に通信が切れる**. Only after the destination confirms no record and you return to the details can you choose another desk and confirm a new attempt. The reset control and scenario switch start a separate exercise at A.
+
 ### Resume the receipt exercise
 
 Hide the tab while confirming, then return and choose **見本を再開する**. The offline example hides the details, receipt and counters until you resume. Leaving the page cancels an unsubmitted confirmation. Review the amount and destination again. A cached page restoration follows the same rule.
