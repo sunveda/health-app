@@ -77,6 +77,12 @@ Under **通信のシナリオ**, compare the three choices without opening a men
 
 The first two scenarios deliberately show the same uncertain outcome until the destination replies. Check that focus moves to the result and that the result offers only a lookup while delivery is uncertain. The counters count simulated attempts and lookups. Changing the scenario, resetting or reloading starts an independent exercise and discards all page state. Use the separate restart rehearsal below to check persistence. This design example does not select a destination for Q7 or implement an app export.
 
+### Resume the receipt exercise
+
+Hide the tab while confirming, then return and choose **見本を再開する**. The offline example hides the details, receipt and counters until you resume. Leaving the page cancels an unsubmitted confirmation. Review the amount and destination again. A cached page restoration follows the same rule.
+
+Repeat after an uncertain send or a failed lookup. Resuming should offer only the outstanding lookup. It cannot send again or perform a lookup on your behalf. A completed exercise returns to the existing receipt. These checks cover the same open page and use only the fictional destination. Reloading starts over.
+
 ## Run the confirmation acceptance examples
 
 From the repository root, run the six scenarios against a fresh in-memory destination for each test.
