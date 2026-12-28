@@ -1,6 +1,7 @@
 """Read the latest iOS job or its prerequisite metadata for one Health App Native CI run."""
 
 import argparse
+from datetime import datetime, timezone
 import json
 import re
 import subprocess
@@ -62,7 +63,40 @@ def prerequisite(jobs, run_id, head, skipped_attempt=None):
     raise ValueError("Unexpected prerequisite conclusion")
 
 
-def summarize(data, run_id, head=None):
+def gate_timings(steps, now, running):
+    """Show only known stages. Timing metadata never determines the job verdict."""
+    def timestamp(value):
+        if not isinstance(value, str) or not re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", value):
+            raise ValueError("Missing UTC time")
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+    lines = []
+    for name, label in GATES.items():
+        matches = [step for step in steps if step["name"] == name]
+        if len(matches) != 1:
+            continue
+        step = matches[0]
+        active = step.get("status") == "in_progress"
+        if active:
+            if not running or step.get("completed_at") is not None or step.get("conclusion") is not None:
+                continue
+        elif step.get("status") != "completed" or step.get("conclusion") == "skipped":
+            continue
+        try:
+            start = timestamp(step.get("started_at"))
+            end = now if active else timestamp(step.get("completed_at"))
+        except ValueError:
+            continue
+        if end < start or end > now:
+            continue
+        minutes, seconds = divmod(int((end - start).total_seconds()), 60)
+        suffix = " elapsed" if active else ""
+        lines.append(f"  {label} · {minutes}m {seconds:02d}s{suffix}\n")
+    return "".join(lines)
+
+
+def summarize(data, run_id, head=None, *, timing_at=None):
     """Return an exit status and a short report without runner names or log text."""
     jobs = data["jobs"]
     if not isinstance(jobs, list) or data["total_count"] != len(jobs):
@@ -84,6 +118,8 @@ def summarize(data, run_id, head=None):
         raise ValueError("Invalid steps")
     if status in WAITING:
         return 3, prefix + "Waiting for the iOS job to start."
+    if timing_at is not None:
+        prefix += gate_timings(steps, timing_at, status == "in_progress")
     if status == "in_progress":
         current = next((GATES.get(step["name"], "setup or cleanup") for step in steps
                         if step["status"] == "in_progress"), "between steps")
@@ -112,7 +148,7 @@ def summarize(data, run_id, head=None):
     return 0, prefix + "Passed simulator tests, test inventory and both package checks."
 
 
-def summarize_history(data, run_id, head=None):
+def summarize_history(data, run_id, head=None, *, timing_at=None):
     """Group jobs by attempt so a prior green run cannot hide an active retry."""
     jobs = data["jobs"]
     if not isinstance(jobs, list) or type(data["total_count"]) is not int or data["total_count"] != len(jobs):
@@ -131,7 +167,8 @@ def summarize_history(data, run_id, head=None):
     reports = []
     for attempt in sorted(attempts):
         group = attempts[attempt]
-        code, text = summarize({"total_count": len(group), "jobs": group}, run_id, head)
+        code, text = summarize({"total_count": len(group), "jobs": group}, run_id, head,
+                               timing_at=timing_at)
         reports.append(text)
     return code, "\n\n".join(reports)
 
@@ -141,13 +178,17 @@ def main(argv=None):
     parser.add_argument("run_id", type=int)
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
+    parser.add_argument("--timings", action="store_true",
+                        help="Show available stage durations and elapsed time for a running stage")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
     args = parser.parse_args(argv)
     if args.run_id <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
         parser.error("Provide a positive run ID and a full commit SHA when pinning the head.")
     try:
         describe = summarize_history if args.history else summarize
-        code, message = describe(read_jobs(args.run_id, history=args.history), args.run_id, args.head)
+        jobs = read_jobs(args.run_id, history=args.history)
+        timing_at = datetime.now(timezone.utc) if args.timings else None
+        code, message = describe(jobs, args.run_id, args.head, timing_at=timing_at)
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
         print("Cannot verify iOS status. Check gh access, the Native CI run and expected head.",
               file=sys.stderr)
