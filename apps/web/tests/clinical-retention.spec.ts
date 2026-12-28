@@ -598,7 +598,7 @@ for (const event of ["delete", "expire"]) {
 				await expect(lost).not.toBeChecked();
 				await lost.check();
 				await click("confirm-delete");
-				await expect(repeat).toBeFocused();
+				await expect(page.locator("#check-removal")).toBeFocused();
 				await expect(progress).toContainText("応答が届きませんでした");
 			}
 			await click("deliver-scan");
@@ -740,6 +740,62 @@ for (const source of ["delete", "expire", "reject-scan", "scan-error"]) {
 			expect(
 				await page.evaluate(() => document.documentElement.scrollWidth),
 			).toBe(320);
+		},
+	);
+}
+
+for (const end of ["restore", "leave", "other"] as const) {
+	test(
+		"removal lookup neither sends nor retries cleanup and expires on " + end,
+		async ({ context, page }) => {
+			await context.setOffline(true);
+			await page.setViewportSize({ width: 320, height: 680 });
+			await page.goto(prototype);
+			await page.addStyleTag({ content: "html {font-size:200% !important}" });
+			const click = (id: string) => page.locator("#" + id).click();
+			const check = page.getByRole("button", {
+				name: "文書 A の削除状況を照会する",
+			});
+			const progress = page.locator("#removal-progress");
+			await expect(check).toBeHidden();
+			await click("open-b");
+			await click("delete");
+			await page.locator("#lose-removal").check();
+			await click("confirm-delete");
+			await expect(check).toBeFocused();
+			await expect(progress).toContainText("応答が届きませんでした");
+			for (const [action, stage] of [
+				["", "削除処理中"],
+				["", "削除処理中"],
+				["interrupt", "削除の再試行待ち"],
+				["finish", "削除済み"],
+			] as const) {
+				if (action) await click(action);
+				await check.press("Enter");
+				await expect(progress).not.toContainText("応答が届きませんでした");
+				await expect(progress).toContainText(stage);
+				await expect(progress).toContainText("· 1 件");
+				await expect(progress).toContainText("· 1 回");
+				await expect(page.locator("#result")).toContainText(
+					"要求は再送していません",
+				);
+				await expect(page.locator("#open-a")).toBeDisabled();
+				await expect(page.locator("#contents")).toHaveText("文書 B の見本内容");
+			}
+			await click("repeat-removal");
+			await check.click();
+			await expect(progress).toContainText("· 2 回");
+			await expect(progress).toContainText("· 1 件");
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBe(320);
+			if (end === "other") await page.locator("#actor").selectOption("other");
+			else await click(end);
+			await expect(check).toBeHidden();
+			if (end !== "restore") await page.locator("#actor").selectOption("owner");
+			await expect(check).toBeHidden();
+			await expect(progress).toBeEmpty();
+			await expect(page.locator("#open-a")).toBeDisabled();
 		},
 	);
 }

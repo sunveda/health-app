@@ -83,6 +83,8 @@
       <button id="confirm-delete">文書 A の削除を確定する</button>
     </dialog>
     <div id="removal-receipt" hidden>
+      <p>照会では要求を再送しません。削除の再試行が必要な場合は、別の操作で再試行してください。</p>
+      <button id="check-removal" aria-describedby="removal-progress">文書 A の削除状況を照会する</button>
       <p>同じ要求を再送しても、削除処理は最初に戻りません。</p>
       <button id="repeat-removal" aria-describedby="removal-progress">同じ削除要求を再送する</button>
       <p id="removal-progress" aria-live="polite"></p>
@@ -201,10 +203,12 @@
     byId('reject-scan').disabled = byId('scan-error').disabled = !pendingScan;
     byId('deliver-scan').disabled = heldScan === null;
     const cleanup = removals.get('A');
-    byId('removal-receipt').hidden = byId('repeat-removal').disabled = !removalRequest;
+    byId('removal-receipt').hidden = byId('check-removal').disabled =
+      byId('repeat-removal').disabled = !removalRequest;
     byId('removal-progress').textContent = removalRequest
-      ? (removalRequest.lost && cleanup === 'pending' ? '応答が届きませんでした。同じ削除要求を再送してください。' : '')
-        + '文書 A · ' + labels[cleanup] + '。削除記録（検証用） · ' + removalCount + ' 件' : '';
+      ? (removalRequest.lost ? '応答が届きませんでした。削除状況を照会できます。' : '')
+        + '文書 A · ' + labels[cleanup] + '。削除記録（検証用） · ' + removalCount + ' 件'
+        + '。要求の送信回数（検証用） · ' + removalRequest.sends + ' 回' : '';
     byId('rejection').hidden = byId('cleanup').hidden = !rejected;
     byId('cleanup').textContent = rejected ? '受信データ（検証用） · ' + labels[cleanup] : '';
     byId('restore-failure').hidden = byId('restore-failure').disabled = cleanup !== 'removed';
@@ -284,6 +288,7 @@
     const existing = removals.get('A');
     if (existing) {
       if (!removalRequest) return;
+      removalRequest.sends++;
       removalRequest.lost = false;
       render('前の要求を確認しました。文書 A · ' + labels[existing] + '。');
       return;
@@ -291,13 +296,20 @@
     dismissRemoval();
     generation++;
     removalCount++;
-    if (!rejected) removalRequest = { reason, lost: loseReply };
+    if (!rejected) removalRequest = { reason, lost: loseReply, sends: 1 };
     reviewed = false;
     removals.set('A', 'pending');
     active.delete('A');
     render(loseReply ? '応答が届きませんでした。' : reason + '文書 A の閲覧を停止しました。削除処理中です。');
-    byId(loseReply ? 'repeat-removal' : 'restore').focus();
+    byId(loseReply ? 'check-removal' : 'restore').focus();
   }
+  byId('check-removal').onclick = () => {
+    if (!removalRequest || document.hidden || actor.value !== 'owner') return;
+    const stage = removals.get('A');
+    if (!stage) return;
+    removalRequest.lost = false;
+    render('削除状況を照会しました。文書 A · ' + labels[stage] + '。要求は再送していません。');
+  };
   byId('repeat-removal').onclick = () => {
     if (removalRequest) startRemoval(removalRequest.reason);
   };

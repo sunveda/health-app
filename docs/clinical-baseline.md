@@ -187,6 +187,12 @@ In the [offline exercise](prototypes/clinical-retention.html), hold the scan res
 
 Interrupt cleanup and resubmit the same request. It must still report that cleanup needs a retry. Only the separate cleanup retry can complete it. Resubmit after completion and verify A stays removed, the exercise still shows one removal record and B remains open. Restoring the backup or changing accounts clears the simulated request. A held scan cannot restore access. The in-memory record only demonstrates the expected behavior. A storage adapter still needs evidence of durable deduplication across retries.
 
+#### Check a removal without sending it again
+
+In the [offline retention exercise](prototypes/clinical-retention.html), open B and request deletion of A with the lost reply option. Choose **文書 A の削除状況を照会する** twice. The first lookup clears the uncertain reply. Both show pending cleanup with one submission and one removal record. B stays open. Interrupt cleanup and check again. The status now indicates a retry is needed. A lookup must never trigger cleanup or restore access.
+
+Use the separate cleanup retry and check again to see completion. The send count stays at one until **同じ削除要求を再送する** is chosen. Only that action increments it, with no additional removal record. After an account change, leaving the page or restoring a backup, the previous request is no longer available for lookup. These checks use a fictional in-memory record. They cannot establish deletion in production.
+
 #### Leave the retention exercise
 
 Open the [offline retention exercise](prototypes/clinical-retention.html), finish the scan, open A and simulate losing the confirmation reply. Choose **見本からサインアウトする** or hide the tab. Returning to the same page, including a browser cache restore, leaves the exercise signed out. Choose **本人** explicitly. The single sample confirmation remains and no document opens. Retry the old read and confirmation, then open A with a fresh permission. Repeat after interrupting a deletion. The cleanup remains pending and A stays unavailable.
