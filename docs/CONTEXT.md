@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#174](https://github.com/sunveda/health-app/pull/174), [leaving the offline S8 transfer exercise](clinical-baseline.md#leave-the-transfer-exercise) invalidates the simulated permission and cancels an open discard question. No client or service changes.
+
 - After [#173](https://github.com/sunveda/health-app/pull/173), [leaving the offline S8 example](clinical-baseline.md#leave-the-retention-exercise) ends the simulated viewing session. The original confirmation or interrupted cleanup survives within the same exercise. No native changes.
 
 - After [#172](https://github.com/sunveda/health-app/pull/172), the [S3 and S7 review cases](contract-expansion-plan.md#local-wellness-reads-and-sync-status) separate local read outcomes from sync receipts. Owner decision pending. The schema and shipping clients are unchanged.

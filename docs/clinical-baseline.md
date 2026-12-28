@@ -189,6 +189,12 @@ The proposed offline rule binds a transfer permission to the session that starte
 
 Choose **本人に戻る**. The reviewer can inspect the count again. Retrying the old permission cannot create or retrieve a receipt, even for the same person. A previously accepted sample still counts once. A rejected transfer can still be cleaned up. Reload to create a fresh example. This is a synthetic acceptance case. The production recovery flow remains undecided.
 
+#### Leave the transfer exercise
+
+In the same offline example, hide the tab with a discard question open. Return to the tab and check that the exercise is signed out. Returning as the owner requires a fresh discard decision. Repeat after a lost reply or interrupted cleanup. The old permission cannot retrieve the receipt, the accepted count stays at one for a successful transfer and unfinished cleanup still needs an explicit retry.
+
+Hiding the page or restoring it from the browser’s back/forward cache also ends this simulated session. A full reload starts a new fictional transfer. This proposed behavior applies only to the offline exercise.
+
 #### Check a transfer size mismatch
 
 In the offline exercise choose the short or long transfer before confirming. The sample compares 7 or 9 received units with 8 declared units, using the same size markers as the [domain exercise](../packages/domain/clinical_exercise.py). These are fictional values and set no upload limit. Simulate a lost reply, then confirm again. The mismatch stays rejected, the original sizes stay fixed and the quarantine count stays at zero.

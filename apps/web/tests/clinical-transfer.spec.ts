@@ -224,3 +224,76 @@ for (const expiry of [true, false]) {
 		expect(requests).toEqual([]);
 	});
 }
+
+for (const stage of ["discard", "lost", "cleanup"]) {
+	test(`leaving the transfer exercise retires the session during ${stage}`, async ({
+		page,
+		context,
+	}) => {
+		await context.setOffline(true);
+		await page.setViewportSize({ width: 320, height: 780 });
+		await page.goto(exercise);
+		if (stage === "discard") {
+			await page.locator("#expire").click();
+			await page.locator("#discard").click();
+			await expect(page.locator("#choice")).toBeVisible();
+		} else {
+			if (stage === "cleanup") await page.locator('input[value="7"]').check();
+			await page.locator("#lost").click();
+			if (stage === "cleanup") await page.locator("#interrupt").click();
+		}
+		await page.evaluate((stage) => {
+			if (stage === "discard") {
+				Object.defineProperty(document, "hidden", {
+					configurable: true,
+					value: true,
+				});
+				document.dispatchEvent(new Event("visibilitychange"));
+				document.getElementById("return")?.click();
+				if (!document.getElementById("owner")?.hidden)
+					throw Error("Returned in background");
+				Reflect.deleteProperty(document, "hidden");
+				document.dispatchEvent(new Event("visibilitychange"));
+			} else if (stage === "lost") {
+				window.dispatchEvent(new Event("pagehide"));
+			} else {
+				window.dispatchEvent(
+					new PageTransitionEvent("pageshow", { persisted: true }),
+				);
+			}
+			for (const id of ["finish", "expire", "confirm", "remove"])
+				document.getElementById(id)?.click();
+		}, stage);
+		await expect(page.locator("#session")).toHaveText("サインアウト中");
+		await expect(page.locator("#owner")).toBeHidden();
+		await expect(page.locator("#cleanup")).toBeHidden();
+		await expect(page.getByRole("status")).toHaveText(
+			"利用者の状態が変わりました。前の送信許可は無効です。",
+		);
+		await page.locator("#return").click();
+		await expect(page.locator("#choice")).toBeHidden();
+		await expect(page.locator("#count")).toHaveText(
+			stage === "lost" ? "1" : "0",
+		);
+		await page.locator("#finish").click();
+		await expect(page.getByRole("status")).toHaveText(
+			"前の送信許可は使えません。新しい許可が必要です。",
+		);
+		if (stage === "discard") {
+			await page
+				.locator("#confirm")
+				.evaluate((e) => (e as HTMLButtonElement).click());
+			await expect(page.locator("#cleanup")).toBeHidden();
+			await page.locator("#discard").click();
+			await expect(page.locator("#keep")).toBeFocused();
+		} else if (stage === "cleanup") {
+			await expect(page.locator("#cleanup-state")).toContainText(
+				"再試行が必要",
+			);
+			await page.locator("#remove").click();
+			await expect(page.locator("#cleanup-state")).toHaveText(
+				"受信データを削除しました。",
+			);
+		} else await expect(page.locator("#discard")).toBeHidden();
+	});
+}
