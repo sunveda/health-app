@@ -218,6 +218,37 @@ class ExportRestartTests(unittest.TestCase):
             with open_exercise(Path(directory)) as flow:
                 self.assertEqual(flow.destination.calls, 1)
 
+    def test_terminal_unavailable_lookup_cannot_authorize_a_retry(self):
+        for interruption, receipts in (("b", 0), ("l", 1)):
+            with self.subTest(interruption=interruption), tempfile.TemporaryDirectory() as directory:
+                def run(commands):
+                    program = [sys.executable, str(Path(__file__).with_name("fixtures.py")),
+                               "--rehearse-recovery", directory, "--desk", "B"]
+                    return subprocess.run(program, input=commands, capture_output=True, text=True,
+                                          check=True, timeout=15).stdout
+
+                def counts():
+                    with open_exercise(Path(directory)) as flow:
+                        return flow.destination.calls, flow.destination.receipt_count
+
+                self.assertIn("送信結果は未確認", run(f"a\n{interruption}\n"))
+                pending = run("a\nu\ns\nq\n")
+                self.assertEqual(pending.count("送信結果は未確認"), 2)
+                self.assertNotIn("架空の受付番号", pending)
+                self.assertEqual(counts(), (1, receipts))
+                lookup = run("a\nr\ns\nq\n")
+                self.assertEqual(counts(), (1, receipts))
+                if receipts:
+                    self.assertIn("SYNTH-RECEIPT-1", lookup)
+                    self.assertNotIn("記録はありません", lookup)
+                else:
+                    self.assertIn("記録はありません", lookup)
+                    self.assertNotIn("架空の受付番号", lookup)
+                    run("s\n")
+                    self.assertEqual(counts(), (1, 0))
+                    self.assertIn("SYNTH-RECEIPT-2", run("a\ns\nq\n"))
+                    self.assertEqual(counts(), (2, 1))
+
     def test_terminal_desk_switch_requires_original_lookup(self):
         program = [sys.executable, str(Path(__file__).with_name("fixtures.py"))]
         with tempfile.TemporaryDirectory() as directory:
