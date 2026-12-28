@@ -193,6 +193,37 @@ def summarize_history(data, run_id, head=None, *, timing_at=None):
     return code, "\n\n".join(reports)
 
 
+def runner_note(jobs):
+    """Check only the newest step-free iOS cancellation in verified job metadata."""
+    job = max((j for j in jobs if j["name"] == "iOS build and test"
+               and j["status"] == "completed" and j["conclusion"] == "cancelled"
+               and j["steps"] == []), key=lambda j: j["run_attempt"], default=None)
+    if job is None:
+        return ""
+    prefix = f"\niOS attempt {job['run_attempt']} · "
+    path = f"repos/sunveda/health-app/check-runs/{job['id']}"
+    unknown = prefix + "Runner assignment failure could not be verified."
+    if job.get("check_run_url") != "https://api.github.com/" + path:
+        return unknown
+    try:
+        result = subprocess.run(
+            ["gh", "api", "--method", "GET", "--hostname", "github.com",
+             path + "/annotations?per_page=100"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20, check=True,
+        )
+        annotations = json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
+        return unknown
+    # A general capacity notice alone does not explain cancellation.
+    failure = "The job was not acquired by Runner of type hosted even after multiple attempts"
+    if isinstance(annotations, list) and any(
+        isinstance(row, dict) and row.get("annotation_level") == "failure"
+        and row.get("message") == failure for row in annotations
+    ):
+        return prefix + "GitHub could not assign a hosted runner. No iOS steps ran."
+    return unknown
+
+
 def test_counts(job_id):
     """Return only the three counts printed by the workflow's inventory verifier."""
     result = subprocess.run(
@@ -229,6 +260,8 @@ def main(argv=None):
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
                         help="Show iOS job age or lifetime and available stage durations")
+    parser.add_argument("--runner-note", action="store_true",
+                        help="Check the newest iOS cancellation without steps for a runner assignment failure")
     parser.add_argument("--counts", action="store_true",
                         help="Read the newest verified successful iOS job log for test counts")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
@@ -244,6 +277,8 @@ def main(argv=None):
         print("Cannot verify iOS status. Check gh access, the Native CI run and expected head.",
               file=sys.stderr)
         return 2
+    if args.runner_note:
+        message += runner_note(jobs["jobs"])
     if args.counts and code == 0:
         # summarize_history has already verified every attempt and its newest verdict.
         latest = max((job for job in jobs["jobs"] if job["name"] == "iOS build and test"),
