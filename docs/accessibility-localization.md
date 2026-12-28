@@ -40,6 +40,14 @@ For web acceptance, use WCAG 2.2 AA as the proposed target. Check text contrast 
 
 Record the spoken label, value, focus destination and last reachable control for each step. A control fails if VoiceOver skips it, the tab bar covers its value or activating it opens another tab. Keep results from the [compact simulator procedure](development.md#ios-macos) separate from physical observations. The Release build must omit the sample paths. Repeat the four-tab and large-text checks above on that build.
 
+## Offline wellness choices at large text sizes
+
+Open the [Japanese S7 example](prototypes/wellness-purpose.html) at 320 CSS pixels. Double the text size. Check that all six scenario labels and four date labels are readable before selection, including the end of Android：どちらも未許可. Each group has a single tab stop. The checked radio and keyboard focus should both be visible.
+
+Choose iOS：一部の期間のみ and 11月2日. Open 歩数の利用目的 and show the synthetic steps. After reading 0歩, return to the date and press the right arrow. The previous result should disappear. Read again for 11月3日 and check 600歩. From the selected scenario press the down arrow. Focus should move to Android：どちらも未許可, the previous result should clear and the simulated grants should show なし. Pause and resume. Check focus on the selected scenario and confirm the date stayed on 11月3日.
+
+These browser checks cover the offline document only. Keep native VoiceOver and TalkBack observations separate.
+
 ## Evidence to collect
 
 The iOS and Android tab shells currently contain English labels. On Android, check that each decorative icon leaves the visible tab label as the only accessible name. With TalkBack on, navigate by headings to the current screen, read through the last row and return to the heading. Check the clinical status on Home, the pipeline notice on Health and the privacy placeholder on Settings. Repeat the route in landscape. In Release, check the Expenses placeholder instead of looking for Debug samples.

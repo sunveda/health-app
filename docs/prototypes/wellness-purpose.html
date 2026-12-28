@@ -12,9 +12,14 @@
   h1 { font-size: 1.75rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
   button { padding: 0.65rem 1rem; min-height: 2.75rem; font: inherit; font-weight: 600; color: white; background: #245c47; border: 0; border-radius: 0.4rem; cursor: pointer; }
-  select { width: 100%; padding: 0.5rem; font: inherit; margin-bottom: 1.25rem; }
+  fieldset { min-inline-size: 0; border: none; margin: 0 0 1.25rem; padding: 0; }
+  legend { padding: 0; margin-bottom: .4rem; font-weight: 700; max-width: 100%; }
+  label { display: flex; gap: .6rem; align-items: center; min-height: 2.75rem; padding: .35rem .5rem; border-radius: .45rem; cursor: pointer; }
+  label:has(:checked) { background: #e3f3e9; box-shadow: inset 0 0 0 2px #245c47; }
+  input { flex: none; accent-color: #245c47; width: 1.1rem; height: 1.1rem; margin: 0; }
+  main, dialog, label span { overflow-wrap: anywhere; }
   #result { margin-top: 1.25rem; border-top: 1px solid #b7c9bc; padding-top: 1rem; }
-  select:focus-visible, #result:focus-visible, button:focus-visible { outline: 3px solid #874800; outline-offset: 3px; }
+  label:has(:focus-visible), #result:focus-visible, button:focus-visible { outline: 3px solid #874800; outline-offset: 3px; }
   dialog { width: min(32rem, calc(100% - 2rem)); color: inherit; max-height: 90vh; }
   dialog::backdrop { background: rgb(13 38 29 / 55%); }
 </style>
@@ -26,27 +31,23 @@
     <button type="button" id="resume">見本を再開する</button>
   </div>
   <div id="exercise">
-  <label for="fixture">確認用のシナリオ</label>
-  <select id="fixture" autocomplete="off">
-    <optgroup label="iOS">
-      <option value="ios-empty">iOS：記録なし</option>
-      <option value="ios-withheld">iOS：読み取り共有なし</option>
-      <option value="ios-limited">iOS：一部の期間のみ</option>
-    </optgroup>
-    <optgroup label="Android">
-      <option value="android-none">Android：どちらも未許可</option>
-      <option value="android-steps">Android：歩数のみ許可</option>
-      <option value="android-both">Android：両方を許可</option>
-    </optgroup>
-  </select>
+  <fieldset id="fixture">
+    <legend>確認用のシナリオ</legend>
+    <label><input type="radio" name="fixture" value="ios-empty" autocomplete="off" checked><span>iOS：記録なし</span></label>
+    <label><input type="radio" name="fixture" value="ios-withheld" autocomplete="off"><span>iOS：読み取り共有なし</span></label>
+    <label><input type="radio" name="fixture" value="ios-limited" autocomplete="off"><span>iOS：一部の期間のみ</span></label>
+    <label><input type="radio" name="fixture" value="android-none" autocomplete="off"><span>Android：どちらも未許可</span></label>
+    <label><input type="radio" name="fixture" value="android-steps" autocomplete="off"><span>Android：歩数のみ許可</span></label>
+    <label><input type="radio" name="fixture" value="android-both" autocomplete="off"><span>Android：両方を許可</span></label>
+  </fieldset>
   <p id="current-grants" hidden></p>
-  <label for="period">対象期間（2026年11月）</label>
-  <select id="period" autocomplete="off">
-    <option value="all">11月1日〜3日</option>
-    <option value="1">11月1日</option>
-    <option value="2">11月2日</option>
-    <option value="3">11月3日</option>
-  </select>
+  <fieldset id="period">
+    <legend>対象期間（2026年11月）</legend>
+    <label><input type="radio" name="period" value="all" autocomplete="off" checked><span>11月1日〜3日</span></label>
+    <label><input type="radio" name="period" value="1" autocomplete="off"><span>11月1日</span></label>
+    <label><input type="radio" name="period" value="2" autocomplete="off"><span>11月2日</span></label>
+    <label><input type="radio" name="period" value="3" autocomplete="off"><span>11月3日</span></label>
+  </fieldset>
   <div class="actions">
     <button type="button" data-dialog="steps" aria-haspopup="dialog">歩数の利用目的</button>
     <button type="button" data-dialog="heart-rate" aria-haspopup="dialog">心拍数の利用目的</button>
@@ -96,6 +97,7 @@
     });
   }
   const fixture = document.getElementById('fixture');
+  const choice = group => group.querySelector('input:checked');
   const result = document.getElementById('result');
   const observations = document.getElementById('observations');
   const readActions = document.getElementById('read-actions');
@@ -136,12 +138,12 @@
     if (document.hidden || paused.hidden) return;
     paused.hidden = true;
     exercise.hidden = false;
-    fixture.focus();
+    choice(fixture).focus();
   });
 
   function showCurrentGrants() {
     const summary = document.getElementById('current-grants');
-    summary.hidden = !fixture.value.startsWith('android-');
+    summary.hidden = !choice(fixture).value.startsWith('android-');
     const granted = Object.keys(labels).filter(metric => grants.has(metric));
     summary.textContent = summary.hidden ? '' : '現在の読み取り許可（見本）：' + (granted.map(metric => labels[metric]).join('・') || 'なし');
   }
@@ -149,8 +151,8 @@
   function resetScenario() {
     hiddenSamples.clear();
     grants.clear();
-    if (fixture.value === 'android-steps' || fixture.value === 'android-both') grants.add('steps');
-    if (fixture.value === 'android-both') grants.add('heart-rate');
+    if (choice(fixture).value === 'android-steps' || choice(fixture).value === 'android-both') grants.add('steps');
+    if (choice(fixture).value === 'android-both') grants.add('heart-rate');
     showCurrentGrants();
     clearResult();
   }
@@ -199,11 +201,11 @@
   }
 
   function showRead(metric, { revokeDuringRead = false, retry = false } = {}) {
-    const android = fixture.value.startsWith('android-');
+    const android = choice(fixture).value.startsWith('android-');
     observations.replaceChildren();
     readActions.replaceChildren();
     document.getElementById('result-title').textContent = labels[metric] + '（架空の記録）';
-    document.getElementById('read-period').textContent = '対象期間：2026年' + period.selectedOptions[0].textContent;
+    document.getElementById('read-period').textContent = '対象期間：2026年' + choice(period).labels[0].textContent;
     if (android && !grants.has(metric)) {
       offerAccess(metric, labels[metric] + 'を読み取るには、この項目の読み取り権限が必要です。');
     } else if (android && revokeDuringRead) {
@@ -211,11 +213,11 @@
       showCurrentGrants();
       offerAccess(metric, '読み取り中に権限が変更されました。');
     } else {
-      const selected = samples[metric].filter(record => period.value === 'all' || record.day === Number(period.value));
-      if (retry && fixture.value === 'ios-limited') {
+      const selected = samples[metric].filter(record => choice(period).value === 'all' || record.day === Number(choice(period).value));
+      if (retry && choice(fixture).value === 'ios-limited') {
         for (const record of selected) hiddenSamples.delete(record);
       }
-      const available = android || fixture.value === 'ios-limited';
+      const available = android || choice(fixture).value === 'ios-limited';
       const rows = available ? selected.filter(record => !hiddenSamples.has(record)) : [];
       if (rows.length) {
         const list = document.createElement('ul');
@@ -249,8 +251,8 @@
     result.focus();
   }
 
-  fixture.selectedIndex = 0;
-  period.selectedIndex = 0;
+  fixture.querySelector('input').checked = true;
+  period.querySelector('input').checked = true;
   period.addEventListener('change', clearResult);
   resetScenario();
   fixture.addEventListener('change', resetScenario);

@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#178](https://github.com/sunveda/health-app/pull/178), the [S7 offline example](wellness-baseline.md#try-the-japanese-purpose-explanations) wraps every scenario and date at double text size. [S14](accessibility-localization.md) covers keyboard changes and focus on resume. Physical screen-reader checks remain pending.
+
 - After [#177](https://github.com/sunveda/health-app/pull/177), [iOS status](development.md#check-a-hosted-ios-run) can check the runner assignment failure observed on [#175 attempt 1](https://github.com/sunveda/health-app/actions/runs/52231738650/job/161521067750) with `--runner-note`. Other cancellation causes remain unverified.
 
 - After [#176](https://github.com/sunveda/health-app/pull/176), [iOS run status](development.md#check-a-hosted-ios-run) shows the age of each queued or active job and the lifetime of completed attempts with `--timings`. No extra API calls or native changes.
