@@ -1,0 +1,96 @@
+"""Read only the latest iOS job metadata for one Health App Native CI run."""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+
+
+GATES = {
+    "Generate Xcode project": "project generation",
+    "Prepare iOS simulator": "simulator preparation",
+    "Build iOS app and simulator test bundles": "build for testing",
+    "Run iOS simulator tests": "simulator tests",
+    "Verify simulator test results": "test inventory",
+    "Verify packaged iOS simulator metadata and expense samples": "simulator packaging",
+    "Verify iOS release metadata and exclude the debug catalog": "release packaging",
+}
+
+
+def read_jobs(run_id):
+    result = subprocess.run(
+        ["gh", "api", "--method", "GET", "--hostname", "github.com",
+         f"repos/sunveda/health-app/actions/runs/{run_id}/jobs?filter=latest&per_page=100"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20, check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def summarize(data, run_id, head=None):
+    """Return an exit status and a short report without runner names or log text."""
+    jobs = data["jobs"]
+    if not isinstance(jobs, list) or data["total_count"] != len(jobs):
+        raise ValueError("Incomplete job list")
+    job, = [j for j in jobs if j["name"] == "iOS build and test"]
+    if job["run_id"] != run_id or job["workflow_name"] != "Native CI":
+        raise ValueError("Unexpected run")
+    sha = job["head_sha"]
+    if not re.fullmatch("[a-f0-9]{40}", sha) or (head and sha != head):
+        raise ValueError("Unexpected commit")
+    job_id, attempt = job["id"], job["run_attempt"]
+    if any(type(value) is not int or value < 1 for value in (job_id, attempt)):
+        raise ValueError("Invalid job metadata")
+    runner = {
+        ("macos-15",): "macos-15",
+        ("macos-15-intel",): "macos-15-intel",
+    }.get(tuple(job["labels"]), "unrecognized runner label")
+    prefix = (f"https://github.com/sunveda/health-app/actions/runs/{run_id}/job/{job_id}\n"
+              f"Head {sha} · iOS attempt {attempt} · {runner}\n")
+    status = job["status"]
+    steps = job["steps"]
+    if not isinstance(steps, list):
+        raise ValueError("Invalid steps")
+    if status in ("queued", "waiting", "pending", "requested"):
+        return 3, prefix + "Waiting for the iOS job to start."
+    if status == "in_progress":
+        current = next((GATES.get(step["name"], "setup or cleanup") for step in steps
+                        if step["status"] == "in_progress"), "between steps")
+        return 3, prefix + f"In progress · {current}."
+    if status != "completed":
+        raise ValueError("Unexpected job status")
+    result = job["conclusion"]
+    if result != "success":
+        reason = result if result in ("failure", "cancelled", "timed_out", "skipped") else "incomplete"
+        failed = [GATES[s["name"]] for s in steps
+                  if s["name"] in GATES and s["conclusion"] in ("failure", "timed_out")]
+        detail = " · " + ", ".join(failed) if failed else ""
+        return 1, prefix + f"iOS {reason}{detail}."
+    # A completed build alone cannot establish simulator and package coverage.
+    for name, label in GATES.items():
+        matches = [s for s in steps if s["name"] == name]
+        if (len(matches) != 1 or matches[0]["status"] != "completed"
+                or matches[0]["conclusion"] != "success"):
+            return 2, prefix + f"Cannot verify {label}."
+    return 0, prefix + "Passed simulator tests, test inventory and both package checks."
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run_id", type=int)
+    parser.add_argument("--head", help="Expected full lowercase commit SHA")
+    args = parser.parse_args(argv)
+    if args.run_id <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
+        parser.error("Provide a positive run ID and a full commit SHA when pinning the head.")
+    try:
+        code, message = summarize(read_jobs(args.run_id), args.run_id, args.head)
+    except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
+        print("Cannot verify iOS status. Check gh access, the Native CI run and expected head.",
+              file=sys.stderr)
+        return 2
+    print(message)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

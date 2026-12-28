@@ -159,6 +159,17 @@ The contracts job fetches the history for the whitespace check. It compares the 
 
 The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It checks the SHA-256 of the official [XcodeGen 2.49.1 universal archive](https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1) before extraction and removes the temporary generator after use. This avoids a Homebrew source build on Intel. For upgrades, update the release version and the published digest for `xcodegen.zip` together and verify both runner architectures. The local verifier uses this installer only with `--pinned-generator`.
 
+### Check a hosted iOS run
+
+From a checkout with GitHub CLI access, use the run ID from the Native CI URL, for example `python3 scripts/ios_run_status.py 52214190234 --head 3b10123261b589c62e6591238e7a003ed3d6456e`. The optional full commit SHA prevents a result for an older head from passing. This read-only check reports the latest iOS job for that run, including its own attempt, requested runner label, phase and job link. It reads job metadata only. Open the linked job for individual test counts or failure logs.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | The iOS job and every required build, simulator, inventory and packaging step passed. |
+| 1 | The job finished unsuccessfully, was cancelled or was skipped. |
+| 2 | Access, the expected commit or the required steps could not be verified. |
+| 3 | The job is waiting or running. Check again later. |
+
 The first iOS attempt and all pushes to `main` use `macos-15` on Apple silicon. A pull request rerun requests `macos-15-intel` to use a different queue when the first runner is unavailable. Check the runner label in the job log when investigating a failure. Both run the same tests and build the unsigned iPhoneOS Release app. A local simulator result cannot replace a missing GitHub check.
 
 The simulator build and test steps share a scheme, destination and derived data directory. Allow up to 20 minutes for `build-for-testing` to compile the app and both test bundles. A build failure skips test execution and result verification. The `test-without-building` step has 60 minutes, including UI launches on slower Intel runners. If execution fails, inspect the simulator result summary for the failing cases. An interrupted run may leave an incomplete result bundle. Both steps must pass before package checks.
