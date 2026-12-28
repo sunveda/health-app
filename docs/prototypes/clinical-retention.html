@@ -12,6 +12,7 @@
   .record { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap: .25rem; margin: .5rem 0; }
   h2 { font-size: 1.2rem; }
   section { border-top: 1px solid #b7c9bc; margin-top: 1rem; }
+  select { font: inherit; min-height: 2.75rem; border: 1px solid #578277; padding: .4rem; background: white; color: inherit; }
   button { font: inherit; min-height: 2.75rem; max-width: 100%; margin: .25rem 0; padding: .4rem .7rem; color: #174a3e; border: 1px solid #578277; background: #f8fcfa; border-radius: .5rem; overflow-wrap: anywhere; }
   button:enabled { cursor: pointer; }
   button:disabled { border-color: #d9e1df; color: #66716f; background: #eff3f2; }
@@ -23,6 +24,19 @@
 <main>
   <p class="sample">オフラインの見本</p>
   <h1>文書の保存期限と復元</h1>
+  <p class="record"><label for="actor">見本の利用者</label>
+    <select id="actor" autocomplete="off">
+      <option value="owner">本人</option>
+      <option value="out">サインアウト</option>
+      <option value="other">別の利用者</option>
+    </select>
+  </p>
+  <p class="sample">利用者を切り替えると、前の閲覧許可は無効になります。実際のログインは行いません。</p>
+  <div id="outside" hidden>
+    <button id="old-access">前の閲覧許可を試す</button>
+    <p role="status" id="outside-result"></p>
+  </div>
+  <div id="owner-view">
   <p>文書 A の期限切れや削除のあとに、古いバックアップを復元してみましょう。すべて架空の文書です。再読み込みで最初に戻ります。</p>
   <section aria-labelledby="documents">
     <h2 id="documents">現在の文書</h2>
@@ -56,6 +70,7 @@
     <button id="interrupt">削除の中断を試す</button>
     <button id="finish">削除処理を完了する</button>
   </section>
+  </div>
 </main>
 <script>
   const backup = new Map([['A', 'quarantined'], ['B', 'ready']]);
@@ -66,6 +81,7 @@
   // The previous read permission belongs to one version of the in-memory exercise.
   // Restoring a backup never rewinds this counter.
   let generation = 0;
+  let session = 0;
   let previousRead = null;
   let heldScan = null;
   let submittedReview = null;
@@ -73,6 +89,36 @@
   let rejected = false;
   const byId = id => document.getElementById(id);
   const labels = { quarantined: '隔離中', ready: '閲覧可能', pending: '削除処理中', failed: '削除の再試行待ち', removed: '削除済み' };
+
+  const actor = byId('actor');
+  actor.value = 'owner';
+  const ownerView = byId('owner-view');
+  const permission = () => ({ session, generation });
+  function valid(grant) {
+    return actor.value === 'owner' && grant?.session === session &&
+      grant.generation === generation && active.get('A') === 'ready' && !removals.has('A');
+  }
+  actor.onchange = () => {
+    session++;
+    opened = null;
+    byId('outside-result').textContent = '';
+    byId('outside').hidden = actor.value === 'owner';
+    if (actor.value === 'owner') {
+      byId('outside').after(ownerView);
+      render('閲覧する文書を選んでください。');
+    } else {
+      // Detach the entire owner panel, including controls, receipts and live regions.
+      ownerView.querySelector('#contents').textContent = '';
+      ownerView.querySelector('#result').textContent = '';
+      ownerView.remove();
+    }
+  };
+  ownerView.addEventListener('click', event => {
+    if (actor.value !== 'owner') event.stopImmediatePropagation();
+  }, true);
+  byId('old-access').onclick = () => {
+    if (!valid(previousRead)) byId('outside-result').textContent = '以前の閲覧許可は使えません。';
+  };
 
   function render(message) {
     for (const id of backup.keys()) {
@@ -105,33 +151,33 @@
   for (const id of backup.keys()) {
     byId('open-' + id.toLowerCase()).onclick = () => {
       if (active.get(id) !== 'ready') return;
-      if (id === 'A') previousRead = generation;
+      if (id === 'A') previousRead = permission();
       opened = id;
       render('文書 ' + id + ' を開きました。');
     };
   }
   byId('replay').onclick = () => {
-    if (previousRead !== generation || removals.has('A') || active.get('A') !== 'ready') {
+    if (!valid(previousRead)) {
       render('以前の閲覧許可は使えません。');
       return;
     }
     opened = 'A';
     render('以前の閲覧許可で文書 A を開きました。');
   };
-  function confirmReview(version, loseReply) {
-    if (version !== generation || active.get('A') !== 'ready') {
+  function confirmReview(grant, loseReply) {
+    if (!valid(grant)) {
       render('以前の確認はこの文書には使えません。');
       return;
     }
     // Record one confirmation for this revision even if the first reply is lost.
-    submittedReview = version;
+    submittedReview = grant;
     reviewed = true;
     render(loseReply ? '応答が届きませんでした。前の確認を再試行してください。'
       : '文書 A の確認を記録しました。');
     byId('retry-review').focus();
   }
-  byId('confirm').onclick = () => confirmReview(generation, false);
-  byId('lose-reply').onclick = () => confirmReview(generation, true);
+  byId('confirm').onclick = () => confirmReview(permission(), false);
+  byId('lose-reply').onclick = () => confirmReview(permission(), true);
   byId('retry-review').onclick = () => confirmReview(submittedReview, false);
   function deliverScan(version, outcome) {
     if (version !== generation) {

@@ -154,6 +154,14 @@ In the offline retention exercise, complete the scan and open A. Choose **確認
 
 Restore the old backup, scan A again and open it. Retrying the previous confirmation must leave the new revision unreviewed. Choose **文書 A の内容を確認した** to review this revision explicitly. Delete A or let it expire. A retry during cleanup or after restoring the backup must fail without reopening A. Only a generation marker survives for the retry demonstration. The exercise uses no document data or service.
 
+#### Switch sessions during review
+
+Open the [offline retention exercise](prototypes/clinical-retention.html), finish A’s scan, open A and simulate losing its confirmation reply. Under **見本の利用者**, choose **サインアウト**, then **別の利用者**. Neither view shows document names, statuses, confirmation history, cleanup controls or previously displayed contents. **前の閲覧許可を試す** gives the same refusal whether or not the owner had opened anything.
+
+Return to **本人**. No document reopens. The sample service remembers one confirmation. Trying the previous read permission or retrying the old confirmation must fail even though this is the same person and revision. A fresh open works while the document remains available. Repeat after deletion during cleanup. Changing accounts must leave removal pending. Session changes have no effect on the simulated scanner’s revision check.
+
+The selector is a fictional actor switch. The page stores no credentials and performs no sign-in. The markers only exercise the access rules in the [Python fixture](../packages/domain/test_clinical_exercise.py).
+
 #### Try a previous read permission
 
 After opening A, open B and choose **前の閲覧許可で文書 A を開く**. The earlier permission still works. Restore the older backup and complete the scan again. Open B and retry the same permission. It must leave B on screen even though the regular button can open A again.

@@ -335,3 +335,83 @@ for (const outcome of ["拒否", "エラー"]) {
 		expect(traffic).toEqual([]);
 	});
 }
+
+for (const start of ["unopened", "reviewed", "deleting"] as const) {
+	test(`changing users clears the owner panel and invalidates old grants from ${start}`, async ({
+		context,
+		page,
+	}) => {
+		await context.setOffline(true);
+		await page.setViewportSize({ width: 320, height: 720 });
+		const traffic: string[] = [];
+		page.on("request", (r) => {
+			if (/^https?:/.test(r.url())) traffic.push(r.url());
+		});
+		await page.goto(prototype);
+		await page.addStyleTag({ content: "html {font-size:200% !important}" });
+		const actor = page.getByRole("combobox", { name: "見本の利用者" });
+		const control = (name: string) =>
+			page.getByRole("button", { name, exact: true });
+		const open = control("文書 A を開く");
+		const status = page.getByRole("status");
+		if (start === "unopened") {
+			await control("文書 A の検査結果を保留する").click();
+		} else {
+			await control("文書 A の検査成功を通知する").click();
+			await open.click();
+			await control("確認の応答が届かない状態を試す").click();
+			await expect(page.locator("#contents")).toBeVisible();
+			if (start === "deleting") {
+				await control("文書 A を削除する").click();
+				await control("削除の中断を試す").click();
+			}
+		}
+		const staleDelete = await control("文書 A を削除する").elementHandle();
+		for (const who of ["out", "other"]) {
+			await actor.selectOption(who);
+			await expect(page.locator("#owner-view")).toHaveCount(0);
+			await expect(page.locator("body")).not.toContainText(
+				/文書 [AB]|見本内容|削除の再試行待ち|確認記録/,
+			);
+			await expect(status).toBeEmpty();
+			await staleDelete.evaluate((el) => (el as HTMLButtonElement).click());
+			await control("前の閲覧許可を試す").click();
+			await expect(status).toHaveText("以前の閲覧許可は使えません。");
+			await expect(page.getByRole("button")).toHaveCount(1);
+		}
+		await actor.selectOption("owner");
+		await expect(page.locator("#contents")).toBeEmpty();
+		await expect(page.locator("#contents")).toBeHidden();
+		await expect(control("文書 A の内容を確認した")).toBeDisabled();
+		const old = control("前の閲覧許可で文書 A を開く");
+		if (start === "unopened") {
+			await expect(old).toBeDisabled();
+			await control("保留した検査結果を届ける").click();
+		} else {
+			await old.click();
+			await expect(status).toHaveText("以前の閲覧許可は使えません。");
+			await control("前の確認を再試行する").click();
+			await expect(status).toHaveText("以前の確認はこの文書には使えません。");
+			await expect(page.locator("#contents")).toBeEmpty();
+		}
+		await expect(page.locator("#review-count")).toHaveText(
+			start === "reviewed" ? "1" : "0",
+		);
+		if (start === "deleting") {
+			await expect(open).toBeDisabled();
+			await expect(control("削除を再試行する")).toBeEnabled();
+		} else {
+			await open.click();
+			await expect(page.locator("#contents")).toHaveText("文書 A の見本内容");
+			await actor.selectOption("other");
+			await expect(page.locator("#contents")).toHaveCount(0);
+			await actor.selectOption("owner");
+			await old.click();
+			await expect(status).toHaveText("以前の閲覧許可は使えません。");
+		}
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBeLessThanOrEqual(320);
+		expect(traffic).toEqual([]);
+	});
+}
