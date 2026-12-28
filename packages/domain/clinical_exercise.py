@@ -129,6 +129,15 @@ class ClinicalExercise:
             self.confirmations += 1
         return True
 
+    def discard_unfinished(self, ref):
+        # The owner can discard the partial copy after the upload permission
+        # lapses. A lost reply may already have left the document in quarantine.
+        if self.status(ref) != "transferring" or not self.document.object_present:
+            return False
+        if self.grant and self.tick < self.grant.expires:
+            return False
+        return self.delete(ref)
+
     def delete(self, ref):
         if self.status(ref) is None:
             return False

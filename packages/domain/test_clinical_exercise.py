@@ -34,6 +34,37 @@ class ClinicalAcceptance(unittest.TestCase):
         self.assertIsNone(dummy.select(DOC, 0))
         self.assertIsNone(dummy.document)
 
+    def test_discarding_unfinished_data_requires_the_owner_and_a_lapsed_grant(self):
+        for expiry in (True, False):
+            exercise, grant = transfer()
+            self.assertFalse(exercise.discard_unfinished(DOC))
+            if expiry:
+                exercise.tick = grant.expires
+            else:
+                for account in (None, OTHER):
+                    exercise.switch_account(account)
+                    self.assertFalse(exercise.discard_unfinished(DOC))
+                exercise.switch_account(OWNER)
+            self.assertFalse(exercise.discard_unfinished(OTHER_REVISION))
+            self.assertTrue(exercise.discard_unfinished(DOC))
+            exercise.cleanup(store_available=False)
+            self.assertEqual(exercise.status(DOC), "deleting")
+            self.assertTrue(exercise.document.object_present)
+            self.assertIsNone(exercise.finalize(grant))
+            self.assertFalse(exercise.receive(grant, 8))
+            exercise.cleanup()
+            self.assertEqual(exercise.status(DOC), "removed")
+            self.assertFalse(exercise.discard_unfinished(DOC))
+            self.assertEqual(exercise.quarantine_writes, 0)
+
+    def test_discarding_unfinished_data_cannot_erase_a_finalized_transfer(self):
+        for size, stage in [(8, "quarantined"), (7, "rejected")]:
+            exercise, grant = transfer(size=size)
+            self.assertEqual(exercise.finalize(grant), stage)
+            exercise.tick = grant.expires
+            self.assertFalse(exercise.discard_unfinished(DOC))
+            self.assertEqual(exercise.status(DOC), stage)
+
     def test_interrupted_transfer_retries_once_and_expiry_cannot_be_extended(self):
         exercise, grant = transfer()
         self.assertEqual(exercise.finalize(grant), "quarantined")  # Simulated lost response.
