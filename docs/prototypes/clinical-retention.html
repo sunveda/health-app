@@ -35,6 +35,9 @@
   <section aria-labelledby="events">
     <h2 id="events">見本で試す操作</h2>
     <button id="scan">文書 A の検査成功を通知する</button>
+    <p>検査結果を保留したまま復元すると、復元前の結果では文書 A を開けません。復元後に新しい検査が必要です。</p>
+    <button id="hold-scan">文書 A の検査結果を保留する</button>
+    <button id="deliver-scan">保留した検査結果を届ける</button>
     <button id="expire">文書 A の保存期限を過ぎる</button>
     <button id="delete">文書 A を削除する</button>
     <button id="restore">期限前のバックアップを復元する</button>
@@ -52,6 +55,7 @@
   // Restoring a backup never rewinds this counter.
   let generation = 0;
   let previousRead = null;
+  let heldScan = null;
   const byId = id => document.getElementById(id);
   const labels = { quarantined: '隔離中', ready: '閲覧可能', pending: '削除処理中', failed: '削除の再試行待ち', removed: '削除済み' };
 
@@ -67,6 +71,8 @@
     byId('expire').disabled = removals.has('A');
     byId('delete').disabled = removals.has('A');
     byId('replay').disabled = previousRead === null;
+    byId('hold-scan').disabled = active.get('A') !== 'quarantined';
+    byId('deliver-scan').disabled = heldScan === null;
     const cleanup = removals.get('A');
     byId('interrupt').disabled = cleanup !== 'pending';
     byId('finish').disabled = cleanup !== 'pending' && cleanup !== 'failed';
@@ -90,14 +96,25 @@
     opened = 'A';
     render('以前の閲覧許可で文書 A を開きました。');
   };
-  byId('scan').onclick = () => {
+  function deliverScan(version) {
+    if (version !== generation) {
+      render('以前の文書に対する検査結果は使えません。');
+      return;
+    }
     if (active.get('A') !== 'quarantined') {
       render('検査通知による変更はありません。');
       return;
     }
     active.set('A', 'ready');
     render('文書 A の検査が完了しました。');
+  }
+  byId('scan').onclick = () => deliverScan(generation);
+  byId('hold-scan').onclick = () => {
+    if (active.get('A') !== 'quarantined') return;
+    heldScan = generation;
+    render('文書 A の検査結果を保留しました。');
   };
+  byId('deliver-scan').onclick = () => deliverScan(heldScan);
   function startRemoval(reason) {
     generation++;
     removals.set('A', 'pending');
