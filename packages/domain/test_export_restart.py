@@ -314,6 +314,30 @@ class ExportRestartTests(unittest.TestCase):
                     self.assertIn("SYNTH-RECEIPT-2", run("a\ns\nq\n"))
                     self.assertEqual(counts(), (2, 1))
 
+    def test_pending_hint_requires_the_same_review_and_never_contacts_the_destination(self):
+        with tempfile.TemporaryDirectory() as directory, open_exercise(Path(directory)) as flow:
+            original = flow.binding
+            self.assertEqual(flow.confirm(self.review(flow), "timeout_before_commit"), "unknown")
+            with patch.object(flow.destination, "lookup", side_effect=AssertionError):
+                flow.change(destination="SYNTH-DEST-B")
+                preview = flow.open_preview()
+                self.assertIsNone(flow.pending_desk(preview))
+                self.assertTrue(flow.acknowledge(preview))
+                self.assertEqual(flow.pending_desk(preview), "A")
+                for change in (dict(subject="SYNTH-USER-B"), dict(revision=2), dict(rules="other"),
+                               dict(case="SYNTH-CASE-ineligible-does-not-block")):
+                    flow.change(subject=OWNER, revision=original.revision, rules=original.rules)
+                    flow.change(**change)
+                    current = flow.open_preview()
+                    self.assertTrue(flow.acknowledge(current))
+                    self.assertIsNone(flow.pending_desk(preview))
+                    self.assertIsNone(flow.pending_desk(current))
+                self.assertEqual(flow.destination.calls, 1)
+            flow.change(destination=original.destination, rules=original.rules, case=original.case)
+            current = self.review(flow)
+            self.assertEqual(flow.resolve(current), "retry_allowed")
+            self.assertIsNone(flow.pending_desk(current))
+
     def test_terminal_desk_switch_requires_original_lookup(self):
         program = [sys.executable, str(Path(__file__).with_name("fixtures.py"))]
         with tempfile.TemporaryDirectory() as directory:
@@ -324,11 +348,17 @@ class ExportRestartTests(unittest.TestCase):
             lost = run("a\nl\n", "--desk", "B")
             self.assertIn("架空の送信先 B", lost)
             self.assertIn("送信結果は未確認", lost)
-            blocked = run("a\ns\n")
+            self.assertNotIn("--desk B", run("q\n"))
+            blocked = run("a\n")
+            self.assertIn("--desk B", blocked)
+            self.assertNotIn("s 送信を確認", blocked)
             self.assertIn("架空の送信先 A", blocked)
             self.assertIn("元の内容で送信結果を照会", blocked)
             self.assertNotIn("SYNTH-RECEIPT", blocked)
-            self.assertIn("SYNTH-RECEIPT-1", run("a\nr\nq\n", "--desk", "B"))
+            resumed = run("a\nr\nq\n", "--desk", "B")
+            self.assertIn("送信先 B の結果が未確認です。r で照会", resumed)
+            self.assertIn("SYNTH-RECEIPT-1", resumed)
+            self.assertNotIn("--desk B", run("a\nq\n"))
             with open_exercise(Path(directory)) as flow:
                 self.assertEqual(flow.destination.calls, 1)
             for args in (["--desk", "A"], ["--rehearse-recovery", directory, "--desk", "external"]):

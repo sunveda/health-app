@@ -112,6 +112,16 @@ class ReviewExercise:
         self.acknowledged = preview_case(case)["calculationStatus"] == "ready_for_export"
         return self.acknowledged
 
+    def pending_desk(self, preview):
+        """Read only the two fictional destinations for these exact reviewed details."""
+        if preview is not self.active_preview or not self.acknowledged:
+            return None
+        keys = {replace(self.binding, destination=f"SYNTH-DEST-{desk}").key(): desk for desk in ("A", "B")}
+        rows = self.journal.execute(
+            "SELECT binding FROM attempts WHERE receipt IS NULL AND binding IN (?, ?)", tuple(keys)
+        ).fetchall()
+        return keys[rows[0][0]] if len(rows) == 1 else None
+
     def _attempt(self):
         return self.journal.execute(
             "SELECT id, receipt FROM attempts WHERE binding = ?", (self.binding.key(),)
@@ -245,6 +255,12 @@ def rehearse_recovery(directory, case_id, desk="A"):
             return
         if not flow.acknowledge(preview):
             return
+        pending = flow.pending_desk(preview)
+        if pending and pending != desk:
+            print(f"未確認の送信先は {pending} です。--desk {pending} で再開し、元の内容で送信結果を照会してください。")
+            return
+        if pending:
+            print(f"送信先 {pending} の結果が未確認です。r で照会してください。")
         print("q で終了し、同じディレクトリで再開できます。")
         while True:
             command = input(
