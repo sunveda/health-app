@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#164](https://github.com/sunveda/health-app/pull/164), the [S8 transfer exercise](clinical-baseline.md#switch-sessions-during-a-transfer) retires a fictional upload permission when the session changes, including after a lost reply. No picker, identity integration or upload service is enabled.
+
 - After [#163](https://github.com/sunveda/health-app/pull/163), [check a hosted iOS run](development.md#check-a-hosted-ios-run) by run ID and optional expected commit. [#161 on Intel](https://github.com/sunveda/health-app/actions/runs/52211916009/job/161463545181) and [#162 on Apple silicon](https://github.com/sunveda/health-app/actions/runs/52214190234/job/161464977700) each passed 18 unit tests, 14 UI tests and both package checks. This helper reads metadata only.
 
 - After [#162](https://github.com/sunveda/health-app/pull/162), the [offline session exercise](clinical-baseline.md#switch-sessions-during-review) covers sign-out and a second fictional user during review. [#159 iOS](https://github.com/sunveda/health-app/actions/runs/52209126014/job/161454896974) passed 32 tests and both package checks. [#162 Android](https://github.com/sunveda/health-app/actions/runs/52214190234/job/161464977543) passed all 30 cases, APK and App Bundle checks.

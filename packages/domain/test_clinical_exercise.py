@@ -94,6 +94,28 @@ class ClinicalAcceptance(unittest.TestCase):
         self.assertEqual(exercise.confirmations, 1)
         self.assertEqual(exercise.status(DOC), "reviewed")
 
+    def test_transfer_permission_does_not_return_with_the_owner(self):
+        for account in (None, OTHER, OWNER):
+            for stage in ("selected", "received", "quarantined", "rejected"):
+                with self.subTest(account=account, stage=stage):
+                    exercise = ClinicalExercise(configured=True)
+                    exercise.switch_account(OWNER)
+                    grant = exercise.select(DOC, declared_size=8)
+                    if stage != "selected":
+                        self.assertTrue(exercise.receive(grant, 7 if stage == "rejected" else 8))
+                    if stage in ("quarantined", "rejected"):
+                        self.assertEqual(exercise.finalize(grant), stage)
+                    for current in (account, OWNER):
+                        exercise.switch_account(current)
+                        self.assertFalse(exercise.receive(grant, 8))
+                        self.assertIsNone(exercise.finalize(grant))
+                        if current != OWNER:
+                            self.assertIsNone(exercise.status(DOC))
+                    self.assertEqual(exercise.quarantine_writes, int(stage == "quarantined"))
+                    if stage == "rejected":
+                        exercise.cleanup()
+                        self.assertFalse(exercise.document.object_present)
+
     def test_session_change_revokes_the_open_review(self):
         exercise, grant = transfer()
         exercise.finalize(grant)

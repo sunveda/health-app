@@ -53,6 +53,9 @@ class ClinicalExercise:
         self.confirmations = 0
 
     def switch_account(self, account):
+        # A new session cannot resume the previous session's transfer or
+        # recover a finalization reply, even if the owner signs in again.
+        self.grant = None
         self._read_handle = None
         self.session += 1
         self.account = account
