@@ -31,6 +31,7 @@ REQUIRED = {
     "features.ExpenseSampleScreenTest#yearFilterSurvivesReturningFromASampleAndCanShowAllYearsAgain",
     "features.WellnessSampleScreenTest#readAccessChangesFromTheHealthTab",
     "features.WellnessSampleScreenTest#scenarioShowsCurrentGrantsAfterReturningAndResetsWhenReopened",
+    "features.WellnessSampleScreenTest#restoringInterruptedStepsNeedsAnotherReadAndKeepsTheSelectedDay",
     "features.WellnessSampleScreenTest#changingTheDayShowsOnlyThatDaysRecordsAndPreservesMetricAccess",
     "features.WellnessSampleTest#missingAccessAndInterruptedReadRequireAnExplicitReadAfterGrant",
     "features.WellnessSampleTest#startingWithoutAccessAllowsEitherMetricToBeGrantedIndependently",
