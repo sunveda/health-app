@@ -213,6 +213,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
     step: "review",
   });
   const dialog = useRef<HTMLDialogElement>(null);
+  const previewTitle = useRef<HTMLHeadingElement>(null);
   const acknowledgement = useRef<HTMLInputElement>(null);
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const titleId = useId();
@@ -230,8 +231,13 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
   const ready = preview.calculationStatus === "ready_for_export";
   const provisional = preview.calculationStatus === "review_required";
   useEffect(() => {
-    if (state.step === "preview" && dialog.current && !dialog.current.open)
-      dialog.current.showModal();
+    const node = dialog.current;
+    if (state.step !== "preview" || !node || node.open) return;
+    node.showModal();
+    // The close button is the only tab stop. Its default focus can scroll
+    // the entire review out of sight, especially at large text sizes.
+    previewTitle.current?.focus({ preventScroll: true });
+    node.scrollTop = 0;
   }, [state.step]);
   useEffect(() => {
     if (!state.editor && editTrigger.current) {
@@ -472,7 +478,9 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
           closePreview();
         }}
       >
-        <h2 id={titleId}>出力プレビュー（見本）</h2>
+        <h2 id={titleId} ref={previewTitle} tabIndex={-1}>
+          出力プレビュー（見本）
+        </h2>
         {state.step === "preview" && (
           <>
             <p>

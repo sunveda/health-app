@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { navigationKey } from "./navigation-key";
 
 test("recalculates an edited case and requires a fresh acknowledgement for each preview", async ({
   page,
@@ -487,4 +488,48 @@ test("changing the year clears acknowledgement even when the two totals match", 
   await expect(ids).toHaveText(["SYNTH-LINE-012", "SYNTH-LINE-013"]);
   await expect(summary).toContainText("12,000");
   await expect(open).toBeDisabled();
+});
+
+test("a large-text preview opens at its heading and keeps the reviewed lines after rotation", async ({
+  page,
+}) => {
+  const tab = await navigationKey(page);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.goto("/expenses");
+  await page
+    .getByRole("combobox", { name: "対象年", exact: true })
+    .selectOption("2025");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  const open = page.getByRole("button", { name: "出力プレビューを表示" });
+  const dialog = page.getByRole("dialog", { name: "出力プレビュー（見本）" });
+  const title = dialog.getByRole("heading");
+  const close = dialog.getByRole("button", { name: "プレビューを閉じる" });
+  for (const viewport of [
+    { width: 480, height: 320 },
+    { width: 320, height: 480 },
+  ]) {
+    await ack.check();
+    await open.click();
+    await expect(title).toBeInViewport();
+    await expect(title).toBeFocused();
+    await page.setViewportSize(viewport);
+    await expect(dialog.getByRole("listitem")).toHaveText([
+      "SYNTH-LINE-012　￥4,000",
+      "SYNTH-LINE-013　￥8,000",
+    ]);
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.keyboard.press(tab);
+    await expect(close).toBeFocused();
+    await expect(close).toBeInViewport();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(ack).toBeFocused();
+    await expect(ack).not.toBeChecked();
+    await expect(open).toBeDisabled();
+  }
 });

@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#147](https://github.com/sunveda/health-app/pull/147), the [web expense preview](expense-preview.md#web-walkthrough) opens at the heading. Chromium and WebKit previously opened at the bottom with large text. Browser resizing is separate from the outstanding native Duo checks.
+
 - After [#146](https://github.com/sunveda/health-app/pull/146), the [Native CI contracts job](development.md#3-ci-jobs) checks committed whitespace across each PR or push. The previous check compared a clean checkout with its index and missed committed errors.
 
 - After [#145](https://github.com/sunveda/health-app/pull/145), native release checks also look for [debug wellness labels](development.md#debug-wellness-walkthrough) in the iOS app, APK and App Bundle. Signed package and physical device checks remain open. The [#145 iOS retry](https://github.com/sunveda/health-app/actions/runs/52188505432/job/161388041657) followed an Apple silicon queue cancellation.
