@@ -223,6 +223,86 @@ for (const scenario of ["accepted", "missing"]) {
 	});
 }
 
+test("equal totals in different years require independent review and match the two-line sample", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 740 });
+	await page.evaluate(() => {
+		document.documentElement.style.fontSize = "200%";
+	});
+	const year = page.getByRole("radio", { name: "2025年分" });
+	const original = page.getByRole("radio", { name: "2024年分" });
+	await button(page, "内容を確認しました").click();
+	const stale = await button(page, "送信を試す").elementHandle();
+	await original.press("ArrowDown");
+	await expect(year).toBeFocused();
+	await expect(year).toBeChecked();
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	const sample = samples.cases.find(
+		(row: { caseId: string }) =>
+			row.caseId === "SYNTH-CASE-prescription-and-dental",
+	);
+	expect(sample.calculationStatus).toBe("ready_for_export");
+	expect(sample.lines).toHaveLength(2);
+	const article = page.getByRole("article");
+	await expect(article).toHaveAccessibleName(
+		sample.taxYear + "年分 " + sample.titleJa,
+	);
+	await expect(article.getByText(/SYNTH-LINE-001/)).toBeHidden();
+	const details = article.locator("#prescription");
+	await expect(details).toBeVisible();
+	for (const [index, line] of sample.lines.entries()) {
+		await expect(details.locator("p").nth(index)).toContainText(line.lineId);
+		await expect(details.locator("dl").nth(index).locator("dd")).toHaveText(
+			[line.amountJpy, line.reimbursedJpy, line.eligibleAmountJpy].map(
+				(n) => n.toLocaleString("ja-JP") + "円",
+			),
+		);
+	}
+	await expect(page.locator("#total")).toContainText(
+		sample.eligibleAmountJpy.toLocaleString("ja-JP") + "円",
+	);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	await year.press("ArrowUp");
+	await stale?.evaluate((el) => (el as HTMLButtonElement).click());
+	await expect(original).toBeChecked();
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await expect(page.locator("#counts")).toHaveText("送信操作 0回　照会 0回");
+});
+test("a pending receipt keeps its year through pause, lookup and a newly reviewed retry", async ({
+	page,
+}) => {
+	await page.locator('input[value="missing"]').check();
+	const year = page.getByRole("radio", { name: "2025年分" });
+	const original = page.getByRole("radio", { name: "2024年分" });
+	await year.check();
+	await send(page);
+	await expect(original).toBeDisabled();
+	await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+	await button(page, "見本を再開する").click();
+	await expect(year).toBeChecked();
+	await expect(year).toBeDisabled();
+	await expect(panel(page)).toHaveAccessibleDescription(/2025年分/);
+	await button(page, "受付状況を照会").click();
+	await button(page, "もう一度照会").click();
+	await expect(year).toBeDisabled();
+	await button(page, "明細に戻る").click();
+	await original.check();
+	await send(page);
+	await expect(panel(page)).toHaveAccessibleDescription(/2024年分.*DEMO-001/);
+	await page.locator("#history summary").click();
+	await expect(page.getByRole("listitem")).toHaveText([
+		/^2025年分/,
+		/^2025年分/,
+		/^2025年分/,
+		/^2024年分/,
+	]);
+	await button(page, "見本をリセット").click();
+	await expect(original).toBeChecked();
+	await expect(year).toBeEnabled();
+});
 test("changing the practice desk invalidates the original confirmation even after switching back", async ({
 	page,
 }) => {
@@ -310,7 +390,7 @@ for (const scenario of ["accepted", "missing", "rejected"]) {
 			await send(page);
 			await summary.press("Enter");
 			const expected = [
-				"送信 1回目 窓口 B" +
+				"2024年分 送信 1回目 窓口 B" +
 					(scenario === "rejected"
 						? "受け付けられませんでした"
 						: "受付状況は不明です"),
@@ -318,7 +398,7 @@ for (const scenario of ["accepted", "missing", "rejected"]) {
 			await expect(events).toHaveText(expected);
 			if (scenario !== "rejected") {
 				await button(page, "受付状況を照会").click();
-				expected.push("照会 1回目 窓口 B照会できませんでした");
+				expected.push("2024年分 照会 1回目 窓口 B照会できませんでした");
 				await expect(events).toHaveText(expected);
 				await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
 				await expect(summary).toBeHidden();
@@ -328,7 +408,7 @@ for (const scenario of ["accepted", "missing", "rejected"]) {
 				await expect(events).toHaveText(expected);
 				await button(page, "もう一度照会").click();
 				expected.push(
-					"照会 2回目 窓口 B" +
+					"2024年分 照会 2回目 窓口 B" +
 						(scenario === "accepted" ? "受付済みです" : "受付記録はありません"),
 				);
 			}
@@ -337,7 +417,7 @@ for (const scenario of ["accepted", "missing", "rejected"]) {
 				await page.getByRole("radio", { name: "テスト用の受付窓口 A" }).check();
 				await expect(events).toHaveText(expected);
 				await send(page);
-				expected.push("送信 2回目 窓口 A受付済みです");
+				expected.push("2024年分 送信 2回目 窓口 A受付済みです");
 			}
 			await expect(events).toHaveText(expected);
 			await expect(page.locator("#history")).not.toContainText(
