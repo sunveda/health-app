@@ -29,6 +29,9 @@ class AndroidReports(unittest.TestCase):
 
     def test_counts_passes_without_echoing_test_output(self):
         self.assertEqual(len(REQUIRED), 29)
+        properties = ET.SubElement(self.suite, "properties")
+        ET.SubElement(properties, "property", name="example", value="fixture")
+        ET.SubElement(self.suite[0], "system-err").text = "private fixture"
         ET.SubElement(self.suite, "system-out").text = "private fixture"
         ET.SubElement(self.suite, "testcase", classname=self.suite.get("name"), name="additional")
         self.suite.set("tests", str(len(self.suite.findall("testcase"))))
@@ -57,6 +60,26 @@ class AndroidReports(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(self.directory)
             self.suite[0].remove(child)
+
+    def test_rejects_unreported_results_even_in_output_or_properties(self):
+        for parent, xml in (
+            (self.suite, "<failure/>"),
+            (self.suite, "<error/>"),
+            (self.suite, "<testsuite><testcase/></testsuite>"),
+            (self.suite, "<properties><property><failure/></property></properties>"),
+            (self.suite, "<system-out><testcase/></system-out>"),
+            (self.suite[0], "<system-err><skipped/></system-err>"),
+        ):
+            with self.subTest(xml=xml):
+                node = ET.fromstring(xml)
+                node.text = "private fixture"
+                parent.append(node)
+                self.save(self.suite)
+                errors = StringIO()
+                with redirect_stderr(errors):
+                    self.assertEqual(main(self.directory), 1)
+                self.assertNotIn("private", errors.getvalue())
+                parent.remove(node)
 
     def test_rejects_missing_totals_and_conflicting_counts(self):
         for key in ("skipped", "errors", "failures", "tests"):
