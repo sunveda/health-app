@@ -169,6 +169,21 @@ def gate_timings(steps, now, running):
     return "".join(lines)
 
 
+def active_step(steps):
+    return next((GATES.get(step["name"], "setup or cleanup") for step in steps
+                 if step["status"] == "in_progress"), "between steps")
+
+
+def pending_stage(jobs, attempt):
+    """Only called after verifying this PR's current pending attempt."""
+    for job in jobs:
+        if job["name"] == "iOS build and test" and job["run_attempt"] == attempt:
+            if job["status"] in WAITING:
+                return "waiting for iOS to start"
+            return active_step(job["steps"])
+    return "waiting for shared contracts"
+
+
 def summarize(data, run_id, head=None, *, timing_at=None):
     """Return an exit status and a short report without runner names or log text."""
     jobs = data["jobs"]
@@ -196,9 +211,7 @@ def summarize(data, run_id, head=None, *, timing_at=None):
     if timing_at is not None:
         prefix += gate_timings(steps, timing_at, status == "in_progress")
     if status == "in_progress":
-        current = next((GATES.get(step["name"], "setup or cleanup") for step in steps
-                        if step["status"] == "in_progress"), "between steps")
-        return 3, prefix + f"In progress · {current}."
+        return 3, prefix + f"In progress · {active_step(steps)}."
     if status != "completed":
         raise ValueError("Unexpected job status")
     result = job["conclusion"]
@@ -336,19 +349,23 @@ def main(argv=None):
     # Resolve and recheck each PR separately. Never carry a resolved SHA or run ID to the next PR.
     groups = {1: "Failed", 2: "Unverified", 3: "In progress", 0: "Passed"}
     results = {code: [] for code in groups}
+    pending = {}
     for number in targets:
         current = argparse.Namespace(**vars(args))
         current.pr = number
-        status = check_run(current)
+        status = check_run(current, pending=pending)
         results[status].append(f"#{number}")
     print("Health App iOS summary")
     for code, label in groups.items():
         if results[code]:
             print(label + " · " + ", ".join(results[code]))
+        if code == 3:
+            for stage, prs in pending.items():
+                print("  " + stage + " · " + ", ".join(prs))
     return next(code for code in groups if results[code])
 
 
-def check_run(args):
+def check_run(args, *, pending=None):
     def report_error(message):
         prefix = f"Health App PR #{args.pr} · " if args.pr else ""
         print(prefix + message, file=sys.stderr)
@@ -391,6 +408,9 @@ def check_run(args):
         except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
             report_error("Cannot confirm the same PR head and Native CI attempt. Check again.")
             return 2
+        if pending is not None and code == 3:
+            stage = pending_stage(jobs["jobs"], attempt)
+            pending.setdefault(stage, []).append(f"#{args.pr}")
         print(f"Health App PR #{args.pr}")
     print(message)
     return code

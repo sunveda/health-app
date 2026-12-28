@@ -163,7 +163,7 @@ The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It c
 
 ### Check a hosted iOS run
 
-Check several reviews with `python3 scripts/ios_run_status.py --pr 185 --pr 186 --pr 187 --timings --counts`. Each PR uses its own current head and attempt. The command checks them in order and continues past a failed, waiting or unverifiable run. The final summary groups PR numbers by result. These are individual observations taken at different times. A newer push requires another check.
+Check several reviews with `python3 scripts/ios_run_status.py --pr 185 --pr 186 --pr 187 --timings --counts`. Each PR uses its own current head and attempt. The command checks them in order and continues past a failed, waiting or unverifiable run. The final summary groups PR numbers by result. Under **In progress**, it separates shared contracts, jobs waiting to start and active iOS stages such as simulator tests. Only the latest verified attempt contributes to these groups, even with `--history`. These are individual observations taken at different times. A newer push requires another check.
 
 The combined exit status is 1 if any run failed, otherwise 2 if any result could not be verified, otherwise 3 if any job is pending or running. It returns 0 only when all requested checks passed. Use distinct PR numbers. Reserve `--head` for a single PR or run.
 

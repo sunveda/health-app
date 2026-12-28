@@ -481,6 +481,7 @@ class RunStatusTests(unittest.TestCase):
         self.assertEqual([call.args for call in jobs.call_args_list], [(42,), (43,)])
         counts.assert_called_once_with(56)
         self.assertIn("In progress · #18", out.getvalue())
+        self.assertIn("  waiting for iOS to start · #18", out.getvalue())
         self.assertIn("Passed · #17", out.getvalue())
 
     @patch("ios_run_status.read_jobs")
@@ -497,6 +498,32 @@ class RunStatusTests(unittest.TestCase):
         self.assertIn("PR #17", err.getvalue())
         self.assertIn("PR #18", err.getvalue())
         self.assertNotIn("private", err.getvalue())
+
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_pending_summary_groups_only_rechecked_latest_attempts(self, resolve, jobs):
+        active = dict(self.job, status="in_progress", conclusion=None,
+                      steps=[dict(name="Run iOS simulator tests", status="in_progress")])
+        queued = dict(active, status="queued", steps=[])
+        contracts = dict(queued, name="Validate shared contracts")
+        setup = dict(active, steps=[dict(name="private step", status="in_progress")])
+        prior = dict(active, id=45, run_attempt=1)
+        head = (42, "a"*40, 2)
+        resolve.side_effect = [head]*11 + [(42, "a"*40, 3)]
+        jobs.side_effect = [dict(total_count=2, jobs=[latest, prior])
+                            for latest in [contracts, active, setup, queued, active, queued]]
+        args = [arg for n in range(20, 26) for arg in ("--pr", str(n))]
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            self.assertEqual(main([*args, "--history"]), 2)
+        summary = out.getvalue().split("Health App iOS summary")[-1]
+        self.assertIn("Unverified · #25", summary)
+        self.assertIn("  waiting for shared contracts · #20", summary)
+        self.assertIn("  simulator tests · #21, #24", summary)
+        self.assertIn("  setup or cleanup · #22", summary)
+        self.assertIn("  waiting for iOS to start · #23", summary)
+        self.assertEqual(summary.count("#25"), 1)
+        self.assertNotIn("private", out.getvalue())
+        self.assertEqual(jobs.call_count, 6)
 
     @patch("ios_run_status.check_run")
     def test_batch_exit_priority_and_rejection_before_any_lookup(self, check):

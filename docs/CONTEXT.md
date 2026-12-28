@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#195](https://github.com/sunveda/health-app/pull/195), the [iOS run checker](development.md#check-a-hosted-ios-run) groups pending PRs by their latest verified stage. The summary separates queued jobs from simulator tests and packaging without extra requests.
+
 - After [#194](https://github.com/sunveda/health-app/pull/194), the [S7 offline walkthrough](wellness-baseline.md#try-the-japanese-purpose-explanations) distinguishes a day with a measured zero from a day without visible records. A partial refresh exercises replacement of the previous result. No device access or sync.
 
 - After [#193](https://github.com/sunveda/health-app/pull/193), the [offline S9 storyboard](expense-preview.md#resume-the-receipt-exercise) lets reviewers distinguish each practice send from its lookups. The log lives only on this page. No production export or storage.
