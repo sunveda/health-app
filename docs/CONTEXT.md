@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#198](https://github.com/sunveda/health-app/pull/198), the [hosted iOS checker](development.md#check-a-hosted-ios-run) supports optional parallel reads for batches. Up to three reviews can be checked at once. The tool preserves per-PR verification and output order.
+
 - After [#197](https://github.com/sunveda/health-app/pull/197), the offline Japanese transfer exercise distinguishes a missing request from a lost reply through a read-only receipt check. Only the original active permission may check. No clinical service or real documents are involved.
 
 - After [#196](https://github.com/sunveda/health-app/pull/196), the [S7 offline walkthrough](wellness-baseline.md#try-the-japanese-purpose-explanations) can rehearse losing either or both simulated Android permissions while away. No real permissions or device data are involved.

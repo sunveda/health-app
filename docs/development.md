@@ -165,6 +165,8 @@ The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It c
 
 Check several reviews with `python3 scripts/ios_run_status.py --pr 185 --pr 186 --pr 187 --timings --counts`. Each PR uses its own current head and attempt. The command checks them in order and continues past a failed, waiting or unverifiable run. The final summary groups PR numbers by result. Under **In progress**, it separates shared contracts, jobs waiting to start and active iOS stages such as simulator tests. Only the latest verified attempt contributes to these groups, even with `--history`. These are individual observations taken at different times. A newer push requires another check.
 
+Add `--parallel` when checking two or more PRs to run up to three independent checks at once. Reports and summary groups still follow the requested order. Each check verifies its own head and attempt before returning. A slow first PR can delay display of a later result. Omit this flag to make the requests sequentially.
+
 The combined exit status is 1 if any run failed, otherwise 2 if any result could not be verified, otherwise 3 if any job is pending or running. It returns 0 only when all requested checks passed. Use distinct PR numbers. Reserve `--head` for a single PR or run.
 
 For a pull request, use `python3 scripts/ios_run_status.py --pr 184 --timings --counts`. This reads the PR head and matches the Native CI workflow for that exact commit and PR. Add `--head` to require a particular commit as well. The tool checks the association and attempt again before displaying the result. An absent, ambiguous or changing run returns 2. Check again once GitHub lists the job, or inspect a specific run by ID. The lookup only reads GitHub. It never retries a job.

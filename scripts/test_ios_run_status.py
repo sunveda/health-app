@@ -1,6 +1,7 @@
 import io
 import json
 import subprocess
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
@@ -525,6 +526,44 @@ class RunStatusTests(unittest.TestCase):
         self.assertNotIn("private", out.getvalue())
         self.assertEqual(jobs.call_count, 6)
 
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_parallel_reads_overlap_but_report_in_order_and_drop_a_changed_run(self, resolve, jobs):
+        gate = threading.Barrier(3, timeout=10)
+        ready = threading.Event()
+
+        def lookup(number, expected):
+            head = str(number - 20) * 40
+            if expected is None:
+                gate.wait()
+            elif number == 21:
+                if not ready.wait(timeout=10):
+                    raise ValueError("Did not overlap")
+            elif number == 22:
+                ready.set()
+            elif number == 23:
+                return number, head, 3
+            return number, head, 2
+
+        def read(run, *, history):
+            job = dict(self.job, id=run+100, run_id=run, head_sha=str(run - 20)*40)
+            if run != 23:
+                job.update(status="queued", conclusion=None, steps=[])
+            return dict(total_count=1, jobs=[job])
+
+        resolve.side_effect = lookup
+        jobs.side_effect = read
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(main(["--pr", "21", "--pr", "22", "--pr", "23", "--parallel"]), 2)
+        report = out.getvalue()
+        self.assertLess(report.index("Health App PR #21"), report.index("Health App PR #22"))
+        self.assertIn("waiting for iOS to start · #21, #22", report)
+        self.assertIn("Unverified · #23", report)
+        self.assertNotIn("/job/123", report)
+        self.assertNotIn("3"*40, report)
+        self.assertIn("Health App PR #23 · Cannot confirm", err.getvalue())
+        self.assertEqual(resolve.call_count, 6)
+
     @patch("ios_run_status.check_run")
     def test_batch_exit_priority_and_rejection_before_any_lookup(self, check):
         for statuses, expected in [([0, 0], 0), ([2, 3], 2), ([3, 1], 1), ([0, 3], 3)]:
@@ -532,7 +571,7 @@ class RunStatusTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(main(["--pr", "17", "--pr", "18"]), expected)
         check.reset_mock()
-        for args in (["--pr", "17"], ["--pr", "-1"], ["--pr", "18", "--head", "a"*40], ["42"]):
+        for args in (["--parallel"], ["--pr","17","--parallel"], ["--pr", "17"], ["--pr", "-1"], ["--pr", "18", "--head", "a"*40], ["42"]):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main(["--pr", "17", *args])
         check.assert_not_called()
