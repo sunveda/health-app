@@ -155,6 +155,12 @@ In the offline retention exercise, complete the scan and open A. Choose **確認
 
 Restore the old backup, scan A again and open it. Retrying the previous confirmation must leave the new revision unreviewed. Choose **文書 A の内容を確認した** to review this revision explicitly. Delete A or let it expire. A retry during cleanup or after restoring the backup must fail without reopening A. Only a generation marker survives for the retry demonstration. The exercise uses no document data or service.
 
+#### Check review status without resubmitting
+
+The owner sees a review status beside document A only after a successful scan. A new revision starts at **未確認**. After simulating a lost review reply, the visible status stays at **応答未確認** even if another document is opened. The separate verification count shows the exercise’s internal state.
+
+Choose **文書 A の確認状況を照会する** to read the current status without sending another confirmation or opening a document. Expect **確認済み** and one record after the lost reply. Querying a fresh revision must still show **未確認** and zero records. A new owner session reads the current status again. Old permissions remain invalid. Quarantine, rejection and removal hide both the status and its lookup. This uses only the in-memory fixture.
+
 #### Switch sessions during review
 
 Open the [offline retention exercise](prototypes/clinical-retention.html), finish A’s scan, open A and simulate losing its confirmation reply. Under **見本の利用者**, choose **サインアウト**, then **別の利用者**. Neither view shows document names, statuses, confirmation history, cleanup controls or previously displayed contents. **前の閲覧許可を試す** gives the same refusal whether or not the owner had opened anything.

@@ -46,13 +46,17 @@
   <section aria-labelledby="documents">
     <h2 id="documents">現在の文書</h2>
     <p class="record"><span>文書 A · <span id="state-a"></span></span> <button id="open-a">文書 A を開く</button></p>
+    <div id="review-summary" hidden>
+      <p>文書 A の確認状況 · <strong id="review-status"></strong></p>
+      <button id="check-review" aria-describedby="review-status">文書 A の確認状況を照会する</button>
+    </div>
     <p hidden id="rejection">文書 A を受け付けられませんでした。</p>
     <p class="record"><span>文書 B · <span id="state-b"></span></span> <button id="open-b">文書 B を開く</button></p>
     <p id="contents" hidden></p>
     <p>文書 A を開くと、その時点の閲覧許可を保存します。復元や削除のあとで同じ許可を試せます。</p>
     <button id="replay">前の閲覧許可で文書 A を開く</button>
     <h2>文書 A の内容確認</h2>
-    <p>文書 A を開いてから確認します。応答が届かないときは同じ確認を再試行できます。</p>
+    <p>文書 A を開いてから確認します。応答が届かないときは、確認状況の照会または同じ確認の再試行ができます。</p>
     <p>現在の版の確認記録（検証用） · <span id="review-count">0</span> 件</p>
     <button id="confirm">文書 A の内容を確認した</button>
     <button id="lose-reply">確認の応答が届かない状態を試す</button>
@@ -105,6 +109,7 @@
   let removalRequest = null;
   let removalCount = 0;
   let reviewed = false;
+  let awaitingReply = false;
   let rejected = false;
   const byId = id => document.getElementById(id);
   const labels = { quarantined: '隔離中', ready: '閲覧可能', pending: '削除処理中', failed: '削除の再試行待ち', removed: '削除済み' };
@@ -132,6 +137,7 @@
     if (document.hidden) actor.value = 'out';
     removalRequest = null;
     session++;
+    awaitingReply = false;
     opened = null;
     byId('outside-result').textContent = '';
     byId('outside').hidden = actor.value === 'owner';
@@ -180,6 +186,10 @@
     byId('confirm').disabled = byId('lose-reply').disabled = opened !== 'A' || reviewed;
     byId('retry-review').disabled = submittedReview === null;
     byId('review-count').textContent = reviewed ? '1' : '0';
+    const canCheck = valid(permission());
+    if (!canCheck) awaitingReply = false;
+    byId('review-summary').hidden = byId('check-review').disabled = !canCheck;
+    byId('review-status').textContent = !canCheck ? '' : awaitingReply ? '応答未確認' : reviewed ? '確認済み' : '未確認';
     byId('expire').disabled = removals.has('A');
     byId('delete').disabled = removals.has('A');
     byId('replay').disabled = previousRead === null;
@@ -224,10 +234,16 @@
     // Record one confirmation for this revision even if the first reply is lost.
     submittedReview = grant;
     reviewed = true;
-    render(loseReply ? '応答が届きませんでした。前の確認を再試行してください。'
+    awaitingReply = loseReply;
+    render(loseReply ? '応答が届きませんでした。文書 A の確認状況を照会するか、前の確認を再試行してください。'
       : '文書 A の確認を記録しました。');
     byId('retry-review').focus();
   }
+  byId('check-review').onclick = () => {
+    if (!valid(permission())) return;
+    awaitingReply = false;
+    render(reviewed ? '文書 A は確認済みです。' : '文書 A は未確認です。');
+  };
   byId('confirm').onclick = () => confirmReview(permission(), false);
   byId('lose-reply').onclick = () => confirmReview(permission(), true);
   byId('retry-review').onclick = () => confirmReview(submittedReview, false);

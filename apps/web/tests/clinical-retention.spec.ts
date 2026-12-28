@@ -630,3 +630,54 @@ for (const event of ["delete", "expire"]) {
 		},
 	);
 }
+
+test("read-only review status resolves a lost reply without opening A or submitting again", async ({
+	context,
+	page,
+}) => {
+	await context.setOffline(true);
+	await page.goto(prototype);
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.addStyleTag({ content: "html {font-size:200% !important}" });
+	const lookup = page.getByRole("button", {
+		name: "文書 A の確認状況を照会する",
+	});
+	const state = page.locator("#review-status");
+	const count = page.locator("#review-count");
+	const click = (id: string) => page.locator("#" + id).click();
+	await expect(lookup).toBeHidden();
+	await click("scan");
+	await lookup.click();
+	await expect(state).toHaveText("未確認");
+	await expect(count).toHaveText("0");
+	await expect(page.locator("#contents")).toBeHidden();
+	await expect(page.locator("#replay")).toBeDisabled();
+	await click("open-a");
+	await click("lose-reply");
+	await click("open-b");
+	await expect(state).toHaveText("応答未確認");
+	for (let i = 0; i < 2; i++) {
+		await lookup.click();
+		await expect(state).toHaveText("確認済み");
+		await expect(count).toHaveText("1");
+		await expect(page.locator("#contents")).toContainText("文書 B");
+	}
+	await click("leave");
+	await expect(state).toHaveCount(0);
+	await page.locator("#actor").selectOption("owner");
+	await expect(state).toHaveText("確認済み");
+	await expect(page.locator("#contents")).toBeHidden();
+	await click("restore");
+	await expect(lookup).toBeHidden();
+	await expect(state).toBeEmpty();
+	await click("scan");
+	await lookup.click();
+	await expect(state).toHaveText("未確認");
+	await expect(count).toHaveText("0");
+	await click("expire");
+	await expect(state).toBeEmpty();
+	await expect(lookup).toBeHidden();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+});
