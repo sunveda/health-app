@@ -38,19 +38,30 @@ REQUIRED = {
 }
 
 
+def plain_output(node):
+    return node.tag in {"system-out", "system-err"} and not len(node)
+
+
+def valid_suite_child(node):
+    if node.tag == "properties":
+        return all(item.tag == "property" and not len(item) for item in node)
+    return node.tag == "testcase" or plain_output(node)
+
+
 def verify(directory):
     passed = set()
     for path in directory.glob("TEST-*.xml"):
         suite = ET.parse(path).getroot()
         cases = suite.findall("testcase")
         if (suite.tag != "testsuite" or not cases or suite.get("tests") != str(len(cases))
+                or not all(map(valid_suite_child, suite))
                 or any(suite.get(key) != "0" for key in ("skipped", "failures", "errors"))):
             raise ValueError("Invalid Android suite totals")
         for case in cases:
             owner = case.get("classname", "")
             method = case.get("name", "")
             if (not owner or owner != suite.get("name") or not method
-                    or any(child.tag not in {"system-out", "system-err"} for child in case)):
+                    or not all(map(plain_output, case))):
                 raise ValueError("Invalid Android case")
             identifier = (owner, method)
             if identifier in passed:
