@@ -13,8 +13,8 @@ TEST_SOURCES = {
 }
 
 
-def report_failure_locations(tree, output):
-    """Show Swift source locations without printing assertions or full local paths."""
+def failure_nodes(tree):
+    """Find structured failures even when XCTest could not start a case."""
     roots = tree.get("testNodes") if isinstance(tree, dict) else None
     nodes = roots.copy() if isinstance(roots, list) else []
     while nodes:
@@ -23,8 +23,28 @@ def report_failure_locations(tree, output):
             continue
         if isinstance(node.get("children"), list):
             nodes.extend(node["children"])
-        if node.get("nodeType") != "Failure Message":
-            continue
+        if node.get("nodeType") == "Failure Message":
+            yield node
+
+
+def report_runner_timeout(summary, tree, output):
+    """Recognize a specific XCTest initialization failure without echoing logs."""
+    failures = summary.get("testFailures")
+    texts = [node.get("name") for node in failure_nodes(tree)]
+    if isinstance(failures, list):
+        texts.extend(item.get("failureText") for item in failures if isinstance(item, dict))
+    detail = ("The test runner failed to initialize for UI testing. "
+              "(Underlying Error: Timed out while loading Accessibility.)")
+    wrapped = re.compile(
+        r"HealthAppUITests-Runner \([0-9]{1,10}\) encountered an error \(" + re.escape(detail) + r"\)"
+    )
+    if any(isinstance(text, str) and (text == detail or wrapped.fullmatch(text)) for text in texts):
+        print("XCTest UI runner timed out loading Accessibility during startup.", file=output)
+
+
+def report_failure_locations(tree, output):
+    """Show Swift source locations without printing assertions or full local paths."""
+    for node in failure_nodes(tree):
         source = node.get("sourceLocation")
         if not isinstance(source, dict):
             continue
@@ -215,9 +235,12 @@ if __name__ == "__main__":
     try:
         summary = json.load(sys.stdin)
         success = report(summary, sys.stdout)
-        if args.test_tree:
+        if not args.test_tree:
+            report_runner_timeout(summary, None, sys.stdout)
+        else:
             with open(args.test_tree, encoding="utf-8") as test_tree:
                 tree = json.load(test_tree)
+                report_runner_timeout(summary, tree, sys.stdout)
                 if args.simulator_id is not None:
                     check_destination(summary, tree, args.simulator_id)
                     print("Verified the selected iOS simulator and test configuration.")

@@ -30,6 +30,33 @@ class TestSummaryTests(unittest.TestCase):
         }]}, output)
         self.assertEqual(output.getvalue(), "PortalStatusTests.swift:33\n")
 
+    def test_runner_timeout_is_recognized_once_without_recording_private_details(self):
+        detail = ("The test runner failed to initialize for UI testing. "
+                  "(Underlying Error: Timed out while loading Accessibility.)")
+        full = "HealthAppUITests-Runner (11614) encountered an error (" + detail + ")"
+        expected = "XCTest UI runner timed out loading Accessibility during startup."
+        for summary_text, tree_text, match in [
+            (full, None, True), (None, detail, True), (full, full, True),
+            ("private " + full, detail + " /private/path", False),
+            ("Timed out while loading Accessibility.", full.replace("11614", "private"), False),
+            (["private"], {"name": full}, False),
+        ]:
+            data = {**summary(18, 1, 0), "testFailures": [{"failureText": summary_text}]}
+            tree = {"testNodes": [{"name": full, "nodeType": "Test Case", "children": [
+                {"nodeType": "Failure Message", "name": tree_text}
+            ]}]}
+            with self.subTest(match=match), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "tree.json"
+                path.write_text(json.dumps(tree))
+                cmd = [sys.executable, str(Path(__file__).with_name("ios_test_summary.py"))]
+                if tree_text is not None:
+                    cmd.extend(["--test-tree", str(path)])
+                result = subprocess.run(cmd, input=json.dumps(data), text=True, capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout.count(expected), int(match))
+                for fragment in ("11614", "private", "Underlying Error", "Traceback"):
+                    self.assertNotIn(fragment, result.stdout + result.stderr)
+
     def test_omits_unavailable_or_invalid_locations(self):
         output = io.StringIO()
         locations = [None, {}, "private assertion", ["private"], {"filePath": "ExpenseReviewTests.swift", "lineNumber": False},
