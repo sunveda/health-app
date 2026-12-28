@@ -4,7 +4,7 @@ from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
-from ios_run_status import GATES, main, read_jobs, summarize
+from ios_run_status import GATES, main, read_jobs, summarize, summarize_history
 
 
 class RunStatusTests(unittest.TestCase):
@@ -14,6 +14,47 @@ class RunStatusTests(unittest.TestCase):
                         workflow_name="Native CI", labels=["macos-15-intel"], head_sha="a" * 40,
                         status="completed", conclusion="success", steps=self.steps)
         self.data = dict(total_count=2, jobs=[dict(name="Android build and test"), self.job])
+
+    def test_history_orders_attempts_and_uses_only_newest_status(self):
+        cancelled = dict(self.job, id=51, run_attempt=1, labels=["macos-15"],
+                         conclusion="cancelled", steps=[])
+        failed = dict(self.job, conclusion="failure",
+                      steps=[dict(self.steps[3], conclusion="failure")])
+        newest = dict(self.job, id=57, run_attempt=3, status="queued", conclusion=None, steps=[])
+        data = dict(total_count=3, jobs=[newest, cancelled, failed])
+        code, text = summarize_history(data, 42)
+        self.assertEqual(code, 3)
+        self.assertLess(text.index("job/51"), text.index("job/56"))
+        self.assertLess(text.index("job/56"), text.index("job/57"))
+        self.assertIn("no recorded steps", text)
+        self.assertIn("failure · simulator tests", text)
+        newest.update(status="completed", conclusion="success", steps=self.steps)
+        self.assertEqual(summarize_history(data, 42)[0], 0)
+        newest.update(conclusion="failure")
+        self.assertEqual(summarize_history(data, 42)[0], 1)
+
+    def test_history_does_not_report_old_success_while_shared_checks_are_running(self):
+        contract = dict(self.job, id=57, run_attempt=3, name="Validate shared contracts",
+                        status="in_progress", conclusion=None)
+        code, text = summarize_history(dict(total_count=2, jobs=[contract, self.job]), 42)
+        self.assertEqual(code, 3)
+        self.assertTrue(text.endswith("Waiting for shared contracts before iOS."))
+
+    def test_history_rejects_mixed_heads_reused_jobs_duplicate_attempts_and_truncation(self):
+        for override in [dict(head_sha="b"*40), dict(run_id=43), dict(id=56), dict(run_attempt=2)]:
+            other = dict(self.job, id=55, run_attempt=1)
+            other.update(override)
+            with self.assertRaises(ValueError):
+                summarize_history(dict(total_count=2, jobs=[self.job, other]), 42)
+        for data in [dict(jobs=[], total_count=0), dict(jobs=[self.job], total_count=101)]:
+            with self.assertRaises(ValueError):
+                summarize_history(data, 42)
+
+    @patch("ios_run_status.subprocess.run")
+    def test_reads_all_attempts_only_on_request(self, run):
+        run.return_value.stdout = b"{}"
+        self.assertEqual(read_jobs(42, history=True), {})
+        self.assertEqual(run.call_args.args[0][-1], "repos/sunveda/health-app/actions/runs/42/jobs?filter=all&per_page=100")
 
     def test_success_requires_every_named_workflow_gate(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/native-ci.yml").read_text()

@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#166](https://github.com/sunveda/health-app/pull/166), [compare iOS attempts](development.md#check-a-hosted-ios-run) with `--history`. [#164’s first Mac job](https://github.com/sunveda/health-app/actions/runs/52217833576/job/161476651508) never acquired a runner. The [second](https://github.com/sunveda/health-app/actions/runs/52217833576/job/161482595772) passed 18 unit tests before XCTest timed out loading Accessibility. The [third](https://github.com/sunveda/health-app/actions/runs/52217833576/job/161487626280) needs its own simulator and package results.
+
 - After [#165](https://github.com/sunveda/health-app/pull/165), the [iOS run check](development.md#check-a-hosted-ios-run) reports the shared prerequisite before GitHub lists iOS and flags cancellation without recorded steps.
 
 - After [#164](https://github.com/sunveda/health-app/pull/164), the [S8 transfer exercise](clinical-baseline.md#switch-sessions-during-a-transfer) retires a fictional upload permission when the session changes, including after a lost reply. No picker, identity integration or upload service is enabled.
