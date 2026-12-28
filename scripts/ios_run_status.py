@@ -435,7 +435,7 @@ def main(argv=None):
     # Resolve and recheck each PR separately. Never carry a resolved SHA or run ID to the next PR.
     groups = {1: "Failed", 2: "Unverified", 3: "In progress", 0: "Passed"}
     results = {code: [] for code in groups}
-    pending = {}
+    pending = {code: {} for code in groups}
     def inspect(number):
         current = argparse.Namespace(**vars(args))
         current.pr = number
@@ -450,7 +450,7 @@ def main(argv=None):
             sys.stderr.write(errors)
             results[status].append(f"#{number}")
             for stage, prs in stages.items():
-                pending.setdefault(stage, []).extend(prs)
+                pending[status].setdefault(stage, []).extend(prs)
 
     if args.parallel:
         with ThreadPoolExecutor(max_workers=3) as pool:
@@ -461,8 +461,7 @@ def main(argv=None):
     for code, label in groups.items():
         if results[code]:
             print(label + " · " + ", ".join(results[code]))
-        if code == 3:
-            for stage, prs in pending.items():
+            for stage, prs in pending[code].items():
                 print("  " + stage + " · " + ", ".join(prs))
     return next(code for code in groups if results[code])
 
@@ -524,7 +523,7 @@ def check_run(args, *, pending=None, output=None, errors=None):
         except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
             report_error("Cannot confirm the same PR head and Native CI attempt. Check again.")
             return 2
-        if pending is not None and code == 3:
+        if pending is not None and 3 in (ios_code, android_code):
             stage = pending_stage(jobs["jobs"], attempt) if ios_code == 3 else "waiting for Android"
             if android_code == ios_code == 3:
                 stage += " and Android"
