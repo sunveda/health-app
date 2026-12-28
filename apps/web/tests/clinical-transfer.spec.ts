@@ -22,7 +22,7 @@ for (const expireFirst of [false, true]) {
 		if (!expireFirst) {
 			await lost.click();
 			await expect(status).toContainText("応答が届きませんでした");
-			await expect(finish).toBeFocused();
+			await expect(page.locator("#lookup")).toBeFocused();
 			await expect(count).toHaveText("1");
 			for (let attempt = 0; attempt < 2; attempt++) {
 				await finish.click();
@@ -32,7 +32,12 @@ for (const expireFirst of [false, true]) {
 		}
 		await page.getByRole("button", { name: "送信許可の期限を過ぎる" }).click();
 		await expect(finish).toBeFocused();
-		for (const submit of [finish, lost]) {
+		for (const submit of [
+			finish,
+			lost,
+			page.locator("#lookup"),
+			page.locator("#missed"),
+		]) {
 			await submit.click();
 			await expect(status).toContainText("新しい許可が必要");
 			await expect(count).toHaveText(expireFirst ? "0" : "1");
@@ -261,7 +266,14 @@ for (const stage of ["discard", "lost", "cleanup"]) {
 					new PageTransitionEvent("pageshow", { persisted: true }),
 				);
 			}
-			for (const id of ["finish", "expire", "confirm", "remove"])
+			for (const id of [
+				"finish",
+				"expire",
+				"confirm",
+				"remove",
+				"missed",
+				"lookup",
+			])
 				document.getElementById(id)?.click();
 		}, stage);
 		await expect(page.locator("#session")).toHaveText("サインアウト中");
@@ -295,5 +307,64 @@ for (const stage of ["discard", "lost", "cleanup"]) {
 				"受信データを削除しました。",
 			);
 		} else await expect(page.locator("#discard")).toBeHidden();
+	});
+}
+
+for (const size of ["8", "7"]) {
+	test(`check a missing request and recover a receipt without resending size ${size}`, async ({
+		context,
+		page,
+	}) => {
+		const requests: string[] = [];
+		page.on("request", (r) => {
+			if (/^https?:/.test(r.url())) requests.push(r.url());
+		});
+		await context.setOffline(true);
+		await page.setViewportSize({ width: 320, height: 700 });
+		await page.goto(exercise);
+		const lookup = page.getByRole("button", {
+			name: "再送せずに完了記録を見る",
+		});
+		const status = page.getByRole("status");
+		const count = page.locator("#count");
+		const click = (id: string) => page.locator(`#${id}`).click();
+		await click("missed");
+		const message = (await status.textContent()) ?? "";
+		await expect(status).toContainText("応答が届きませんでした");
+		await expect(lookup).toBeFocused();
+		await lookup.press("Enter");
+		await expect(status).toHaveText("この送信の完了記録はありません。");
+		await expect(count).toHaveText("0");
+		await expect(page.locator("#cleanup")).toBeHidden();
+		const radio = page.locator(`input[value="${size}"]`);
+		await expect(radio).toBeEnabled();
+		await radio.check();
+		await click("lost");
+		await expect(status).toHaveText(message);
+		if (size === "7") await click("interrupt");
+		for (const retry of [false, true]) {
+			if (retry) await click("missed");
+			await lookup.click();
+			await expect(status).toContainText(
+				size === "8" ? "検査待ち" : "受け付けられません",
+			);
+			await expect(radio).toBeDisabled();
+			await expect(count).toHaveText(size === "8" ? "1" : "0");
+			if (size === "7")
+				await expect(page.locator("#cleanup-state")).toContainText(
+					"再試行が必要",
+				);
+		}
+		await click("switch-user");
+		await expect(lookup).toBeHidden();
+		await click("return");
+		await lookup.click();
+		await expect(status).toHaveText(
+			"前の送信許可は使えません。新しい許可が必要です。",
+		);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(320);
+		expect(requests).toEqual([]);
 	});
 }

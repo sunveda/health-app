@@ -205,6 +205,8 @@ This exercise models a read permission with an in-memory counter. An actual stor
 
 Open the [offline Japanese transfer exercise](prototypes/clinical-transfer.html). It starts with a fictional transfer whose bytes have already arrived. Simulate losing the reply to finalization, then confirm the same transfer again. The exercise keeps the receiver’s quarantine receipt separate from the reply on screen. The first accepted request creates one quarantine entry. Retries with valid authorization recover the same receipt.
 
+Try **完了通知が相手に届かない状態を試す** before the first confirmation. The same missing reply can also mean the request never arrived. Choose **再送せずに完了記録を見る** to check without resubmitting. An empty record leaves sizes editable and creates no quarantine entry. Compare with a lost reply after processing. Reading an existing acceptance or rejection changes neither the count nor cleanup. A later missed request cannot erase that outcome. The lookup requires the original active permission. This is a rehearsal only and defines no service endpoint.
+
 Expire the permission and try confirming again. The old permission cannot create an entry or retrieve the receipt. Reload and expire the permission before the first confirmation to verify the count stays at zero. The count is visible to the exercise reviewer for inspection. The page uses no file, network request, credential or provider API.
 
 #### Switch sessions during a transfer

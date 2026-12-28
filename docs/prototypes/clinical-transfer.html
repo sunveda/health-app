@@ -36,7 +36,9 @@
     <label><input type="radio" name="size" value="7">7（不足）</label>
     <label><input type="radio" name="size" value="9">9（超過）</label>
   </fieldset>
+  <button id="missed">完了通知が相手に届かない状態を試す</button>
   <button id="lost">完了通知の応答が届かない状態を試す</button>
+  <button id="lookup">再送せずに完了記録を見る</button>
   <button id="finish">送信完了を確認する</button>
   <button id="expire">送信許可の期限を過ぎる</button>
   <button id="discard" hidden>未完了の送信データを削除する</button>
@@ -150,19 +152,34 @@
   switchUser.onclick = () => changeSession('別の利用者', true);
   back.onclick = () => changeSession('本人', false);
   retryOld.onclick = () => finalize(false);
-  function finalize(dropReply) {
+  function checkPermission() {
     if (discarded && !owner.hidden) {
       result.textContent = '削除を受け付けた送信は完了できません。';
-      return;
+      return false;
     }
     if (sessionChanged) {
       result.textContent = '前の送信許可は使えません。新しい許可が必要です。';
-      return;
+      return false;
     }
     if (!authorized) {
       result.textContent = '送信許可の期限が切れています。新しい許可が必要です。';
-      return;
+      return false;
     }
+    return true;
+  }
+  const lookup = document.getElementById('lookup');
+  lookup.onclick = () => {
+    if (checkPermission()) result.textContent = receipt ?? 'この送信の完了記録はありません。';
+  };
+  function noReply() {
+    result.textContent = '応答が届きませんでした。再送する前に完了記録を確認できます。';
+    lookup.focus();
+  }
+  document.getElementById('missed').onclick = () => {
+    if (checkPermission()) noReply();
+  };
+  function finalize(dropReply) {
+    if (!checkPermission()) return;
     if (receipt === null) {
       sizes.disabled = true;
       if (sizes.querySelector(':checked').value === '8') {
@@ -174,10 +191,8 @@
         state.textContent = '受信データを削除中です。';
       }
     }
-    result.textContent = dropReply
-      ? '応答が届きませんでした。同じ送信の完了をもう一度確認してください。'
-      : receipt;
-    if (dropReply) finish.focus();
+    if (dropReply) noReply();
+    else result.textContent = receipt;
   }
   document.getElementById('lost').onclick = () => finalize(true);
   finish.onclick = () => finalize(false);
