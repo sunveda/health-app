@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+apply(from = "robolectric.gradle.kts")
+
 android {
     namespace = "com.sunveda.healthapp"
     compileSdk = 37
