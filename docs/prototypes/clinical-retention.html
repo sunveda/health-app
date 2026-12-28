@@ -88,6 +88,8 @@
       <p id="removal-progress" aria-live="polite"></p>
     </div>
     <button id="restore">期限前のバックアップを復元する</button>
+    <button id="restore-failure" hidden>復元したコピーの削除失敗を試す</button>
+    <p id="restored-copy" hidden>復元した文書 A のコピーが残っています。閲覧はできません。コピーの削除を再試行してください。</p>
     <button id="interrupt">削除の中断を試す</button>
     <button id="finish">削除処理を完了する</button>
   </section>
@@ -108,6 +110,7 @@
   let submittedReview = null;
   let removalRequest = null;
   let removalCount = 0;
+  let restoredCopyPending = false;
   let reviewed = false;
   let awaitingReply = false;
   let rejected = false;
@@ -204,6 +207,8 @@
         + '文書 A · ' + labels[cleanup] + '。削除記録（検証用） · ' + removalCount + ' 件' : '';
     byId('rejection').hidden = byId('cleanup').hidden = !rejected;
     byId('cleanup').textContent = rejected ? '受信データ（検証用） · ' + labels[cleanup] : '';
+    byId('restore-failure').hidden = byId('restore-failure').disabled = cleanup !== 'removed';
+    byId('restored-copy').hidden = !restoredCopyPending;
     byId('interrupt').disabled = cleanup !== 'pending';
     byId('finish').disabled = cleanup !== 'pending' && cleanup !== 'failed';
     byId('finish').textContent = cleanup === 'failed' ? '削除を再試行する' : '削除処理を完了する';
@@ -308,14 +313,24 @@
       startRemoval('削除を受け付けました。', byId('lose-removal').checked);
     };
   };
-  byId('restore').onclick = () => {
+  function restore(failCopyCleanup) {
+    if (failCopyCleanup && removals.get('A') !== 'removed') return;
     dismissRemoval();
     removalRequest = null;
     generation++;
     reviewed = false;
     active = new Map([...backup].filter(([id]) => !removals.has(id)));
-    render('削除記録を確認し、期限前のバックアップを復元しました。');
-  };
+    // A restored object can need cleanup again without ever being published.
+    if (failCopyCleanup) {
+      restoredCopyPending = true;
+      removals.set('A', 'failed');
+    }
+    render(restoredCopyPending ? byId('restored-copy').textContent :
+      '削除記録を確認し、期限前のバックアップを復元しました。');
+    if (failCopyCleanup) byId('finish').focus();
+  }
+  byId('restore').onclick = () => restore(false);
+  byId('restore-failure').onclick = () => restore(true);
   byId('interrupt').onclick = () => {
     removals.set('A', 'failed');
     render('削除はまだ完了していません。');
@@ -323,7 +338,9 @@
   };
   byId('finish').onclick = () => {
     removals.set('A', 'removed');
-    render('文書 A の削除が完了しました。');
+    const wasCopy = restoredCopyPending;
+    restoredCopyPending = false;
+    render(wasCopy ? '復元した文書 A のコピーを削除しました。' : '文書 A の削除が完了しました。');
     byId('restore').focus();
   };
   render('');
