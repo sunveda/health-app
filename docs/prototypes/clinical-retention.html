@@ -30,6 +30,12 @@
     <p id="contents" hidden></p>
     <p>文書 A を開くと、その時点の閲覧許可を保存します。復元や削除のあとで同じ許可を試せます。</p>
     <button id="replay">前の閲覧許可で文書 A を開く</button>
+    <h2>文書 A の内容確認</h2>
+    <p>文書 A を開いてから確認します。応答が届かないときは同じ確認を再試行できます。</p>
+    <p>現在の版の確認記録（検証用） · <span id="review-count">0</span> 件</p>
+    <button id="confirm">文書 A の内容を確認した</button>
+    <button id="lose-reply">確認の応答が届かない状態を試す</button>
+    <button id="retry-review">前の確認を再試行する</button>
     <p role="status" id="result"></p>
   </section>
   <section aria-labelledby="events">
@@ -56,6 +62,8 @@
   let generation = 0;
   let previousRead = null;
   let heldScan = null;
+  let submittedReview = null;
+  let reviewed = false;
   const byId = id => document.getElementById(id);
   const labels = { quarantined: '隔離中', ready: '閲覧可能', pending: '削除処理中', failed: '削除の再試行待ち', removed: '削除済み' };
 
@@ -68,6 +76,9 @@
     if (active.get(opened) !== 'ready') opened = null;
     byId('contents').hidden = opened === null;
     byId('contents').textContent = opened === null ? '' : '文書 ' + opened + ' の見本内容';
+    byId('confirm').disabled = byId('lose-reply').disabled = opened !== 'A' || reviewed;
+    byId('retry-review').disabled = submittedReview === null;
+    byId('review-count').textContent = reviewed ? '1' : '0';
     byId('expire').disabled = removals.has('A');
     byId('delete').disabled = removals.has('A');
     byId('replay').disabled = previousRead === null;
@@ -96,6 +107,21 @@
     opened = 'A';
     render('以前の閲覧許可で文書 A を開きました。');
   };
+  function confirmReview(version, loseReply) {
+    if (version !== generation || active.get('A') !== 'ready') {
+      render('以前の確認はこの文書には使えません。');
+      return;
+    }
+    // Record one confirmation for this revision even if the first reply is lost.
+    submittedReview = version;
+    reviewed = true;
+    render(loseReply ? '応答が届きませんでした。前の確認を再試行してください。'
+      : '文書 A の確認を記録しました。');
+    byId('retry-review').focus();
+  }
+  byId('confirm').onclick = () => confirmReview(generation, false);
+  byId('lose-reply').onclick = () => confirmReview(generation, true);
+  byId('retry-review').onclick = () => confirmReview(submittedReview, false);
   function deliverScan(version) {
     if (version !== generation) {
       render('以前の文書に対する検査結果は使えません。');
@@ -117,6 +143,7 @@
   byId('deliver-scan').onclick = () => deliverScan(heldScan);
   function startRemoval(reason) {
     generation++;
+    reviewed = false;
     removals.set('A', 'pending');
     active.delete('A');
     render(reason + '文書 A の閲覧を停止しました。削除処理中です。');
@@ -126,6 +153,7 @@
   byId('delete').onclick = () => startRemoval('削除を受け付けました。');
   byId('restore').onclick = () => {
     generation++;
+    reviewed = false;
     active = new Map([...backup].filter(([id]) => !removals.has(id)));
     render('削除記録を確認し、期限前のバックアップを復元しました。');
   };

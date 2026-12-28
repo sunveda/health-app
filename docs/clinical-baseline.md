@@ -142,6 +142,12 @@ Restore the older backup and deliver the held result again. Even though A is bac
 
 The fixture compares an in-memory version at inspection and delivery. A future adapter still needs to prove which exact document revision was scanned and that the result came from its trusted scanner.
 
+#### Retry a review confirmation
+
+In the offline retention exercise, complete the scan and open A. Choose **確認の応答が届かない状態を試す**. The simulated service records one review, but the owner sees no confirmation. Use **前の確認を再試行する** twice. The reviewer count for this revision stays at one. Opening A alone never records a review. B can remain open during a retry for A.
+
+Restore the old backup, scan A again and open it. Retrying the previous confirmation must leave the new revision unreviewed. Choose **文書 A の内容を確認した** to review this revision explicitly. Delete A or let it expire. A retry during cleanup or after restoring the backup must fail without reopening A. Only a generation marker survives for the retry demonstration. The exercise uses no document data or service.
+
 #### Try a previous read permission
 
 After opening A, open B and choose **前の閲覧許可で文書 A を開く**. The earlier permission still works. Restore the older backup and complete the scan again. Open B and retry the same permission. It must leave B on screen even though the regular button can open A again.
