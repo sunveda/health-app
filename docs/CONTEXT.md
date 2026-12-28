@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#181](https://github.com/sunveda/health-app/pull/181), [S8 removal retries](clinical-baseline.md#retry-a-removal-request-during-scanning) exercise a lost acknowledgement and a late scan. Repeating a request preserves the current cleanup state. The fixture is offline and resets on reload.
+
 - After [#180](https://github.com/sunveda/health-app/pull/180), the [offline S8 retention exercise](clinical-baseline.md#confirm-removal-of-document-a) separates choosing deletion from confirming it. Leaving or restoring cancels the pending choice. Automatic expiry still stops access immediately.
 
 - After [#179's Android job](https://github.com/sunveda/health-app/actions/runs/52235572735/job/161533214282) received HTTP 429 for the Robolectric SDK image, [native CI](development.md) stages the image separately with bounded retries before running tests.

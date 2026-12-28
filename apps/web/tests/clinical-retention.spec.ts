@@ -573,3 +573,60 @@ for (const transition of ["pagehide", "restore", "expire"]) {
 		},
 	);
 }
+
+for (const event of ["delete", "expire"]) {
+	test(
+		"redelivering " + event + " during scanning never restarts cleanup",
+		async ({ context, page }) => {
+			await context.setOffline(true);
+			await page.setViewportSize({ width: 320, height: 680 });
+			await page.goto(prototype);
+			await page.addStyleTag({ content: "html {font-size:200% !important}" });
+			const click = (id: string) => page.locator("#" + id).click();
+			const repeat = page.locator("#repeat-removal");
+			const progress = page.locator("#removal-progress");
+			await expect(repeat).toBeHidden();
+			await click("hold-scan");
+			await click("open-b");
+			await click(event);
+			if (event === "delete") {
+				const lost = page.locator("#lose-removal");
+				await lost.check();
+				await click("keep");
+				await expect(repeat).toBeHidden();
+				await click("delete");
+				await expect(lost).not.toBeChecked();
+				await lost.check();
+				await click("confirm-delete");
+				await expect(repeat).toBeFocused();
+				await expect(progress).toContainText("応答が届きませんでした");
+			}
+			await click("deliver-scan");
+			for (const [action, stage] of [
+				["", "削除処理中"],
+				["interrupt", "削除の再試行待ち"],
+				["finish", "削除済み"],
+			] as const) {
+				if (action) await click(action);
+				await expect(progress).toContainText(stage);
+				await repeat.click();
+				await expect(progress).not.toContainText("応答が届きませんでした");
+				await expect(progress).toContainText(stage);
+				await expect(progress).toContainText("· 1 件");
+				await expect(page.locator("#state-a")).toHaveText(stage);
+				await expect(page.locator("#open-a")).toBeDisabled();
+				await expect(page.locator("#contents")).toHaveText("文書 B の見本内容");
+			}
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBe(320);
+			if (event === "delete") {
+				await click("leave");
+				await page.locator("#actor").selectOption("owner");
+			} else await click("restore");
+			await expect(repeat).toBeHidden();
+			await expect(progress).toBeEmpty();
+			await expect(page.locator("#state-a")).toHaveText("削除済み");
+		},
+	);
+}
