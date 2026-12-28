@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#148](https://github.com/sunveda/health-app/pull/148), [native CI](development.md#3-ci-jobs) reports iOS compilation and simulator tests separately. The [#145 Intel run](https://github.com/sunveda/health-app/actions/runs/52188505432/job/161388041657) spent over 30 minutes in the combined step. [#147](https://github.com/sunveda/health-app/actions/runs/52191897873/job/161393438324) passed all 31 iOS tests. Local Duo rotation checks remain open.
+
 - After [#147](https://github.com/sunveda/health-app/pull/147), the [web expense preview](expense-preview.md#web-walkthrough) opens at the heading. Chromium and WebKit previously opened at the bottom with large text. Browser resizing is separate from the outstanding native Duo checks.
 
 - After [#146](https://github.com/sunveda/health-app/pull/146), the [Native CI contracts job](development.md#3-ci-jobs) checks committed whitespace across each PR or push. The previous check compared a clean checkout with its index and missed committed errors.

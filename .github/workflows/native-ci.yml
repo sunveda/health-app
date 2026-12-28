@@ -149,22 +149,16 @@ jobs:
           DESTINATION="$(python3 ../../scripts/ios_simulator_destination.py --minimum-ios "$MINIMUM_IOS" --boot)"
           echo "IOS_DESTINATION=$DESTINATION" >> "$GITHUB_ENV"
 
-      - name: Build and test iOS app
-        id: simulator
+      - name: Build iOS app and simulator test bundles
+        timeout-minutes: 20
         shell: bash
-        run: |
-          set -euo pipefail
-          echo "Using xcodebuild destination: ${IOS_DESTINATION}"
-          xcodebuild \
-            -project HealthApp.xcodeproj \
-            -scheme HealthApp \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -derivedDataPath "$RUNNER_TEMP/HealthApp-derived" \
-            -destination "${IOS_DESTINATION}" \
-            -resultBundlePath "$RUNNER_TEMP/HealthApp.xcresult" \
-            CODE_SIGNING_ALLOWED=NO \
-            test
+        run: bash ../../scripts/ios_simulator_ci.sh build-for-testing
+
+      - name: Run iOS simulator tests
+        id: simulator
+        timeout-minutes: 60
+        shell: bash
+        run: bash ../../scripts/ios_simulator_ci.sh test-without-building
 
       - name: Verify simulator test results
         if: ${{ !cancelled() && steps.simulator.outcome != 'skipped' }}
