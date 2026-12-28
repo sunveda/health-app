@@ -169,6 +169,49 @@ final class WellnessSampleTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["再読み取り済み"].exists)
     }
 
+    func testScenarioChangeResetsEmptyRefreshAndKeepsSelectedDay() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons.matching(identifier: "Health").firstMatch.tap()
+        app.buttons["wellness-sample-entry"].tap()
+        let limited = "一部の期間のみ"
+        tapRow(limited, in: app)
+        tapRow("wellness-sample-period", in: app)
+        app.buttons["11月2日"].tap()
+
+        let zero = app.staticTexts["11月2日：0歩"]
+        let later = app.staticTexts["11月3日：600歩"]
+        let empty = app.staticTexts["この期間に表示できるデータはありません"]
+        let close = app.buttons["閉じる"]
+        func readSteps(expectZero: Bool) {
+            tapRow("wellness-purpose-歩数", in: app)
+            let read = app.buttons["架空の歩数を表示"]
+            app.reveal(read)
+            XCTAssertTrue(read.waitForExistence(timeout: 5))
+            XCTAssertFalse(zero.exists)
+            XCTAssertFalse(later.exists)
+            XCTAssertFalse(empty.exists)
+            app.tapRow(read)
+            XCTAssertTrue((expectZero ? zero : empty).waitForExistence(timeout: 5))
+            XCTAssertFalse((expectZero ? empty : zero).exists)
+            XCTAssertFalse(later.exists)
+        }
+
+        readSteps(expectZero: true)
+        tapRow("空の読み取り結果で更新する（見本）", in: app)
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(zero.exists)
+        app.tapRow(close)
+        readSteps(expectZero: false)
+        app.tapRow(close)
+
+        tapRow("読み取り共有なし", in: app, towardTop: true)
+        readSteps(expectZero: false)
+        app.tapRow(close)
+        tapRow(limited, in: app, towardTop: true)
+        readSteps(expectZero: true)
+    }
+
     func testChangingDayRequiresANewReadAndDistinguishesZero() {
         let app = XCUIApplication()
         app.launch()

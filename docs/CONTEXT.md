@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#153](https://github.com/sunveda/health-app/pull/153), the [iOS wellness sample](wellness-baseline.md) requires a new UI check for a same-day scenario change after an empty refresh. [#153 Android](https://github.com/sunveda/health-app/actions/runs/52201050784/job/161422809738) passed all 29 required cases. The new 32-case iOS inventory still needs a simulator run.
+
 - After [#152](https://github.com/sunveda/health-app/pull/152), [Android CI](development.md#android) checks both Kotlin debug test source sets against the required cases and rejects contradictory suite results. These checks run without an SDK. Native execution remains a separate job.
 
 - After [#151](https://github.com/sunveda/health-app/pull/151), the [iOS verifier](development.md#3-ci-jobs) checks nested attempts against case results and rejects repeated or expected failures hidden by passing totals. [#150 iOS](https://github.com/sunveda/health-app/actions/runs/52196948545/job/161409656696) passed 18 unit and 13 UI tests plus both package checks.
