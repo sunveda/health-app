@@ -74,9 +74,15 @@
     <dialog id="removal" aria-labelledby="removal-title" aria-describedby="removal-effect">
       <h2 id="removal-title">文書 A を削除しますか？</h2>
       <p id="removal-effect">削除を確定すると、文書 A はすぐに閲覧できなくなります。この見本では、バックアップからも復元できません。文書 B は残ります。</p>
+      <p><label><input type="checkbox" autocomplete="off" id="lose-removal"> 削除の応答が届かない状態を試す</label></p>
       <button id="keep" autofocus>キャンセル</button>
       <button id="confirm-delete">文書 A の削除を確定する</button>
     </dialog>
+    <div id="removal-receipt" hidden>
+      <p>同じ要求を再送しても、削除処理は最初に戻りません。</p>
+      <button id="repeat-removal" aria-describedby="removal-progress">同じ削除要求を再送する</button>
+      <p id="removal-progress" aria-live="polite"></p>
+    </div>
     <button id="restore">期限前のバックアップを復元する</button>
     <button id="interrupt">削除の中断を試す</button>
     <button id="finish">削除処理を完了する</button>
@@ -96,6 +102,8 @@
   let previousRead = null;
   let heldScan = null;
   let submittedReview = null;
+  let removalRequest = null;
+  let removalCount = 0;
   let reviewed = false;
   let rejected = false;
   const byId = id => document.getElementById(id);
@@ -114,6 +122,7 @@
   const confirmDelete = byId('confirm-delete');
   function dismissRemoval() {
     confirmDelete.onclick = null;
+    ownerView.querySelector('#lose-removal').checked = false;
     if (removal.open) removal.close();
   }
   byId('keep').onclick = dismissRemoval;
@@ -121,6 +130,7 @@
   function changeActor() {
     dismissRemoval();
     if (document.hidden) actor.value = 'out';
+    removalRequest = null;
     session++;
     opened = null;
     byId('outside-result').textContent = '';
@@ -178,6 +188,10 @@
     byId('reject-scan').disabled = byId('scan-error').disabled = !pendingScan;
     byId('deliver-scan').disabled = heldScan === null;
     const cleanup = removals.get('A');
+    byId('removal-receipt').hidden = byId('repeat-removal').disabled = !removalRequest;
+    byId('removal-progress').textContent = removalRequest
+      ? (removalRequest.lost && cleanup === 'pending' ? '応答が届きませんでした。同じ削除要求を再送してください。' : '')
+        + '文書 A · ' + labels[cleanup] + '。削除記録（検証用） · ' + removalCount + ' 件' : '';
     byId('rejection').hidden = byId('cleanup').hidden = !rejected;
     byId('cleanup').textContent = rejected ? '受信データ（検証用） · ' + labels[cleanup] : '';
     byId('interrupt').disabled = cleanup !== 'pending';
@@ -244,15 +258,28 @@
     render('文書 A の検査結果を保留しました。');
   };
   byId('deliver-scan').onclick = () => deliverScan(heldScan, 'clean');
-  function startRemoval(reason) {
+  function startRemoval(reason, loseReply = false) {
+    // Both the first request and its redelivery go through the same removal record.
+    const existing = removals.get('A');
+    if (existing) {
+      if (!removalRequest) return;
+      removalRequest.lost = false;
+      render('前の要求を確認しました。文書 A · ' + labels[existing] + '。');
+      return;
+    }
     dismissRemoval();
     generation++;
+    removalCount++;
+    if (!rejected) removalRequest = { reason, lost: loseReply };
     reviewed = false;
     removals.set('A', 'pending');
     active.delete('A');
-    render(reason + '文書 A の閲覧を停止しました。削除処理中です。');
-    byId('restore').focus();
+    render(loseReply ? '応答が届きませんでした。' : reason + '文書 A の閲覧を停止しました。削除処理中です。');
+    byId(loseReply ? 'repeat-removal' : 'restore').focus();
   }
+  byId('repeat-removal').onclick = () => {
+    if (removalRequest) startRemoval(removalRequest.reason);
+  };
   byId('expire').onclick = () => startRemoval('保存期限を過ぎました。');
   removeButton.onclick = () => {
     if (removal.open || removals.has('A')) return;
@@ -262,11 +289,12 @@
     confirmDelete.onclick = () => {
       if (!removal.open || document.hidden || actor.value !== 'owner' ||
           pending.session !== session || pending.generation !== generation || removals.has('A')) return;
-      startRemoval('削除を受け付けました。');
+      startRemoval('削除を受け付けました。', byId('lose-removal').checked);
     };
   };
   byId('restore').onclick = () => {
     dismissRemoval();
+    removalRequest = null;
     generation++;
     reviewed = false;
     active = new Map([...backup].filter(([id]) => !removals.has(id)));

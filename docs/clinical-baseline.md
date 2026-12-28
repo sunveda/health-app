@@ -169,6 +169,12 @@ Open the [offline exercise](prototypes/clinical-retention.html), complete the sc
 
 Open the dialog again and leave the page. Returning to the owner view must require a fresh choice. A restore, scope change or automatic removal also dismisses the dialog. To proceed, choose **文書 A の削除を確定する**. Access ends immediately and cleanup becomes pending. Expiry and rejection still run without user confirmation. This is a synthetic document in page memory.
 
+#### Retry a removal request during scanning
+
+In the [offline exercise](prototypes/clinical-retention.html), hold the scan result before opening A, then open B. Choose deletion, select **削除の応答が届かない状態を試す** and confirm. A is immediately unavailable. Deliver the delayed result and choose **同じ削除要求を再送する**. The original cleanup is still in progress. Repeat with expiry as the initiating event.
+
+Interrupt cleanup and resubmit the same request. It must still report that cleanup needs a retry. Only the separate cleanup retry can complete it. Resubmit after completion and verify A stays removed, the exercise still shows one removal record and B remains open. Restoring the backup or changing accounts clears the simulated request. A held scan cannot restore access. The in-memory record only demonstrates the expected behavior. A storage adapter still needs evidence of durable deduplication across retries.
+
 #### Leave the retention exercise
 
 Open the [offline retention exercise](prototypes/clinical-retention.html), finish the scan, open A and simulate losing the confirmation reply. Choose **見本からサインアウトする** or hide the tab. Returning to the same page, including a browser cache restore, leaves the exercise signed out. Choose **本人** explicitly. The single sample confirmation remains and no document opens. Retry the old read and confirmation, then open A with a fresh permission. Repeat after interrupting a deletion. The cleanup remains pending and A stays unavailable.
