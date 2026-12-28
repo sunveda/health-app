@@ -108,6 +108,12 @@ python3 -m unittest discover -s packages/domain -p 'test_export_confirmation.py'
 
 The six session examples use fresh in-memory stores. For restart checks, the fixture opens two separate temporary SQLite databases. One records the reviewed binding and pending attempt before dispatch. The other represents the destination and commits a synthetic receipt independently. Preview selection, sign-in and acknowledgement start over after every process exit.
 
+### Resolve an earlier version before sending again
+
+In the offline restart fixture, an unknown delivery reserves the resident and case until the original attempt has a known outcome. Reopening the same review still offers lookup. Changing the destination, revision, year or rules must never bypass that check. A conflicting confirmation closes the changed preview and directs the user back to the original review. It reveals no receipt or destination from that review. Only the exact original binding can look up its outcome.
+
+After lookup returns the existing receipt or confirms absence, review the changed details again before a separate send. An unavailable lookup keeps the restriction in place across restarts. Another resident or a different case has an independent rehearsal. If two clients confirm different versions concurrently and the first outcome remains unknown, only one may reach the dummy destination. This is a proposed S9 acceptance condition. Q7 remains open.
+
 ## Rehearse a lost response across restarts
 
 Run the Japanese walkthrough twice with the same empty temporary directory. The command uses the documented consultation fixture by default.
@@ -119,6 +125,8 @@ python3 packages/domain/fixtures.py --rehearse-recovery "$recovery_dir"
 ```
 
 On the first run, enter `a` to acknowledge the displayed case, then `l` to simulate losing the response after the dummy destination accepts it. The session exits. On the second run, review the details again and enter `a`, then `s`. The pending attempt asks for lookup. Enter `r` to recover the original synthetic receipt, then `q` to leave. The two fixture databases remain in the temporary directory for another rehearsal. Use a fresh directory to start a separate example.
+
+To try the same change of destination as the browser exercise, start in a fresh directory. Run the command once with `--desk B` and enter `a`, then `l`. Reopen without that option (desk A) and enter `a`, then `s`. The rehearsal must stop without a second send or a receipt. Reopen with `--desk B`, enter `a`, then `r` to recover the first receipt. The switch accepts only A and B, two labels for the local dummy destination.
 
 Run the restart acceptance checks with `python3 -m unittest discover -s packages/domain -p 'test_export_restart.py' -v`. The tests terminate the client immediately before delivery, after the destination commits and after the local receipt commits. They check lookup before retry, isolation of the original account and reviewed revision, one receipt across two confirming clients, and the terminal walkthrough. A missing or mismatched destination database blocks the rehearsal until the original pair is restored. The receipt stands in for one delivery to a local test double. Device lifecycle, production storage, and the selected export adapter still need their own acceptance checks.
 

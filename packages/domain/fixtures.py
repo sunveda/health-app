@@ -63,7 +63,10 @@ if __name__ == "__main__":
     mode.add_argument("--rehearse-recovery", metavar="DIRECTORY", type=Path,
                       help="reopen a local synthetic confirmation rehearsal in an existing directory")
     mode.add_argument("--review", action="store_true", help="walk through bundled previews in Japanese")
+    parser.add_argument("--desk", choices=("A", "B"), help="fictional recovery destination (default A)")
     args = parser.parse_args()
+    if args.desk and args.rehearse_recovery is None:
+        parser.error("--desk requires --rehearse-recovery")
     selected = args.case_id
     if args.rehearse_recovery is not None:
         from sqlite3 import Error as DatabaseError
@@ -72,7 +75,7 @@ if __name__ == "__main__":
         if not args.rehearse_recovery.is_dir():
             parser.error("--rehearse-recovery requires an existing fixture directory")
         try:
-            rehearse_recovery(args.rehearse_recovery, selected or READY)
+            rehearse_recovery(args.rehearse_recovery, selected or READY, args.desk or "A")
         except (FixtureStoreMismatch, DatabaseError) as error:
             parser.exit(1, f"復旧の練習用データを開けませんでした。元のデータベース2件を確認してください。 ({error})\n")
         except EOFError:
