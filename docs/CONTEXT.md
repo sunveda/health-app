@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#177](https://github.com/sunveda/health-app/pull/177), [iOS status](development.md#check-a-hosted-ios-run) can check the runner assignment failure observed on [#175 attempt 1](https://github.com/sunveda/health-app/actions/runs/52231738650/job/161521067750) with `--runner-note`. Other cancellation causes remain unverified.
+
 - After [#176](https://github.com/sunveda/health-app/pull/176), [iOS run status](development.md#check-a-hosted-ios-run) shows the age of each queued or active job and the lifetime of completed attempts with `--timings`. No extra API calls or native changes.
 
 - After [#175](https://github.com/sunveda/health-app/pull/175), the [offline S9 receipt exercise](expense-preview.md#resume-the-receipt-exercise) cancels an open confirmation on exit and preserves outstanding lookups. [#174 iOS](https://github.com/sunveda/health-app/actions/runs/52230247651/job/161516398903) passed 18 unit tests, 14 UI tests and both package checks.

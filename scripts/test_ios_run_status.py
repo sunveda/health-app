@@ -255,6 +255,63 @@ class RunStatusTests(unittest.TestCase):
                         created_at="2026-12-28T00:03:01Z")
         self.assertEqual(summarize(self.data, 42, timing_at=now), summarize(self.data, 42))
 
+    @patch("ios_run_status.subprocess.run")
+    @patch("ios_run_status.read_jobs")
+    def test_runner_note_is_pinned_to_newest_step_free_cancellation(self, read, run):
+        base = "https://api.github.com/repos/sunveda/health-app/check-runs/"
+        previous = dict(self.job, run_attempt=1, id=55, conclusion="cancelled", steps=[],
+                        check_run_url=base + "55")
+        self.job.update(conclusion="cancelled", steps=[], check_run_url=base + "56")
+        active = dict(self.job, run_attempt=3, id=57, conclusion=None, status="queued")
+        read.return_value = dict(total_count=3, jobs=[self.job, active, previous])
+        run.return_value.stdout = json.dumps([
+            dict(annotation_level="notice", message="private"),
+            dict(annotation_level="failure",
+                 message="The job was not acquired by Runner of type hosted even after multiple attempts"),
+        ])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(["42", "--history", "--runner-note", "--counts"]), 3)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0][-1],
+                         "repos/sunveda/health-app/check-runs/56/annotations?per_page=100")
+        self.assertIn("attempt 2 · GitHub could not assign", out.getvalue())
+        self.assertIn("Waiting", out.getvalue())
+        self.assertNotIn("private", out.getvalue())
+
+    @patch("ios_run_status.subprocess.run")
+    @patch("ios_run_status.read_jobs")
+    def test_runner_note_does_not_infer_a_cause_or_echo_annotations(self, read, run):
+        read.return_value = self.data
+        self.job.update(conclusion="cancelled", steps=[],
+                        check_run_url="https://api.github.com/repos/sunveda/health-app/check-runs/56")
+        for payload in ("private", "{}", '[{"annotation_level":"notice","message":"private"}]'):
+            run.return_value.stdout = payload
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(main(["42", "--runner-note"]), 1)
+            self.assertIn("could not be verified", out.getvalue())
+            self.assertNotIn("private", out.getvalue())
+        run.side_effect = subprocess.TimeoutExpired("private", 20)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["42", "--runner-note"]), 1)
+
+    @patch("ios_run_status.subprocess.run")
+    @patch("ios_run_status.read_jobs")
+    def test_runner_note_skips_unrelated_unpinned_or_started_jobs(self, read, run):
+        read.return_value = self.data
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["42", "--runner-note"]), 0)
+            self.job.update(conclusion="cancelled",
+                            check_run_url="https://api.github.com/repos/sunveda/health-app/check-runs/56")
+            self.assertEqual(main(["42", "--runner-note"]), 1)
+            self.job.update(steps=[])
+            self.assertEqual(main(["42"]), 1)
+            self.assertEqual(main(["42", "--runner-note", "--head", "b"*40]), 2)
+            self.job.update(check_run_url="https://example.invalid/56")
+            self.assertEqual(main(["42", "--runner-note"]), 1)
+        run.assert_not_called()
+
     def test_queue_is_distinct_from_an_active_test_run(self):
         self.job.update(status="queued", steps=[], labels=["macos-15"], conclusion=None)
         code, text = summarize(self.data, 42)
