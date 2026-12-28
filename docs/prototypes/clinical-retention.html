@@ -15,6 +15,7 @@
   button { font: inherit; min-height: 2.75rem; max-width: 100%; margin: .25rem 0; padding: .4rem .7rem; color: #174a3e; border: 1px solid #578277; background: #f8fcfa; border-radius: .5rem; overflow-wrap: anywhere; }
   button:enabled { cursor: pointer; }
   button:disabled { border-color: #d9e1df; color: #66716f; background: #eff3f2; }
+  #cleanup { text-wrap: balance; }
   #delete:enabled { color: #952e23; border-color: #aa473b; background: #fff8f7; }
   #contents, #result:not(:empty) { background: #e4f2ec; padding: .75rem; border-left: .25rem solid #16684f; }
   :focus-visible { outline: 3px solid #16684f; outline-offset: 2px; }
@@ -26,6 +27,7 @@
   <section aria-labelledby="documents">
     <h2 id="documents">現在の文書</h2>
     <p class="record"><span>文書 A · <span id="state-a"></span></span> <button id="open-a">文書 A を開く</button></p>
+    <p hidden id="rejection">文書 A を受け付けられませんでした。</p>
     <p class="record"><span>文書 B · <span id="state-b"></span></span> <button id="open-b">文書 B を開く</button></p>
     <p id="contents" hidden></p>
     <p>文書 A を開くと、その時点の閲覧許可を保存します。復元や削除のあとで同じ許可を試せます。</p>
@@ -44,6 +46,10 @@
     <p>検査結果を保留したまま復元すると、復元前の結果では文書 A を開けません。復元後に新しい検査が必要です。</p>
     <button id="hold-scan">文書 A の検査結果を保留する</button>
     <button id="deliver-scan">保留した検査結果を届ける</button>
+    <p>拒否とエラーでは、利用者に同じ案内が表示されます。受け付けられなかった文書は、復元しても開けません。</p>
+    <button id="reject-scan">文書 A の検査で拒否を試す</button>
+    <button id="scan-error">文書 A の検査でエラーを試す</button>
+    <p id="cleanup" hidden></p>
     <button id="expire">文書 A の保存期限を過ぎる</button>
     <button id="delete">文書 A を削除する</button>
     <button id="restore">期限前のバックアップを復元する</button>
@@ -64,13 +70,14 @@
   let heldScan = null;
   let submittedReview = null;
   let reviewed = false;
+  let rejected = false;
   const byId = id => document.getElementById(id);
   const labels = { quarantined: '隔離中', ready: '閲覧可能', pending: '削除処理中', failed: '削除の再試行待ち', removed: '削除済み' };
 
   function render(message) {
     for (const id of backup.keys()) {
       const stage = removals.get(id) ?? active.get(id);
-      byId('state-' + id.toLowerCase()).textContent = labels[stage];
+      byId('state-' + id.toLowerCase()).textContent = id === 'A' && rejected ? '受付不可' : labels[stage];
       byId('open-' + id.toLowerCase()).disabled = stage !== 'ready';
     }
     if (active.get(opened) !== 'ready') opened = null;
@@ -82,9 +89,13 @@
     byId('expire').disabled = removals.has('A');
     byId('delete').disabled = removals.has('A');
     byId('replay').disabled = previousRead === null;
-    byId('hold-scan').disabled = active.get('A') !== 'quarantined';
+    const pendingScan = active.get('A') === 'quarantined';
+    byId('hold-scan').disabled = !pendingScan;
+    byId('reject-scan').disabled = byId('scan-error').disabled = !pendingScan;
     byId('deliver-scan').disabled = heldScan === null;
     const cleanup = removals.get('A');
+    byId('rejection').hidden = byId('cleanup').hidden = !rejected;
+    byId('cleanup').textContent = rejected ? '受信データ（検証用） · ' + labels[cleanup] : '';
     byId('interrupt').disabled = cleanup !== 'pending';
     byId('finish').disabled = cleanup !== 'pending' && cleanup !== 'failed';
     byId('finish').textContent = cleanup === 'failed' ? '削除を再試行する' : '削除処理を完了する';
@@ -122,7 +133,7 @@
   byId('confirm').onclick = () => confirmReview(generation, false);
   byId('lose-reply').onclick = () => confirmReview(generation, true);
   byId('retry-review').onclick = () => confirmReview(submittedReview, false);
-  function deliverScan(version) {
+  function deliverScan(version, outcome) {
     if (version !== generation) {
       render('以前の文書に対する検査結果は使えません。');
       return;
@@ -131,16 +142,24 @@
       render('検査通知による変更はありません。');
       return;
     }
+    if (outcome !== 'clean') {
+      // Keep the owner's failure separate from the simulated object's cleanup state.
+      rejected = true;
+      startRemoval('受付不可です。');
+      return;
+    }
     active.set('A', 'ready');
     render('文書 A の検査が完了しました。');
   }
-  byId('scan').onclick = () => deliverScan(generation);
+  byId('scan').onclick = () => deliverScan(generation, 'clean');
+  byId('reject-scan').onclick = () => deliverScan(generation, 'rejected');
+  byId('scan-error').onclick = () => deliverScan(generation, 'error');
   byId('hold-scan').onclick = () => {
     if (active.get('A') !== 'quarantined') return;
     heldScan = generation;
     render('文書 A の検査結果を保留しました。');
   };
-  byId('deliver-scan').onclick = () => deliverScan(heldScan);
+  byId('deliver-scan').onclick = () => deliverScan(heldScan, 'clean');
   function startRemoval(reason) {
     generation++;
     reviewed = false;
