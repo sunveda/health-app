@@ -104,6 +104,32 @@ class AndroidReports(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(self.directory)
 
+    def test_reports_fixed_failure_categories_without_identifiers(self):
+        def check(expected):
+            errors = StringIO()
+            with redirect_stderr(errors):
+                self.assertEqual(main(self.directory), 1)
+            self.assertEqual(errors.getvalue().strip(), expected)
+
+        self.suite[0].set("name", "private fixture")
+        self.save(self.suite)
+        check(f"Missing 1 of {len(REQUIRED)} required Android cases.")
+        duplicate = self.directory / "TEST-private.xml"
+        ET.ElementTree(self.suite).write(duplicate)
+        check("Duplicate Android case.")
+        duplicate.unlink()
+        ET.SubElement(self.suite[0], "failure").text = "private details"
+        self.save(self.suite)
+        check("Invalid or unsuccessful Android case.")
+        self.suite.set("failures", "1")
+        self.save(self.suite)
+        check("Invalid Android suite structure or unsuccessful totals.")
+        for path in self.directory.glob("TEST-*.xml"):
+            path.unlink()
+        check("No Android debug test reports found.")
+        duplicate.write_text("<private>")
+        check("Unreadable Android debug test report.")
+
     def test_missing_or_malformed_output_fails_privately(self):
         path = self.directory / "TEST-private.xml"
         path.write_text("<private>")
