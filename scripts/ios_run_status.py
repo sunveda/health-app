@@ -1,6 +1,8 @@
 """Read the latest iOS job or its prerequisite metadata for Health App Native CI runs."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import io
 from datetime import datetime, timezone
 import json
 import re
@@ -327,6 +329,8 @@ def main(argv=None):
     target.add_argument("run_id", type=int, nargs="?")
     target.add_argument("--pr", type=int, action="append", metavar="NUMBER",
                         help="Check a Health App pull request. Repeat to check several in order.")
+    parser.add_argument("--parallel", action="store_true",
+                        help="Check up to three PRs concurrently and report in argument order")
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
@@ -341,6 +345,8 @@ def main(argv=None):
     if min(targets) <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
         parser.error("Provide a positive run ID or PR number and a full commit SHA when pinning the head.")
     if len(targets) == 1:
+        if args.parallel:
+            parser.error("Use --parallel with at least two distinct PR numbers.")
         args.pr = targets[0] if args.pr else None
         return check_run(args)
     if args.head or len(set(targets)) != len(targets):
@@ -350,11 +356,27 @@ def main(argv=None):
     groups = {1: "Failed", 2: "Unverified", 3: "In progress", 0: "Passed"}
     results = {code: [] for code in groups}
     pending = {}
-    for number in targets:
+    def inspect(number):
         current = argparse.Namespace(**vars(args))
         current.pr = number
-        status = check_run(current, pending=pending)
-        results[status].append(f"#{number}")
+        stages = {}
+        output, errors = io.StringIO(), io.StringIO()
+        status = check_run(current, pending=stages, output=output, errors=errors)
+        return number, status, stages, output.getvalue(), errors.getvalue()
+
+    def display(reports):
+        for number, status, stages, output, errors in reports:
+            sys.stdout.write(output)
+            sys.stderr.write(errors)
+            results[status].append(f"#{number}")
+            for stage, prs in stages.items():
+                pending.setdefault(stage, []).extend(prs)
+
+    if args.parallel:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            display(pool.map(inspect, targets))
+    else:
+        display(map(inspect, targets))
     print("Health App iOS summary")
     for code, label in groups.items():
         if results[code]:
@@ -365,10 +387,10 @@ def main(argv=None):
     return next(code for code in groups if results[code])
 
 
-def check_run(args, *, pending=None):
+def check_run(args, *, pending=None, output=None, errors=None):
     def report_error(message):
         prefix = f"Health App PR #{args.pr} · " if args.pr else ""
-        print(prefix + message, file=sys.stderr)
+        print(prefix + message, file=errors if errors is not None else sys.stderr)
 
     try:
         if args.pr:
@@ -397,7 +419,7 @@ def check_run(args, *, pending=None):
             counts = test_counts(latest["id"])
         except (OSError, subprocess.SubprocessError, ValueError):
             if not args.pr:
-                print(message)
+                print(message, file=output)
             report_error("Cannot verify simulator counts from the latest iOS job log.")
             return 2
         message += "\n" + counts
@@ -411,8 +433,8 @@ def check_run(args, *, pending=None):
         if pending is not None and code == 3:
             stage = pending_stage(jobs["jobs"], attempt)
             pending.setdefault(stage, []).append(f"#{args.pr}")
-        print(f"Health App PR #{args.pr}")
-    print(message)
+        print(f"Health App PR #{args.pr}", file=output)
+    print(message, file=output)
     return code
 
 
