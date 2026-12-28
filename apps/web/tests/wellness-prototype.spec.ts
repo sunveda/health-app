@@ -454,3 +454,82 @@ test("the Android scenario shows current simulated grants independently of its s
 	await page.reload();
 	await expect(summary).toHaveCount(0);
 });
+
+test("a manual pause clears results and requires another explicit read after return", async ({
+	page,
+}) => {
+	await page.getByLabel("確認用のシナリオ").selectOption("ios-limited");
+	await page.getByLabel("対象期間（2026年11月）").selectOption("2");
+	await read(page, "歩数");
+	await expect(result(page)).toContainText("11月2日：0歩");
+	await page.getByRole("button", { name: "表示を一時停止する" }).click();
+	const resume = page.getByRole("button", { name: "見本を再開する" });
+	await expect(resume).toBeFocused();
+	await expect(page.locator("#observations")).toBeEmpty();
+	await expect(page.locator("#read-actions")).toBeEmpty();
+	await expect(page.locator("#read-period")).toBeEmpty();
+	await expect(page.locator("#exercise")).toBeHidden();
+	await resume.press("Enter");
+	await expect(page.locator("#fixture")).toBeFocused();
+	await expect(page.locator("#period")).toHaveValue("2");
+	await expect(result(page)).toHaveCount(0);
+	await read(page, "歩数");
+	await expect(result(page)).toContainText("11月2日：0歩");
+});
+
+test("leaving during a simulated Android grant cancels it without revoking prior access", async ({
+	page,
+}) => {
+	await page.getByLabel("確認用のシナリオ").selectOption("android-steps");
+	await read(page, "心拍数");
+	await page
+		.getByRole("button", { name: "心拍数の読み取り許可を試す" })
+		.click();
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await page.evaluate(() => {
+		window.dispatchEvent(
+			new PageTransitionEvent("pagehide", { persisted: true }),
+		);
+		window.dispatchEvent(
+			new PageTransitionEvent("pageshow", { persisted: true }),
+		);
+		document.getElementById("grant")?.click();
+	});
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(page.locator("#access-title")).toBeEmpty();
+	await expect(page.locator("#current-grants")).toBeHidden();
+	await page.getByRole("button", { name: "見本を再開する" }).click();
+	await expect(result(page)).toHaveCount(0);
+	await read(page, "心拍数");
+	await expect(result(page)).toContainText("読み取り権限が必要");
+	await read(page, "歩数");
+	await expect(result(page)).toContainText("600歩");
+});
+
+test("a hidden tab dismisses a purpose sheet and cannot read or resume in the background", async ({
+	page,
+}) => {
+	await page.getByLabel("確認用のシナリオ").selectOption("ios-limited");
+	await read(page, "歩数");
+	await page.getByRole("button", { name: "心拍数の利用目的" }).click();
+	await page.evaluate(() => {
+		Object.defineProperty(document, "hidden", {
+			configurable: true,
+			value: true,
+		});
+		document.dispatchEvent(new Event("visibilitychange"));
+		document.getElementById("resume")?.click();
+		document
+			.querySelector<HTMLButtonElement>('[data-read="heart-rate"]')
+			?.click();
+		Reflect.deleteProperty(document, "hidden");
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(page.locator("#observations")).toBeEmpty();
+	await expect(page.locator("#resume")).toBeFocused();
+	await page.locator("#resume").click();
+	await expect(result(page)).toHaveCount(0);
+	await read(page, "心拍数");
+	await expect(result(page)).toContainText("72回/分");
+});

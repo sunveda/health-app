@@ -21,6 +21,11 @@
 <main>
   <h1>健康データの利用目的（見本）</h1>
   <p>この見本では端末の健康データにアクセスしません。すべての記録は架空です。</p>
+  <div id="paused" hidden>
+    <p>表示を一時停止しました。記録を確認するには、再開して項目を選び直してください。</p>
+    <button type="button" id="resume">見本を再開する</button>
+  </div>
+  <div id="exercise">
   <label for="fixture">確認用のシナリオ</label>
   <select id="fixture" autocomplete="off">
     <optgroup label="iOS">
@@ -53,6 +58,9 @@
     <div id="read-actions"></div>
     <button type="button" id="close-result">結果を閉じる</button>
   </section>
+  <p>この画面から離れると、読み取り結果と確認中のダイアログは閉じます。</p>
+  <button type="button" id="pause">表示を一時停止する</button>
+  </div>
 </main>
 <dialog id="steps" aria-labelledby="steps-title" aria-describedby="steps-purpose">
   <h2 id="steps-title">歩数の利用目的</h2>
@@ -82,6 +90,7 @@
 <script>
   for (const button of document.querySelectorAll('button[data-dialog]')) {
     button.addEventListener('click', () => {
+      if (exercise.hidden || document.hidden) return;
       button.focus();
       document.getElementById(button.dataset.dialog).showModal();
     });
@@ -101,6 +110,34 @@
   const grant = document.getElementById('grant');
 
   const hiddenSamples = new Set();
+  const exercise = document.getElementById('exercise');
+  const paused = document.getElementById('paused');
+  const resume = document.getElementById('resume');
+
+  function pause() {
+    exercise.hidden = true;
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    grant.onclick = null;
+    grant.textContent = '';
+    document.getElementById('access-title').textContent = '';
+    document.getElementById('access-purpose').textContent = '';
+    clearResult();
+    paused.hidden = false;
+    if (!document.hidden) resume.focus();
+  }
+  function onReturn() {
+    if (!paused.hidden && !document.hidden) resume.focus();
+  }
+  document.getElementById('pause').addEventListener('click', pause);
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : onReturn());
+  window.addEventListener('pagehide', pause);
+  window.addEventListener('pageshow', onReturn);
+  resume.addEventListener('click', () => {
+    if (document.hidden || paused.hidden) return;
+    paused.hidden = true;
+    exercise.hidden = false;
+    fixture.focus();
+  });
 
   function showCurrentGrants() {
     const summary = document.getElementById('current-grants');
@@ -119,6 +156,7 @@
   }
 
   function clearResult() {
+    document.getElementById('close-result').onclick = null;
     result.hidden = true;
     observations.replaceChildren();
     readActions.replaceChildren();
@@ -130,7 +168,9 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = text;
-    button.addEventListener('click', onClick);
+    button.addEventListener('click', () => {
+      if (button.isConnected && !exercise.hidden && !document.hidden) onClick();
+    });
     return button;
   }
 
@@ -142,6 +182,7 @@
       document.getElementById('access-purpose').textContent = document.getElementById(metric + '-purpose').textContent;
       grant.textContent = labels[metric] + 'だけ許可する';
       grant.onclick = () => {
+        if (!access.open || exercise.hidden || document.hidden) return;
         grants.add(metric);
         showCurrentGrants();
         access.close();
@@ -215,6 +256,7 @@
   fixture.addEventListener('change', resetScenario);
   for (const button of document.querySelectorAll('button[data-read]')) {
     button.addEventListener('click', () => {
+      if (!button.closest('dialog').open || exercise.hidden || document.hidden) return;
       button.closest('dialog').close();
       showRead(button.dataset.read);
     });
