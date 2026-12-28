@@ -31,6 +31,28 @@ class PortalContractTests(unittest.TestCase):
             with self.subTest(fixture=name):
                 self.validator.validate(payload)
 
+    def test_disabled_sync_on_each_native_platform(self):
+        for name in ("ios-connected", "android-permission-denied"):
+            with self.subTest(fixture=name):
+                payload = deepcopy(self.fixtures[name])
+                payload["wellnessSync"].update(status="not_connected", lastSyncedAt=None)
+                self.validator.validate(payload)
+
+    def test_local_read_evidence_cannot_extend_the_current_sync_contract(self):
+        # Synthetic incompatibility probes for the S3 review, not proposed wire fields.
+        for name in ("ios-connected", "android-permission-denied"):
+            for field, value, keyword in (
+                ("metricAccess", {"steps": True, "heartRate": False}, "additionalProperties"),
+                ("records", [{"steps": 0}], "additionalProperties"),
+                ("status", "partial", "enum"),
+                ("status", "unknown", "enum"),
+            ):
+                with self.subTest(fixture=name, field=field, value=value):
+                    payload = deepcopy(self.fixtures[name])
+                    payload["wellnessSync"][field] = value
+                    path = ["wellnessSync", field] if keyword == "enum" else ["wellnessSync"]
+                    self.assert_rejection(payload, path, keyword)
+
     def test_rejects_invalid_values(self):
         cases = [
             ("identity", "pairwiseSub", "", "minLength"),

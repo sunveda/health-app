@@ -124,4 +124,4 @@ Apple documents limits on observing read authorization and the possibility of li
 | Remove Android steps access between the permission check and read | Handle the failed read without displaying stale metrics or updating a success timestamp. Returning later rechecks current access. |
 | Open the same feature on web | Show the web capability state. No native permission prompt appears and opening the screen creates no wellness-sync event. |
 
-Use synthetic adapter outcomes for these checks. Before wiring real clients, review how to represent per-metric and unknown read access with the S3 contract owner. The current aggregate status serves the shipping stubs. Foreground reads and system-sheet completion do not create a backend `lastSyncedAt` value.
+Use synthetic adapter outcomes for these checks. Before wiring real clients, review the [S3 proposal for per-metric and unknown access](contract-expansion-plan.md#local-wellness-reads-and-sync-status) with the contract owner. The current aggregate status serves the shipping stubs. Foreground reads and system-sheet completion do not create a backend `lastSyncedAt` value.
