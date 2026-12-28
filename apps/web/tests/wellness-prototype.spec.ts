@@ -6,6 +6,9 @@ const prototype = new URL(
 ).href;
 const result = (page: Page) => page.getByRole("region");
 
+const choice = (page: Page, value: string) =>
+	page.locator('input[type="radio"][value="' + value + '"]');
+
 async function read(page: Page, metric: "歩数" | "心拍数") {
 	await page.getByRole("button", { name: `${metric}の利用目的` }).click();
 	await page.getByRole("button", { name: `架空の${metric}を表示` }).click();
@@ -20,11 +23,9 @@ test.beforeEach(async ({ context, page }) => {
 test("the focused result describes the selected date and current outcome", async ({
 	page,
 }) => {
-	const scenario = page.getByLabel("確認用のシナリオ");
-	const date = page.getByLabel("対象期間（2026年11月）");
 	const region = result(page);
-	await scenario.selectOption("ios-limited");
-	await date.selectOption("2");
+	await choice(page, "ios-limited").check();
+	await choice(page, "2").check();
 	await read(page, "歩数");
 	const period = "対象期間：2026年11月2日 ";
 	await expect(region).toHaveAccessibleDescription(period + "11月2日：0歩");
@@ -42,7 +43,7 @@ test("the focused result describes the selected date and current outcome", async
 		period + "11月2日：0歩 （再読み取り済み）",
 	);
 
-	await scenario.selectOption("android-none");
+	await choice(page, "android-none").check();
 	await read(page, "心拍数");
 	await expect(region).toHaveAccessibleDescription(
 		period + "心拍数を読み取るには、この項目の読み取り権限が必要です。",
@@ -89,11 +90,9 @@ test("dismissal restores focus and preserves the last result", async ({
 test("closing a read clears its result and returns to its metric without resetting the scenario", async ({
 	page,
 }) => {
-	const scenario = page.getByLabel("確認用のシナリオ");
-	const period = page.getByLabel("対象期間（2026年11月）");
 	const close = result(page).getByRole("button", { name: "結果を閉じる" });
-	await scenario.selectOption("ios-limited");
-	await period.selectOption("2");
+	await choice(page, "ios-limited").check();
+	await choice(page, "2").check();
 	await read(page, "歩数");
 	await expect(result(page).getByRole("listitem")).toHaveText("11月2日：0歩");
 	await close.focus();
@@ -103,7 +102,7 @@ test("closing a read clears its result and returns to its metric without resetti
 	).toBeFocused();
 	await expect(result(page)).toHaveCount(0);
 	await expect(page.getByText("11月2日：0歩", { exact: true })).toHaveCount(0);
-	await expect(period).toHaveValue("2");
+	await expect(choice(page, "2")).toBeChecked();
 	await read(page, "歩数");
 	await result(page)
 		.getByRole("button", { name: "空の読み取り結果で更新する（見本）" })
@@ -115,8 +114,8 @@ test("closing a read clears its result and returns to its metric without resetti
 		"この期間に表示できるデータはありません",
 	);
 
-	await scenario.selectOption("android-both");
-	await period.selectOption("3");
+	await choice(page, "android-both").check();
+	await choice(page, "3").check();
 	await read(page, "心拍数");
 	await result(page)
 		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
@@ -134,14 +133,14 @@ test("both iOS empty scenarios produce the same per-metric result", async ({
 	page,
 }) => {
 	for (const metric of ["歩数", "心拍数"] as const) {
-		await page.getByLabel("確認用のシナリオ").selectOption("ios-empty");
+		await choice(page, "ios-empty").check();
 		await read(page, metric);
 		const empty = await result(page).textContent();
 		await expect(result(page)).toContainText(
 			"この期間に表示できるデータはありません",
 		);
 		await expect(result(page).getByRole("listitem")).toHaveCount(0);
-		await page.getByLabel("確認用のシナリオ").selectOption("ios-withheld");
+		await choice(page, "ios-withheld").check();
 		await expect(result(page)).toHaveCount(0);
 		await read(page, metric);
 		expect(await result(page).textContent()).toBe(empty);
@@ -156,7 +155,7 @@ test("both iOS empty scenarios produce the same per-metric result", async ({
 test("limited history preserves a measured zero and omits missing dates", async ({
 	page,
 }) => {
-	await page.getByLabel("確認用のシナリオ").selectOption("ios-limited");
+	await choice(page, "ios-limited").check();
 	await read(page, "歩数");
 	await expect(result(page).getByRole("listitem")).toHaveText([
 		"11月2日：0歩",
@@ -171,13 +170,11 @@ test("limited history preserves a measured zero and omits missing dates", async 
 test("an empty iOS refresh replaces only the selected metric's records", async ({
 	page,
 }) => {
-	const scenario = page.getByLabel("確認用のシナリオ");
-	const period = page.getByLabel("対象期間（2026年11月）");
 	for (const [metric, other] of [
 		["歩数", "心拍数"],
 		["心拍数", "歩数"],
 	] as const) {
-		await scenario.selectOption("ios-limited");
+		await choice(page, "ios-limited").check();
 		await read(page, metric);
 		const original = await result(page).getByRole("listitem").allTextContents();
 		expect(original.length).toBeGreaterThan(0);
@@ -189,22 +186,22 @@ test("an empty iOS refresh replaces only the selected metric's records", async (
 		await expect(result(page)).toContainText(
 			"この期間に表示できるデータはありません",
 		);
-		await period.selectOption("1");
+		await choice(page, "1").check();
 		await read(page, metric);
 		await result(page)
 			.getByRole("button", { name: "もう一度読み取る（見本）" })
 			.click();
 		await expect(result(page)).toContainText("再読み取り済み");
 		await expect(result(page).getByRole("listitem")).toHaveCount(0);
-		await period.selectOption("3");
+		await choice(page, "3").check();
 		await read(page, other);
 		await expect(result(page).getByRole("listitem")).toHaveCount(1);
 		await read(page, metric);
 		await expect(result(page).getByRole("listitem")).toHaveCount(0);
-		await scenario.selectOption("ios-empty");
+		await choice(page, "ios-empty").check();
 		await read(page, metric);
 		const neutral = await result(page).textContent();
-		await scenario.selectOption("ios-limited");
+		await choice(page, "ios-limited").check();
 		await read(page, metric);
 		await result(page)
 			.getByRole("button", { name: "空の読み取り結果で更新する（見本）" })
@@ -217,15 +214,14 @@ test("an empty iOS refresh replaces only the selected metric's records", async (
 		await expect(result(page).getByRole("listitem")).toHaveText(
 			original.slice(-1),
 		);
-		await scenario.selectOption("ios-empty");
-		await period.selectOption("all");
+		await choice(page, "ios-empty").check();
+		await choice(page, "all").check();
 	}
 });
 
 test("an iOS refresh changes only the dates included in that read", async ({
 	page,
 }) => {
-	const period = page.getByLabel("対象期間（2026年11月）");
 	const clear = result(page).getByRole("button", {
 		name: "空の読み取り結果で更新する（見本）",
 	});
@@ -233,18 +229,18 @@ test("an iOS refresh changes only the dates included in that read", async ({
 		name: "もう一度読み取る（見本）",
 	});
 	const rows = result(page).getByRole("listitem");
-	await page.getByLabel("確認用のシナリオ").selectOption("ios-limited");
-	await period.selectOption("2");
+	await choice(page, "ios-limited").check();
+	await choice(page, "2").check();
 	await read(page, "歩数");
 	await clear.click();
-	await period.selectOption("all");
+	await choice(page, "all").check();
 	await read(page, "歩数");
 	await expect(rows).toHaveText(["11月3日：600歩"]);
 	await clear.click();
-	await period.selectOption("2");
+	await choice(page, "2").check();
 	await read(page, "歩数");
 	await retry.click();
-	await period.selectOption("all");
+	await choice(page, "all").check();
 	await read(page, "歩数");
 	await expect(rows).toHaveText(["11月2日：0歩"]);
 	await expect(retry).toBeVisible();
@@ -258,8 +254,7 @@ test("an iOS refresh changes only the dates included in that read", async ({
 test("Android rechecks each metric and drops stale records on access loss", async ({
 	page,
 }) => {
-	const scenario = page.getByLabel("確認用のシナリオ");
-	await scenario.selectOption("android-both");
+	await choice(page, "android-both").check();
 	await read(page, "歩数");
 	await result(page)
 		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
@@ -273,7 +268,7 @@ test("Android rechecks each metric and drops stale records on access loss", asyn
 	await expect(result(page).getByRole("listitem")).toHaveText([
 		"11月3日：72回/分",
 	]);
-	await scenario.selectOption("android-steps");
+	await choice(page, "android-steps").check();
 	await read(page, "心拍数");
 	await expect(result(page)).toContainText("心拍数を読み取るには");
 	await expect(result(page).getByRole("listitem")).toHaveCount(0);
@@ -281,14 +276,13 @@ test("Android rechecks each metric and drops stale records on access loss", asyn
 	await expect(result(page).getByRole("listitem")).toHaveCount(2);
 	await page.reload();
 	await expect(result(page)).toHaveCount(0);
-	await expect(scenario).toHaveValue("ios-empty");
+	await expect(choice(page, "ios-empty")).toBeChecked();
 });
 
 test("Android offers a separate purpose and access decision only for the missing metric", async ({
 	page,
 }) => {
-	const scenario = page.getByLabel("確認用のシナリオ");
-	await scenario.selectOption("android-steps");
+	await choice(page, "android-steps").check();
 	await read(page, "歩数");
 	await result(page)
 		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
@@ -328,13 +322,13 @@ test("Android offers a separate purpose and access decision only for the missing
 	await read(page, "心拍数");
 	await expect(result(page).getByRole("listitem")).toHaveCount(1);
 
-	await scenario.selectOption("ios-withheld");
+	await choice(page, "ios-withheld").check();
 	await read(page, "心拍数");
 	await expect(ask).toHaveCount(0);
 	await expect(
 		result(page).getByRole("button", { name: "もう一度読み取る（見本）" }),
 	).toBeVisible();
-	await scenario.selectOption("android-steps");
+	await choice(page, "android-steps").check();
 	await read(page, "心拍数");
 	await expect(ask).toBeVisible();
 });
@@ -342,17 +336,15 @@ test("Android offers a separate purpose and access decision only for the missing
 test("date selection clears the last read and keeps Android access separate from empty data", async ({
 	page,
 }) => {
-	const period = page.getByLabel("対象期間（2026年11月）");
-	const scenario = page.getByLabel("確認用のシナリオ");
 	for (const fixture of ["ios-limited", "android-both"]) {
-		await scenario.selectOption(fixture);
+		await choice(page, fixture).check();
 		for (const [day, metric, expected] of [
 			["1", "歩数", []],
 			["2", "歩数", ["11月2日：0歩"]],
 			["3", "心拍数", ["11月3日：72回/分"]],
 			["2", "心拍数", []],
 		] as const) {
-			await period.selectOption(day);
+			await choice(page, day).check();
 			await expect(result(page)).toHaveCount(0);
 			await read(page, metric);
 			await expect(result(page)).toContainText(`対象期間：2026年11月${day}日`);
@@ -368,7 +360,7 @@ test("date selection clears the last read and keeps Android access separate from
 	await result(page)
 		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
 		.click();
-	await period.selectOption("3");
+	await choice(page, "3").check();
 	await read(page, "心拍数");
 	await expect(result(page)).toContainText("心拍数を読み取るには");
 	await expect(result(page).getByRole("listitem")).toHaveCount(0);
@@ -377,20 +369,19 @@ test("date selection clears the last read and keeps Android access separate from
 		"11月3日：600歩",
 	]);
 	await page.reload();
-	await expect(period).toHaveValue("all");
+	await expect(choice(page, "all")).toBeChecked();
 	await expect(result(page)).toHaveCount(0);
 });
 
 test("starting without Android access lets either metric be the first grant", async ({
 	page,
 }) => {
-	const scenario = page.getByLabel("確認用のシナリオ");
 	for (const [metric, other] of [
 		["歩数", "心拍数"],
 		["心拍数", "歩数"],
 	] as const) {
-		await scenario.selectOption("android-both");
-		await scenario.selectOption("android-none");
+		await choice(page, "android-both").check();
+		await choice(page, "android-none").check();
 		for (const choice of [other, metric]) {
 			await read(page, choice);
 			await expect(result(page)).toContainText(`${choice}を読み取るには`);
@@ -415,7 +406,6 @@ test("starting without Android access lets either metric be the first grant", as
 test("the Android scenario shows current simulated grants independently of its starting label", async ({
 	page,
 }) => {
-	const scenario = page.getByLabel("確認用のシナリオ");
 	const summary = page.getByText(/^現在の読み取り許可（見本）：/);
 	const allow = async (metric: "歩数" | "心拍数") => {
 		await read(page, metric);
@@ -426,7 +416,7 @@ test("the Android scenario shows current simulated grants independently of its s
 	};
 
 	await expect(summary).toHaveCount(0);
-	await scenario.selectOption("android-none");
+	await choice(page, "android-none").check();
 	await expect(summary).toBeVisible();
 	await expect(summary).toHaveText("現在の読み取り許可（見本）：なし");
 	await read(page, "心拍数");
@@ -445,11 +435,11 @@ test("the Android scenario shows current simulated grants independently of its s
 		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
 		.click();
 	await result(page).getByRole("button", { name: "結果を閉じる" }).click();
-	await page.getByLabel("対象期間（2026年11月）").selectOption("2");
+	await choice(page, "2").check();
 	await expect(summary).toHaveText("現在の読み取り許可（見本）：歩数");
-	await scenario.selectOption("ios-withheld");
+	await choice(page, "ios-withheld").check();
 	await expect(summary).toHaveCount(0);
-	await scenario.selectOption("android-both");
+	await choice(page, "android-both").check();
 	await expect(summary).toHaveText("現在の読み取り許可（見本）：歩数・心拍数");
 	await page.reload();
 	await expect(summary).toHaveCount(0);
@@ -458,8 +448,8 @@ test("the Android scenario shows current simulated grants independently of its s
 test("a manual pause clears results and requires another explicit read after return", async ({
 	page,
 }) => {
-	await page.getByLabel("確認用のシナリオ").selectOption("ios-limited");
-	await page.getByLabel("対象期間（2026年11月）").selectOption("2");
+	await choice(page, "ios-limited").check();
+	await choice(page, "2").check();
 	await read(page, "歩数");
 	await expect(result(page)).toContainText("11月2日：0歩");
 	await page.getByRole("button", { name: "表示を一時停止する" }).click();
@@ -470,8 +460,8 @@ test("a manual pause clears results and requires another explicit read after ret
 	await expect(page.locator("#read-period")).toBeEmpty();
 	await expect(page.locator("#exercise")).toBeHidden();
 	await resume.press("Enter");
-	await expect(page.locator("#fixture")).toBeFocused();
-	await expect(page.locator("#period")).toHaveValue("2");
+	await expect(choice(page, "ios-limited")).toBeFocused();
+	await expect(choice(page, "2")).toBeChecked();
 	await expect(result(page)).toHaveCount(0);
 	await read(page, "歩数");
 	await expect(result(page)).toContainText("11月2日：0歩");
@@ -480,7 +470,7 @@ test("a manual pause clears results and requires another explicit read after ret
 test("leaving during a simulated Android grant cancels it without revoking prior access", async ({
 	page,
 }) => {
-	await page.getByLabel("確認用のシナリオ").selectOption("android-steps");
+	await choice(page, "android-steps").check();
 	await read(page, "心拍数");
 	await page
 		.getByRole("button", { name: "心拍数の読み取り許可を試す" })
@@ -509,7 +499,7 @@ test("leaving during a simulated Android grant cancels it without revoking prior
 test("a hidden tab dismisses a purpose sheet and cannot read or resume in the background", async ({
 	page,
 }) => {
-	await page.getByLabel("確認用のシナリオ").selectOption("ios-limited");
+	await choice(page, "ios-limited").check();
 	await read(page, "歩数");
 	await page.getByRole("button", { name: "心拍数の利用目的" }).click();
 	await page.evaluate(() => {
@@ -532,4 +522,52 @@ test("a hidden tab dismisses a purpose sheet and cannot read or resume in the ba
 	await expect(result(page)).toHaveCount(0);
 	await read(page, "心拍数");
 	await expect(result(page)).toContainText("72回/分");
+});
+
+test("scenario and date labels wrap at double text size and keyboard changes clear the previous read", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await page.evaluate(() => {
+		document.documentElement.style.fontSize = "200%";
+	});
+	const scenarios = page.getByRole("group", { name: "確認用のシナリオ" });
+	const dates = page.getByRole("group", { name: "対象期間（2026年11月）" });
+	await expect(scenarios.getByRole("radio")).toHaveCount(6);
+	await expect(dates.getByRole("radio")).toHaveCount(4);
+	await expect(page.locator("label span")).toHaveCount(10);
+	expect(
+		await page
+			.locator("label span")
+			.evaluateAll((labels) =>
+				labels.every(
+					(label) =>
+						label.clientWidth > 0 &&
+						label.scrollWidth <= label.clientWidth &&
+						label.scrollHeight <= label.clientHeight,
+				),
+			),
+	).toBe(true);
+	const limited = scenarios.getByRole("radio", { name: "iOS：一部の期間のみ" });
+	await limited.check();
+	const second = dates.getByRole("radio", { name: "11月2日" });
+	await second.check();
+	await read(page, "歩数");
+	await expect(result(page)).toContainText("0歩");
+	await second.press("ArrowRight");
+	await expect(dates.getByRole("radio", { name: "11月3日" })).toBeChecked();
+	await expect(result(page)).toHaveCount(0);
+	await read(page, "歩数");
+	await expect(result(page)).toContainText("600歩");
+	await limited.press("ArrowDown");
+	const none = scenarios.getByRole("radio", {
+		name: "Android：どちらも未許可",
+	});
+	await expect(none).toBeChecked();
+	await expect(none).toBeFocused();
+	await expect(result(page)).toHaveCount(0);
+	await expect(page.locator("#current-grants")).toContainText("なし");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
 });
