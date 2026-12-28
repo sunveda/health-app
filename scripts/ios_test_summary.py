@@ -122,9 +122,11 @@ def report_targets(tree, output, required_ui_cases=(), required_unit_cases=(), *
     counts = {"Passed": 0, "Failed": 0, "Skipped": 0}
     seen = set()
     failure_found = False
+    inconsistent_attempts = False
+    attempts = set()
 
-    def visit(nodes, bundle=None):
-        nonlocal failure_found
+    def visit(nodes, bundle=None, case=None):
+        nonlocal failure_found, inconsistent_attempts
         if not isinstance(nodes, list):
             raise ValueError("Expected child test nodes")
         for node in nodes:
@@ -135,8 +137,12 @@ def report_targets(tree, output, required_ui_cases=(), required_unit_cases=(), *
             # passing case totals. This scheme has no expected failures or retries.
             if kind == "Failure Message" or node.get("result") == "Failed":
                 failure_found = True
+            if kind == "Expected Failure" or node.get("result") == "Expected Failure":
+                inconsistent_attempts = True
             owner = bundle
+            parent = case
             if kind in ("Unit test bundle", "UI test bundle"):
+                parent = None
                 if not isinstance(node.get("name"), str):
                     raise ValueError("Expected a test bundle name")
                 owner = (kind, node["name"])
@@ -151,14 +157,30 @@ def report_targets(tree, output, required_ui_cases=(), required_unit_cases=(), *
                     raise ValueError("Invalid or duplicate case in simulator results")
                 seen.add((owner, identifier))
                 counts[result] += 1
+                parent = (owner, identifier, result)
+            # Xcode may omit attempt nodes or nest them inside device and
+            # configuration wrappers. Count each kind once per owning case.
+            if summary is not None and kind in ("Test Case Run", "Repetition"):
+                key = (parent, kind)
+                if (parent is None or key in attempts
+                        or ("result" in node and node["result"] != parent[2])):
+                    inconsistent_attempts = True
+                attempts.add(key)
+            if kind == "Skip Message" and parent is not None and parent[2] != "Skipped":
+                inconsistent_attempts = True
             if owner in passed_cases and kind == "Test Case" and node.get("result") == "Passed":
                 passed_cases[owner] += 1
                 identifier = node.get("nodeIdentifier")
                 if isinstance(identifier, str):
                     missing[owner].discard(identifier)
-            visit(node.get("children", []), owner)
+            visit(node.get("children", []), owner, parent)
 
     visit(tree["testNodes"])
+    if inconsistent_attempts:
+        print("Simulator test tree contains inconsistent attempt or expected failure evidence.", file=output)
+        if failure_found:
+            report_failure_locations(tree, output)
+        return False
     for (_, name), passed in passed_cases.items():
         print(f"{name}: {passed} passed.", file=output)
     for bundle, cases in required.items():
