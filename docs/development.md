@@ -29,7 +29,8 @@ for d in ("packages/contracts", "packages/domain"):
     for p in Path(d).rglob("*.json"):
         json.loads(p.read_text(encoding="utf-8")); print("Validated", p)
 PY
-git diff --check
+git diff --check HEAD                     # local tracked edits, including staged changes
+git diff --check origin/main...HEAD --    # use your PR's base branch for a stacked change
 
 # forbidden-pattern gate
 python3 scripts/check-forbidden-patterns.py
@@ -141,6 +142,8 @@ The browser suite checks the rendered Japanese amounts, reasons and preview cont
 Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storage may be imported **only** under `apps/web/src/core/`; stub adapters are constructed **only** in `apps/web/src/core/composition-root.ts`; Preview and local environments use synthetic data and separate credentials; never commit `.env*` files except `.env.example`.
 
 ## 3. CI jobs
+
+The contracts job fetches the history for the whitespace check. It compares the PR base with the tested merge commit, or the previous tip of `main` with the new tip for a push. This covers changes across multiple commits, including on a clean checkout. For the first push to a new branch the baseline is the empty tree. If a previous commit is unavailable, the check fails.
 
 The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It checks the SHA-256 of the official [XcodeGen 2.49.1 universal archive](https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1) before extraction and removes the temporary generator after use. This avoids a Homebrew source build on Intel. For upgrades, update the release version and the published digest for `xcodegen.zip` together and verify both runner architectures. The local verifier uses this installer only with `--pinned-generator`.
 

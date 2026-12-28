@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#146](https://github.com/sunveda/health-app/pull/146), the [Native CI contracts job](development.md#3-ci-jobs) checks committed whitespace across each PR or push. The previous check compared a clean checkout with its index and missed committed errors.
+
 - After [#145](https://github.com/sunveda/health-app/pull/145), native release checks also look for [debug wellness labels](development.md#debug-wellness-walkthrough) in the iOS app, APK and App Bundle. Signed package and physical device checks remain open. The [#145 iOS retry](https://github.com/sunveda/health-app/actions/runs/52188505432/job/161388041657) followed an Apple silicon queue cancellation.
 
 - After [#144](https://github.com/sunveda/health-app/pull/144), the WebKit project also runs the privacy purpose and clinical review tests. This covers the full synthetic browser suite. [Hosted #141](https://github.com/sunveda/health-app/actions/runs/52182875023/job/161370126608) and [#143](https://github.com/sunveda/health-app/actions/runs/52185659944/job/161373352999) passed all 31 iOS tests and both package checks. Physical accessibility and local Duo rotation remain open.
