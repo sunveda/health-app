@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#191](https://github.com/sunveda/health-app/pull/191), the [offline S9 rehearsal](expense-preview.md#keep-two-open-reviews-from-authorizing-a-second-delivery) expires an old lookup when a later attempt reuses the same details. Reopen the review to resolve that attempt. No external delivery.
+
 - After [#190](https://github.com/sunveda/health-app/pull/190), [S15 timing checks](development.md) split elapsed time at the first recorded iOS setup step. [#189](https://github.com/sunveda/health-app/pull/189) had a hosted runner assignment failure before setup on attempt one. Each attempt keeps its own clock.
 
 - After [#189](https://github.com/sunveda/health-app/pull/189), the [two-client S9 exercise](expense-preview.md#keep-two-open-reviews-from-authorizing-a-second-delivery) expires stale confirmations when another client resolves the same case. Exact receipt replay still works. Offline fixtures only. Q7 stays open.

@@ -131,6 +131,14 @@ class ReviewExercise:
         else:
             self.journal.execute("UPDATE attempts SET receipt = ? WHERE id = ?", (receipt, attempt_id))
 
+    def _expire_if_stale(self):
+        # Call inside the journal transaction. An identical binding can refer
+        # to a new attempt after a previous lookup confirmed no delivery.
+        if self.reviewed_attempt == self._last_closed():
+            return False
+        self.dismiss()
+        return True
+
     def confirm(self, preview, outcome="delivered"):
         if preview is not self.active_preview or not self.acknowledged:
             return "blocked"
@@ -140,15 +148,16 @@ class ReviewExercise:
             self.journal.execute("BEGIN IMMEDIATE")
             existing = self._attempt()
             if existing:
-                return existing[1] or "unknown"
+                if existing[1] is not None:
+                    return existing[1]
+                return "superseded" if self._expire_if_stale() else "unknown"
             pending = self.journal.execute("SELECT binding FROM attempts WHERE receipt IS NULL")
             for (key,) in pending:
                 original = Binding(*json.loads(key))
                 if original.subject == self.binding.subject and original.case == self.binding.case:
                     self.dismiss()
                     return "resolve_original"
-            if self.reviewed_attempt != self._last_closed():
-                self.dismiss()
+            if self._expire_if_stale():
                 return "superseded"
             attempt_id = self.journal.execute(
                 "INSERT INTO attempts (binding) VALUES (?)", (self.binding.key(),)
@@ -174,6 +183,8 @@ class ReviewExercise:
                 return "blocked"
             if row[1] is not None:
                 return row[1]
+            if self._expire_if_stale():
+                return "superseded"
             if not destination_available:
                 return "unknown"
             receipt = self.destination.lookup(self.binding)

@@ -153,6 +153,40 @@ class ExportRestartTests(unittest.TestCase):
                         self.assertEqual(a.destination.calls, 1)
                         self.assertEqual(b.confirm(self.review(b)), "SYNTH-RECEIPT-2")
 
+    def test_old_screen_cannot_resolve_a_new_attempt_with_identical_details(self):
+        for outcome in ("timeout_before_commit", "timeout_after_commit"):
+            for action in ("lookup", "unavailable", "confirm"):
+                with self.subTest(outcome=outcome, action=action), tempfile.TemporaryDirectory() as tmp:
+                    with open_exercise(Path(tmp)) as a, open_exercise(Path(tmp)) as b:
+                        stale = self.review(b)
+                        first = self.review(a)
+                        self.assertEqual(a.confirm(first, "timeout_before_commit"), "unknown")
+                        self.assertEqual(a.resolve(first), "retry_allowed")
+                        self.assertEqual(a.confirm(self.review(a), outcome), "unknown")
+                        with patch.object(b.destination, "lookup", return_value=None) as lookup:
+                            result = (b.confirm(stale) if action == "confirm"
+                                      else b.resolve(stale, destination_available=action != "unavailable"))
+                            self.assertEqual(result, "superseded")
+                            lookup.assert_not_called()
+                        self.assertEqual(b.confirm(stale), "blocked")
+                        self.assertFalse(b.acknowledge(stale))
+                        fresh = self.review(b)
+                        self.assertEqual(b.confirm(fresh), "unknown")
+                        expected = "retry_allowed" if outcome == "timeout_before_commit" else "SYNTH-RECEIPT-2"
+                        self.assertEqual(b.resolve(fresh), expected)
+                        self.assertEqual(b.destination.calls, 2)
+
+    def test_old_screen_can_read_a_completed_receipt_without_contacting_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open_exercise(Path(tmp)) as a, open_exercise(Path(tmp)) as b:
+                stale = self.review(b)
+                receipt = a.confirm(self.review(a))
+                with patch.object(b.destination, "lookup") as lookup:
+                    self.assertEqual(b.resolve(stale), receipt)
+                    self.assertEqual(b.confirm(stale), receipt)
+                    lookup.assert_not_called()
+                self.assertEqual(b.destination.calls, 1)
+
     def test_closed_attempt_does_not_expire_other_cases_or_residents(self):
         with tempfile.TemporaryDirectory() as tmp:
             with open_exercise(Path(tmp)) as a, open_exercise(Path(tmp)) as b:
