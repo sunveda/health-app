@@ -31,6 +31,12 @@
   <p>この見本では端末の健康データにアクセスしません。すべての記録は架空です。</p>
   <div id="paused" hidden>
     <p>表示を一時停止しました。記録を確認するには、再開して項目を選び直してください。</p>
+    <fieldset id="return-access" hidden>
+      <legend>再開時に読み取り許可を取り消す項目（Android の見本）</legend>
+      <p>選んだ項目だけ、見本の中で許可を取り消します。端末の設定は変わりません。</p>
+      <label><input type="checkbox" value="steps" autocomplete="off"><span>歩数</span></label>
+      <label><input type="checkbox" value="heart-rate" autocomplete="off"><span>心拍数</span></label>
+    </fieldset>
     <button type="button" id="resume">見本を再開する</button>
   </div>
   <div id="exercise">
@@ -119,7 +125,13 @@
   const paused = document.getElementById('paused');
   const resume = document.getElementById('resume');
 
+  const returnAccess = document.getElementById('return-access');
+  const changes = returnAccess.querySelectorAll('input');
+
   function pause() {
+    // Never reveal the prior grants or retain an unconfirmed choice across a tab switch.
+    for (const input of changes) input.checked = false;
+    returnAccess.hidden = !choice(fixture).value.startsWith('android-');
     exercise.hidden = true;
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     grant.onclick = null;
@@ -139,6 +151,14 @@
   window.addEventListener('pageshow', onReturn);
   resume.addEventListener('click', () => {
     if (document.hidden || paused.hidden) return;
+    if (!returnAccess.hidden && choice(fixture).value.startsWith('android-')) {
+      for (const input of changes) {
+        if (input.checked) grants.delete(input.value);
+        input.checked = false;
+      }
+      showCurrentGrants();
+    }
+    returnAccess.hidden = true;
     paused.hidden = true;
     exercise.hidden = false;
     choice(fixture).focus();
