@@ -1,6 +1,9 @@
 from contextlib import redirect_stdout
 from io import StringIO
+import os
+from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import call, patch
 
@@ -18,6 +21,14 @@ def attempt(code=1, output=MESSAGE):
 
 
 class ImagePreparation(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.summary = Path(directory.name) / "summary.md"
+        environment = patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(self.summary)})
+        environment.start()
+        self.addCleanup(environment.stop)
+
     def check_sequence(self, attempts, status, waits):
         with patch("android_prepare_images.subprocess.run", side_effect=attempts) as run, \
                 patch("android_prepare_images.time.sleep") as sleep, redirect_stdout(StringIO()):
@@ -37,7 +48,34 @@ class ImagePreparation(unittest.TestCase):
         self.check_sequence([attempt(), attempt(0, "BUILD SUCCESSFUL")], 0, [30])
 
     def test_persistent_throttle_fails(self):
-        self.check_sequence([attempt()] * 3, 1, [30, 90])
+        self.check_sequence([attempt()] * 4, 1, [30, 90, 180])
+        text = self.summary.read_text()
+        self.assertIn("HTTP 429", text)
+        self.assertIn("Attempts: 4", text)
+        self.assertNotIn("example.invalid", text)
+
+    def test_last_attempt_can_recover_without_marking_tests_as_passed(self):
+        self.check_sequence([attempt()] * 3 + [attempt(0, "ok")], 0, [30, 90, 180])
+        text = self.summary.read_text()
+        self.assertIn("Image staging completed.", text)
+        self.assertIn("does not run Android tests", text)
+        self.assertNotIn("example.invalid", text)
+
+    def test_insufficient_time_skips_the_last_wait(self):
+        with patch("android_prepare_images.time.monotonic", side_effect=[100, 150, 180, 190, 280, 431]):
+            self.check_sequence([attempt()] * 3, 1, [30, 90])
+        self.assertIn("Too little time", self.summary.read_text())
+
+    def test_a_delayed_wakeup_does_not_start_a_late_request(self):
+        with patch("android_prepare_images.time.monotonic", side_effect=[100, 140, 611]):
+            self.check_sequence([attempt()], 1, [30])
+        self.assertIn("Attempts: 1", self.summary.read_text())
+
+    def test_summary_failure_does_not_change_the_result(self):
+        with patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(self.summary.parent)}), \
+                patch("sys.stderr", StringIO()):
+            self.check_sequence([attempt(0, "ok")], 0, [])
+            self.check_sequence([attempt(1, "failure")], 1, [])
 
     def test_different_failure_after_throttle_stops(self):
         self.check_sequence([attempt(), attempt(1, "Verification failed")], 1, [30])
