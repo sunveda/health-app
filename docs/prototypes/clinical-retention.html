@@ -32,11 +32,13 @@
     </select>
   </p>
   <p class="sample">利用者を切り替えると、前の閲覧許可は無効になります。実際のログインは行いません。</p>
+  <p class="sample">この画面を離れると、見本からサインアウトします。再開するときは「本人」を選んでください。</p>
   <div id="outside" hidden>
     <button id="old-access">前の閲覧許可を試す</button>
     <p role="status" id="outside-result"></p>
   </div>
   <div id="owner-view">
+  <button id="leave">見本からサインアウトする</button>
   <p>文書 A の期限切れや削除のあとに、古いバックアップを復元してみましょう。すべて架空の文書です。再読み込みで最初に戻ります。</p>
   <section aria-labelledby="documents">
     <h2 id="documents">現在の文書</h2>
@@ -98,7 +100,8 @@
     return actor.value === 'owner' && grant?.session === session &&
       grant.generation === generation && active.get('A') === 'ready' && !removals.has('A');
   }
-  actor.onchange = () => {
+  function changeActor() {
+    if (document.hidden) actor.value = 'out';
     session++;
     opened = null;
     byId('outside-result').textContent = '';
@@ -112,9 +115,25 @@
       ownerView.querySelector('#result').textContent = '';
       ownerView.remove();
     }
+  }
+  actor.onchange = changeActor;
+  function leave() {
+    actor.value = 'out';
+    changeActor();
+  }
+  byId('leave').onclick = () => {
+    leave();
+    actor.focus();
   };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) leave();
+  });
+  window.addEventListener('pagehide', leave);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) leave();
+  });
   ownerView.addEventListener('click', event => {
-    if (actor.value !== 'owner') event.stopImmediatePropagation();
+    if (document.hidden || !ownerView.isConnected || actor.value !== 'owner') event.stopImmediatePropagation();
   }, true);
   byId('old-access').onclick = () => {
     if (!valid(previousRead)) byId('outside-result').textContent = '以前の閲覧許可は使えません。';
@@ -233,5 +252,6 @@
     byId('restore').focus();
   };
   render('');
+  if (document.hidden) leave();
 </script>
 </html>
