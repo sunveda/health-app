@@ -204,3 +204,73 @@ for (const reason of ["文書 A の保存期限を過ぎる", "文書 A を削�
 		expect(traffic).toEqual([]);
 	});
 }
+
+for (const end of ["delete", "expire"]) {
+	test(`lost review reply is retryable only for its original revision before ${end}`, async ({
+		context,
+		page,
+	}) => {
+		await context.setOffline(true);
+		const traffic: string[] = [];
+		page.on("request", (request) => {
+			if (/^https?:/.test(request.url())) traffic.push(request.url());
+		});
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto(prototype);
+		await page.addStyleTag({ content: "html {font-size:200% !important}" });
+		const click = (id: string) => page.locator("#" + id).click();
+		const retry = page.getByRole("button", { name: "前の確認を再試行する" });
+		const confirm = page.getByRole("button", {
+			name: "文書 A の内容を確認した",
+		});
+		const count = page.locator("#review-count");
+		const status = page.getByRole("status");
+		const stale = async () => {
+			await retry.click();
+			await expect(status).toHaveText("以前の確認はこの文書には使えません。");
+			await expect(count).toHaveText("0");
+		};
+		await expect(retry).toBeDisabled();
+		await click("scan");
+		await expect(confirm).toBeDisabled();
+		await click("open-a");
+		await expect(count).toHaveText("0");
+		await page
+			.getByRole("button", { name: "確認の応答が届かない状態を試す" })
+			.click();
+		await expect(status).toContainText("応答が届きません");
+		await expect(retry).toBeFocused();
+		await expect(count).toHaveText("1");
+		await expect(confirm).toBeDisabled();
+		await click("open-b");
+		for (let n = 0; n < 2; n++) {
+			await retry.click();
+			await expect(status).toHaveText("文書 A の確認を記録しました。");
+			await expect(count).toHaveText("1");
+			await expect(page.locator("#contents")).toContainText("文書 B");
+		}
+		await click("restore");
+		await stale();
+		await click("scan");
+		await click("open-a");
+		await stale();
+		await confirm.click();
+		await expect(count).toHaveText("1");
+		await click(end);
+		await stale();
+		await expect(page.locator("#contents")).toBeHidden();
+		await click("interrupt");
+		await click("restore");
+		await stale();
+		await click("finish");
+		await click("open-b");
+		await stale();
+		await expect(page.locator("#contents")).toContainText("文書 B");
+		await expect(page.locator("#open-a")).toBeDisabled();
+		await expect(confirm).toBeDisabled();
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(320);
+		expect(traffic).toEqual([]);
+	});
+}

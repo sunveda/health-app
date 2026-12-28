@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#157](https://github.com/sunveda/health-app/pull/157), the [offline review exercise](clinical-baseline.md#retry-a-review-confirmation) separates a recorded review from its lost reply. The retry is limited to the original sample revision. [#156 iOS](https://github.com/sunveda/health-app/actions/runs/52204899377/job/161435183498) passed all 32 simulator cases and both package checks.
+
 - After [#156](https://github.com/sunveda/health-app/pull/156), the [offline transfer exercise](clinical-baseline.md#check-a-transfer-size-mismatch) compares fictional size markers. A rejected transfer never enters quarantine. The reviewer can interrupt and retry cleanup even after the transfer permission expires.
 
 - After [#155](https://github.com/sunveda/health-app/pull/155), the [offline retention exercise](clinical-baseline.md#delay-a-scan-result-across-a-restore) checks a scan result against the document version that requested it. A restore requires a fresh scan. No clinical adapter, document or service is involved.
