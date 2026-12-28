@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#205](https://github.com/sunveda/health-app/pull/205), the [mobile CI summary](development.md#check-a-hosted-ios-run) shows which checks are still running when the other platform has failed or cannot be verified. The failure still takes priority.
+
 - After [#204](https://github.com/sunveda/health-app/pull/204), the [S9 receipt exercise](expense-preview.md#change-the-practice-year) uses two synthetic years with the same total. Changing the year requires another review. No files or requests leave the page.
 
 - After [#203](https://github.com/sunveda/health-app/pull/203), the [mobile CI checker](development.md#check-a-hosted-ios-run) flags results that predate their retry. Use `--require-fresh` to require execution evidence for the requested platforms.

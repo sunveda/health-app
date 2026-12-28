@@ -109,6 +109,29 @@ class RunStatusTests(unittest.TestCase):
 
     @patch("ios_run_status.resolve_pr", return_value=(42, "a" * 40, 2))
     @patch("ios_run_status.read_jobs")
+    def test_mobile_summary_keeps_pending_stage_under_its_combined_verdict(self, read, resolve):
+        running = dict(self.job, status="in_progress", conclusion=None,
+                       steps=[dict(name="Run iOS simulator tests", status="in_progress")])
+        failed = dict(self.mobile(), conclusion="failure")
+        queued = dict(self.mobile(), status="queued", conclusion=None, steps=[])
+        pairs = [[running, failed], [dict(self.job, conclusion="failure"), queued],
+                 [dict(self.job, steps=[]), queued], [running, self.mobile()]]
+        read.side_effect = [dict(total_count=2, jobs=pair) for pair in pairs]
+        args = [arg for n in range(1, 5) for arg in ("--pr", str(n))]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["--both-platforms", *args]), 1)
+        self.assertEqual(out.getvalue().split("Health App mobile summary\n")[-1].splitlines(), [
+            "Failed · #1, #2",
+            "  simulator tests · #1",
+            "  waiting for Android · #2",
+            "Unverified · #3",
+            "  waiting for Android · #3",
+            "In progress · #4",
+            "  simulator tests · #4",
+        ])
+
+    @patch("ios_run_status.resolve_pr", return_value=(42, "a" * 40, 2))
+    @patch("ios_run_status.read_jobs")
     def test_mobile_batch_separates_android_waits_and_suppresses_changed_heads(self, read, resolve):
         queued = dict(self.mobile(), status="queued", conclusion=None, steps=[])
         read.return_value = dict(total_count=2, jobs=[queued, self.job])
