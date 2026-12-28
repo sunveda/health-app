@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#154](https://github.com/sunveda/health-app/pull/154), the [Android wellness walkthrough](wellness-baseline.md) checks denial and recovery after an interrupted read on a single date. The 30th required Android case covers explicit rereading and isolated grants. [#153 iOS](https://github.com/sunveda/health-app/actions/runs/52201050784/job/161422809699) passed all 31 cases and both package checks.
+
 - After [#153](https://github.com/sunveda/health-app/pull/153), the [iOS wellness sample](wellness-baseline.md) requires a new UI check for a same-day scenario change after an empty refresh. [#153 Android](https://github.com/sunveda/health-app/actions/runs/52201050784/job/161422809738) passed all 29 required cases. The new 32-case iOS inventory still needs a simulator run.
 
 - After [#152](https://github.com/sunveda/health-app/pull/152), [Android CI](development.md#android) checks both Kotlin debug test source sets against the required cases and rejects contradictory suite results. These checks run without an SDK. Native execution remains a separate job.

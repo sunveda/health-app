@@ -96,6 +96,50 @@ class WellnessSampleScreenTest {
     }
 
     @Test
+    fun restoringInterruptedStepsNeedsAnotherReadAndKeepsTheSelectedDay() {
+        fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun tap(label: String) = compose.onNodeWithText(label).performClick()
+        val zero = compose.onNodeWithText("11月2日：0歩")
+        val later = compose.onNodeWithText("11月3日：600歩")
+        val interrupted = compose.onNodeWithText("読み取り中に権限が変更されました。")
+        val granted = compose.onNodeWithText("見本で歩数の読み取りを許可しました。")
+        val announced = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+
+        tap("Health")
+        go("健康データの読み取り（見本）")
+        go("対象期間：2026年11月1日〜3日")
+        tap("11月2日")
+        go("歩数の利用目的")
+        tap("架空の歩数を表示")
+        zero.assertExists()
+        later.assertDoesNotExist()
+
+        go("読み取り中の権限取り消しを試す")
+        interrupted.assert(announced)
+        zero.assertDoesNotExist()
+        go("歩数の読み取り許可を試す")
+        tap("今は許可しない")
+        interrupted.assertExists()
+        granted.assertDoesNotExist()
+        zero.assertDoesNotExist()
+
+        go("歩数の読み取り許可を試す")
+        tap("歩数だけ許可する")
+        interrupted.assertDoesNotExist()
+        granted.assert(announced)
+        zero.assertDoesNotExist()
+        later.assertDoesNotExist()
+        go("架空の歩数を表示")
+        granted.assertDoesNotExist()
+        zero.assertExists()
+        later.assertDoesNotExist()
+        go("シナリオに戻る")
+        compose.onNodeWithText("現在の読み取り許可（見本）：歩数").assertExists()
+        compose.onNodeWithText("対象期間：2026年11月2日").assertExists()
+        zero.assertDoesNotExist()
+    }
+
+    @Test
     fun changingTheDayShowsOnlyThatDaysRecordsAndPreservesMetricAccess() {
         fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
         fun tap(label: String) = compose.onNodeWithText(label).performClick()

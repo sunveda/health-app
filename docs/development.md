@@ -65,7 +65,7 @@ cd apps/android
 python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUnitTest
 ```
 
-Use the checked-in wrapper. CI compares the 29 required debug cases with the Kotlin JUnit 4 declarations in both `test` and `testDebug` before checking the Gradle XML. Keep each `@Test` on a parameterless function in a top-level test class. Update the required names with any intentional additions or renames. For new declaration styles, extend the source check first. Reports must have consistent totals and no missing, duplicate, skipped or failed cases. Only plain output and Gradle properties may accompany the results. The Compose walkthroughs use Robolectric with SDK 35. Device checks remain separate.
+Use the checked-in wrapper. CI compares the 30 required debug cases with the Kotlin JUnit 4 declarations in both `test` and `testDebug` before checking the Gradle XML. Keep each `@Test` on a parameterless function in a top-level test class. Update the required names with any intentional additions or renames. For new declaration styles, extend the source check first. Reports must have consistent totals and no missing, duplicate, skipped or failed cases. Only plain output and Gradle properties may accompany the results. The Compose walkthroughs use Robolectric with SDK 35. Device checks remain separate.
 
 From the repository root, test the report checker with `python3 -m unittest discover -s scripts -t scripts -p 'test_android_*.py'` without an Android SDK.
 
