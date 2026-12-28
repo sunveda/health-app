@@ -65,7 +65,7 @@ On iOS and Android, select **要確認の明細のみ表示** in a case with bot
 
 ## Try the Japanese receipt screens offline
 
-Open the [receipt recovery storyboard](prototypes/expense-recovery.html) in a browser from a local checkout. It uses the documented 2024 consultation above and a fictional destination. No data leaves the page. Choose **内容を確認しました** to review the proposed action, then **キャンセル** to return or **送信を試す** to simulate it.
+Open the [receipt recovery storyboard](prototypes/expense-recovery.html) in a browser from a local checkout. It opens with the documented 2024 consultation and a fictional destination. No data leaves the page. Choose **内容を確認しました** to review the proposed action, then **キャンセル** to return or **送信を試す** to simulate it.
 
 Under **通信のシナリオ**, compare the three choices without opening a menu. At 320 CSS pixels and 200% text size, each full label should wrap within the screen. Use arrow keys to change the selection. Focus should stay on the new option and any previous confirmation should disappear.
 
@@ -76,6 +76,12 @@ Under **通信のシナリオ**, compare the three choices without opening a men
 | 受付先から断られる | The destination explicitly rejects the first attempt. A fresh review allows another attempt without a lookup. |
 
 The first two scenarios deliberately show the same uncertain outcome until the destination replies. Check that focus moves to the result and that the result offers only a lookup while delivery is uncertain. The counters count simulated attempts and lookups. Changing the scenario, resetting or reloading starts an independent exercise and discards all page state. Use the separate restart rehearsal below to check persistence. This design example does not select a destination for Q7 or implement an app export.
+
+### Change the practice year
+
+Select **内容を確認しました** for 2024, then switch **対象年（見本）** to 2025. The bundled prescription and dental example has two included lines and the same 12,000 yen total. Review the year and both lines again. Switching back must also discard confirmation, even when the destination and amount are unchanged.
+
+Send the 2025 example and pause the exercise while the outcome is unknown. Confirm that the year stays locked on resume and that lookups keep the same year and desk. The operation history retains each operation’s year. After a rejection or confirmed absence, return to the details to select a different year. Reset or change scenario to begin at 2024 again. These two samples exercise a proposed confirmation rule offline.
 
 ### Change the practice destination
 

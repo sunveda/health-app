@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#204](https://github.com/sunveda/health-app/pull/204), the [S9 receipt exercise](expense-preview.md#change-the-practice-year) uses two synthetic years with the same total. Changing the year requires another review. No files or requests leave the page.
+
 - After [#203](https://github.com/sunveda/health-app/pull/203), the [mobile CI checker](development.md#check-a-hosted-ios-run) flags results that predate their retry. Use `--require-fresh` to require execution evidence for the requested platforms.
 
 - After [#202](https://github.com/sunveda/health-app/pull/202), the [S7 Japanese walkthrough](wellness-baseline.md#try-the-japanese-purpose-explanations) rehearses late responses after a newer read, date change or pause. No native access or sync.
