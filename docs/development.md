@@ -161,7 +161,9 @@ The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It c
 
 ### Check a hosted iOS run
 
-From a checkout with GitHub CLI access, use the run ID from the Native CI URL, for example `python3 scripts/ios_run_status.py 52214190234 --head 3b10123261b589c62e6591238e7a003ed3d6456e`. The optional full commit SHA prevents a result for an older head from passing. This read-only check reports the latest iOS job for that run, including its own attempt, requested runner label, phase and job link. It reads job metadata only. Open the linked job for individual test counts or failure logs.
+From a checkout with GitHub CLI access, use the run ID from the Native CI URL, for example `python3 scripts/ios_run_status.py 52214190234 --head 3b10123261b589c62e6591238e7a003ed3d6456e`. The optional full commit SHA prevents a result for an older head from passing. This read-only check reports the latest iOS job for that run, including its own attempt, requested runner label, phase and job link. By default it reads job metadata only. Open the linked job for failure logs.
+
+Add `--counts` for a test breakdown after a successful run. For example, run `python3 scripts/ios_run_status.py 52224139040 --counts --head 0fa7ec6b7ed1659b8866946b2cd5191f5e84a34a`. Once all required stages pass, this option reads the latest iOS job log in memory and displays only unit, UI and total counts from the simulator verifier. It requires positive counts, matching totals and zero failures and skips. Missing, expired or ambiguous log evidence returns 2 even when the stage checks passed. With `--history` it reads only the newest attempt’s log. A running or failed attempt never borrows earlier results.
 
 Use `--timings` with either view to see recorded durations for named iOS stages, including failed stages. For a running stage, `elapsed` uses this machine’s UTC clock when the jobs response arrives. Missing, malformed, future or reversed times and skipped or duplicate stages are omitted. These estimates exclude queue time and do not affect the exit code or trigger a retry.
 

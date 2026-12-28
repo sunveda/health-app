@@ -1,4 +1,6 @@
 import io
+import json
+import subprocess
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
@@ -15,6 +17,60 @@ class RunStatusTests(unittest.TestCase):
                         workflow_name="Native CI", labels=["macos-15-intel"], head_sha="a" * 40,
                         status="completed", conclusion="success", steps=self.steps)
         self.data = dict(total_count=2, jobs=[dict(name="Android build and test"), self.job])
+
+    @staticmethod
+    def log(*lines):
+        return b"".join(b"2026-12-28T04:42:44.000Z " + line + b"\r\n" for line in lines)
+
+    @patch("ios_run_status.subprocess.run")
+    def test_counts_only_reads_the_newest_verified_attempt(self, run):
+        old = dict(self.job, id=45, run_attempt=1)
+        log = self.log(b"private-host\x1b[31m", b"iOS simulator tests: 32 passed, 0 failed, 0 skipped.",
+                       b"HealthAppTests: 18 passed.", b"HealthAppUITests: 14 passed.")
+        run.side_effect = [subprocess.CompletedProcess([], 0, json.dumps(dict(total_count=2, jobs=[self.job, old]))),
+                           subprocess.CompletedProcess([], 0, log)]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(["42", "--history", "--timings", "--counts", "--head", "a"*40]), 0)
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args.args[0][-1], "repos/sunveda/health-app/actions/jobs/56/logs")
+        self.assertIn("18 unit and 14 UI tests passed (32 total)", out.getvalue())
+        self.assertNotIn("private", out.getvalue())
+
+    @patch("ios_run_status.test_counts")
+    @patch("ios_run_status.read_jobs")
+    def test_no_log_access_by_default_or_for_unverified_attempts(self, read, counts):
+        read.return_value = self.data
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["42"]), 0)
+            self.assertEqual(main(["42", "--counts", "--head", "b"*40]), 2)
+            self.steps.pop()
+            self.assertEqual(main(["42", "--counts"]), 2)
+            self.job.update(conclusion="failure")
+            self.assertEqual(main(["42", "--counts"]), 1)
+            self.job.update(status="in_progress", conclusion=None)
+            self.assertEqual(main(["42", "--counts"]), 3)
+        counts.assert_not_called()
+
+    @patch("ios_run_status.subprocess.run")
+    @patch("ios_run_status.read_jobs")
+    def test_missing_or_contradictory_counts_are_unverifiable_without_disclosing_log_text(self, read, run):
+        read.return_value = self.data
+        summary = b"iOS simulator tests: 3 passed, 0 failed, 0 skipped."
+        unit, ui = b"HealthAppTests: 2 passed.", b"HealthAppUITests: 1 passed."
+        for lines in [(summary, unit), (summary, unit, ui, ui), (summary, ui, unit),
+                      (summary.replace(b"3 passed", b"4 passed"), unit, ui),
+                      (summary.replace(b"0 skipped", b"1 skipped"), unit, ui),
+                      (summary, unit, ui + b"private"), (summary, unit, ui.replace(b"1", b"0")), None]:
+            if lines:
+                run.return_value.stdout = self.log(b"private", *lines)
+            else:
+                run.side_effect = subprocess.TimeoutExpired("private", 30)
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(out):
+                self.assertEqual(main(["42", "--counts"]), 2)
+            self.assertIn("Cannot verify simulator counts", out.getvalue())
+            self.assertNotIn("private", out.getvalue())
 
     def test_timings_use_one_clock_and_only_named_steps_across_attempts(self):
         now = datetime(2026, 12, 28, 0, 2, 9, tzinfo=timezone.utc)

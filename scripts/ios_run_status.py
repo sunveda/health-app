@@ -173,6 +173,35 @@ def summarize_history(data, run_id, head=None, *, timing_at=None):
     return code, "\n\n".join(reports)
 
 
+def test_counts(job_id):
+    """Return only the three counts printed by the workflow's inventory verifier."""
+    result = subprocess.run(
+        # Build logs contain ANSI sequences. Keep bytes in the pipe and never echo them.
+        ["gh", "api", "--method", "GET", "--hostname", "github.com", "--allow-escape-sequences",
+         f"repos/sunveda/health-app/actions/jobs/{job_id}/logs"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, check=True,
+    )
+    # Ignore unrelated build output. Reject duplicate, malformed or inconsistent summaries.
+    lines = []
+    for raw in result.stdout.splitlines():
+        stamp, _, text = raw.partition(b" ")
+        if not text.startswith((b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:")):
+            continue
+        if not re.fullmatch(rb"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z", stamp):
+            raise ValueError("Malformed timestamp")
+        lines.append(text)
+    pattern = (rb"iOS simulator tests: ([1-9][0-9]{0,6}) passed, 0 failed, 0 skipped\.\n"
+               rb"HealthAppTests: ([1-9][0-9]{0,6}) passed\.\n"
+               rb"HealthAppUITests: ([1-9][0-9]{0,6}) passed\.")
+    match = re.fullmatch(pattern, b"\n".join(lines))
+    if not match:
+        raise ValueError("Missing or ambiguous counts")
+    total, unit, ui = map(int, match.groups())
+    if total != unit + ui:
+        raise ValueError("Inconsistent counts")
+    return f"Latest simulator run · {unit} unit and {ui} UI tests passed ({total} total)."
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_id", type=int)
@@ -180,6 +209,8 @@ def main(argv=None):
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
                         help="Show available stage durations and elapsed time for a running stage")
+    parser.add_argument("--counts", action="store_true",
+                        help="Read the newest verified successful iOS job log for test counts")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
     args = parser.parse_args(argv)
     if args.run_id <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
@@ -193,6 +224,17 @@ def main(argv=None):
         print("Cannot verify iOS status. Check gh access, the Native CI run and expected head.",
               file=sys.stderr)
         return 2
+    if args.counts and code == 0:
+        # summarize_history has already verified every attempt and its newest verdict.
+        latest = max((job for job in jobs["jobs"] if job["name"] == "iOS build and test"),
+                     key=lambda job: job["run_attempt"])
+        try:
+            counts = test_counts(latest["id"])
+        except (OSError, subprocess.SubprocessError, ValueError):
+            print(message)
+            print("Cannot verify simulator counts from the latest iOS job log.", file=sys.stderr)
+            return 2
+        message += "\n" + counts
     print(message)
     return code
 

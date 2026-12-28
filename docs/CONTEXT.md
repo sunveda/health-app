@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#171](https://github.com/sunveda/health-app/pull/171), the [iOS status check](development.md#check-a-hosted-ios-run) offers `--counts` for a successful attempt. [#169](https://github.com/sunveda/health-app/actions/runs/52224139040/job/161496948269) passed 18 unit tests, 14 UI tests and both package checks.
+
 - After [#170](https://github.com/sunveda/health-app/pull/170), the [offline S7 example](wellness-baseline.md#try-the-japanese-purpose-explanations) clears a displayed result and cancels open dialogs when hidden. Returning requires another explicit read. Native adapters remain off.
 
 - After [#169](https://github.com/sunveda/health-app/pull/169), use [`--timings`](development.md#check-a-hosted-ios-run) to compare iOS stage durations across attempts. It reads job metadata only.
