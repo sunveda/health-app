@@ -681,3 +681,65 @@ test("read-only review status resolves a lost reply without opening A or submitt
 		320,
 	);
 });
+
+for (const source of ["delete", "expire", "reject-scan", "scan-error"]) {
+	test(
+		"a restored copy stays inaccessible through a storage outage after " +
+			source,
+		async ({ page, context }) => {
+			await context.setOffline(true);
+			await page.goto(prototype);
+			await page.setViewportSize({ width: 320, height: 680 });
+			await page.addStyleTag({ content: "html {font-size:200% !important}" });
+			const button = page.getByRole("button", {
+				name: "復元したコピーの削除失敗を試す",
+			});
+			const notice = page.locator("#restored-copy");
+			const click = (id: string) => page.locator("#" + id).click();
+			const rejected = source === "reject-scan" || source === "scan-error";
+			const state = page.locator("#state-a");
+			await expect(button).toBeHidden();
+			await click("hold-scan");
+			if (!rejected) {
+				await click("scan");
+				await click("open-a");
+			}
+			await click("open-b");
+			await click(source);
+			if (source === "delete") await click("confirm-delete");
+			await expect(button).toBeHidden();
+			await click("finish");
+			await button.click();
+			await expect(page.locator("#finish")).toBeFocused();
+			await expect(button).toBeHidden();
+			await expect(page.locator("#repeat-removal")).toBeHidden();
+			await expect(notice).toBeVisible();
+			await expect(state).toHaveText(
+				rejected ? "受付不可" : "削除の再試行待ち",
+			);
+			await click("deliver-scan");
+			if (!rejected) await click("replay");
+			await expect(page.locator("#contents")).toContainText("文書 B");
+			await click("restore");
+			await click("leave");
+			await expect(notice).toHaveCount(0);
+			await page.locator("#actor").selectOption("owner");
+			await expect(page.locator("#contents")).toBeHidden();
+			await expect(notice).toBeVisible();
+			await expect(page.locator("#open-a")).toBeDisabled();
+			await expect(page.locator("#finish")).toHaveText("削除を再試行する");
+			await click("finish");
+			await expect(page.locator("#result")).toContainText(
+				"コピーを削除しました",
+			);
+			await expect(notice).toBeHidden();
+			await expect(state).toHaveText(rejected ? "受付不可" : "削除済み");
+			await expect(button).toBeVisible();
+			await expect(page.locator("#open-a")).toBeDisabled();
+			await expect(page.locator("#open-b")).toBeEnabled();
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBe(320);
+		},
+	);
+}

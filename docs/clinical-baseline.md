@@ -135,6 +135,12 @@ Open the [offline Japanese retention and restore exercise](prototypes/clinical-r
 Restore the older backup and deliver the scan result again. The exercise checks a separate deletion record before publishing the restored rows or accepting the result. A stays inaccessible, B remains available, and a failed cleanup still needs a retry. Repeat the restore after cleanup succeeds. Reloading starts the exercise again. The exercise uses page memory and fictional labels. It sets no retention duration or backup-erasure deadline.
 
 
+#### Retry cleanup of a restored copy
+
+Complete removal of A in the [offline exercise](prototypes/clinical-retention.html). Leave B open and choose **復元したコピーの削除失敗を試す**. This variant restores the older snapshot while the simulated object store is unavailable. It corresponds to `restore_before_cleanup` in the Python trace. The deletion record still blocks publication of A. Its restored copy is awaiting cleanup, so the exercise must stop reporting completed removal. No second deletion request is needed.
+
+Deliver a held scan, try an earlier read permission, restore the ordinary snapshot and switch sessions. None can make A readable or clear the pending copy. A rejected scan keeps the same generic rejection while the exercise shows the separate cleanup state. Choose **削除を再試行する** to clear the copy. The normal restore path assumes successful disposal of newly restored copies and preserves outstanding retries. Both paths use only page memory. The real storage adapter still needs a restore test with independent evidence of object removal.
+
 #### Delay a scan result across a restore
 
 Choose **文書 A の検査結果を保留する** while A is quarantined. Open B, then choose **保留した検査結果を届ける**. A becomes available and B stays on screen. A repeated delivery has no effect.
