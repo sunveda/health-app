@@ -20,6 +20,12 @@
 <main>
   <p class="sample">オフラインの見本</p>
   <h1>文書の送信完了を再確認</h1>
+  <p>利用者（見本） · <span id="session">本人</span></p>
+  <button id="leave">サインアウト</button>
+  <button id="switch-user">別の利用者に切り替える</button>
+  <button id="return" hidden>本人に戻る</button>
+  <button id="retry-old" hidden>前の送信許可で再試行する</button>
+  <div id="owner">
   <p>架空の文書 A の転送が終わったところから始めます。応答が届かない場合の再試行と、有効期限を過ぎた送信許可の扱いを確認できます。再読み込みで最初に戻ります。</p>
   <p>送信許可 · <span id="permission">有効</span></p>
   <p>隔離中の文書数（検証用） · <span id="count">0</span></p>
@@ -33,6 +39,7 @@
   <button id="lost">完了通知の応答が届かない状態を試す</button>
   <button id="finish">送信完了を確認する</button>
   <button id="expire">送信許可の期限を過ぎる</button>
+  </div>
   <p role="status"></p>
   <section hidden id="cleanup" aria-labelledby="cleanup-title">
     <h2 id="cleanup-title">受信データの削除（検証用）</h2>
@@ -44,6 +51,12 @@
 <script>
   // One synthetic transfer. Its recorded receipt and the visible reply are independent.
   let authorized = true;
+  let sessionChanged = false;
+  const owner = document.getElementById('owner');
+  const leave = document.getElementById('leave');
+  const switchUser = document.getElementById('switch-user');
+  const back = document.getElementById('return');
+  const retryOld = document.getElementById('retry-old');
   let receipt = null;
   const sizes = document.getElementById('sizes');
   const cleanup = document.getElementById('cleanup');
@@ -65,7 +78,28 @@
   };
   const result = document.querySelector('[role="status"]');
   const finish = document.getElementById('finish');
+  function changeSession(label, away) {
+    authorized = false;
+    sessionChanged = true;
+    sizes.disabled = true;
+    document.getElementById('permission').textContent = '無効';
+    document.getElementById('expire').disabled = true;
+    document.getElementById('session').textContent = label;
+    owner.hidden = leave.hidden = switchUser.hidden = away;
+    back.hidden = retryOld.hidden = !away;
+    cleanup.hidden = away || receipt === null || sizes.querySelector(':checked').value === '8';
+    result.textContent = '利用者の状態が変わりました。前の送信許可は無効です。';
+    (away ? retryOld : finish).focus();
+  }
+  leave.onclick = () => changeSession('サインアウト中', true);
+  switchUser.onclick = () => changeSession('別の利用者', true);
+  back.onclick = () => changeSession('本人', false);
+  retryOld.onclick = () => finalize(false);
   function finalize(dropReply) {
+    if (sessionChanged) {
+      result.textContent = '前の送信許可は使えません。新しい許可が必要です。';
+      return;
+    }
     if (!authorized) {
       result.textContent = '送信許可の期限が切れています。新しい許可が必要です。';
       return;

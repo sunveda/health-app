@@ -59,6 +59,7 @@ Run these scenarios on iOS, Android and the planned web client when the correspo
 | --- | --- |
 | Disabled capability | Open Health and request selection. No picker, permission prompt, network request or document reference appears. |
 | Interrupted transfer | Lose the finalize response and retry. Exactly one document enters quarantine. An expired upload authorization cannot extend or finalize a transfer. |
+| Session change during transfer | Leave before transfer completion or after a lost acknowledgement. Another account cannot see the receipt. Returning to the original account must not revive the old upload grant. |
 | Validation or scanner failure | Simulate a size mismatch, a rejected scan and a scanner error separately. Each leaves the file unreadable. Rejected bytes are removed, with cleanup retried on failure. |
 | Review and ownership | Before the scan completes, neither account can open the document. After a clean scan, only the owner can view and confirm the exact revision. The other account cannot discover it through status, download, confirmation or deletion. |
 | Session change | Sign out with a review screen open and sign in as the other account. The previous document disappears, and opening the old handle grants no access. |
@@ -175,6 +176,12 @@ This exercise models a read permission with an in-memory counter. An actual stor
 Open the [offline Japanese transfer exercise](prototypes/clinical-transfer.html). It starts with a fictional transfer whose bytes have already arrived. Simulate losing the reply to finalization, then confirm the same transfer again. The exercise keeps the receiver’s quarantine receipt separate from the reply on screen. The first accepted request creates one quarantine entry. Retries with valid authorization recover the same receipt.
 
 Expire the permission and try confirming again. The old permission cannot create an entry or retrieve the receipt. Reload and expire the permission before the first confirmation to verify the count stays at zero. The count is visible to the exercise reviewer for inspection. The page uses no file, network request, credential or provider API.
+
+#### Switch sessions during a transfer
+
+The proposed offline rule binds a transfer permission to the session that started it. Try **サインアウト** or **別の利用者に切り替える** before confirming, then retry the old permission. Repeat after a lost reply. The exercise hides the document details, reviewer counts and cleanup controls while away. Each old request gives the same generic refusal.
+
+Choose **本人に戻る**. The reviewer can inspect the count again. Retrying the old permission cannot create or retrieve a receipt, even for the same person. A previously accepted sample still counts once. A rejected transfer can still be cleaned up. Reload to create a fresh example. This is a synthetic acceptance case. The production recovery flow remains undecided.
 
 #### Check a transfer size mismatch
 

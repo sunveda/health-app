@@ -97,3 +97,63 @@ for (const size of ["7（不足）", "9（超過）"]) {
 		expect(traffic).toEqual([]);
 	});
 }
+
+for (const change of ["サインアウト", "別の利用者に切り替える"]) {
+	for (const stage of ["before", "lost", "rejected"]) {
+		test(`transfer grant remains invalid after ${change} at ${stage}`, async ({
+			context,
+			page,
+		}) => {
+			await context.setOffline(true);
+			const requests: string[] = [];
+			page.on("request", (request) => {
+				if (/^https?:/.test(request.url())) requests.push(request.url());
+			});
+			await page.setViewportSize({ width: 320, height: 640 });
+			await page.goto(exercise);
+			await page.addStyleTag({ content: "html{font-size:200% !important}" });
+			const button = (name: string) =>
+				page.getByRole("button", { name, exact: true });
+			const count = page.locator("#count");
+			const status = page.getByRole("status");
+			if (stage === "rejected")
+				await page.getByRole("radio", { name: "7（不足）" }).check();
+			if (stage !== "before")
+				await button("完了通知の応答が届かない状態を試す").click();
+			if (stage === "rejected") await button("削除を中断する").click();
+			await button(change).click();
+			await expect(count).toBeHidden();
+			await expect(page.locator("#cleanup")).toBeHidden();
+			await expect(page.locator("main")).not.toContainText(
+				"応答が届きませんでした",
+			);
+			await expect(page.locator("body")).not.toContainText(
+				/文書 A|隔離中|削除中/,
+				{ useInnerText: true },
+			);
+			const retry = button("前の送信許可で再試行する");
+			await expect(retry).toBeFocused();
+			await retry.click();
+			const denied = "前の送信許可は使えません。新しい許可が必要です。";
+			await expect(status).toHaveText(denied);
+			await button("本人に戻る").click();
+			const confirm = button("送信完了を確認する");
+			await expect(confirm).toBeFocused();
+			await confirm.click();
+			await expect(status).toHaveText(denied);
+			await expect(count).toHaveText(stage === "lost" ? "1" : "0");
+			if (stage === "rejected") {
+				await button("削除を再試行する").click();
+				await expect(page.locator("#cleanup-state")).toHaveText(
+					"受信データを削除しました。",
+				);
+			}
+			expect(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
+			).toBe(true);
+			expect(requests).toEqual([]);
+		});
+	}
+}
