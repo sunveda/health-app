@@ -1,4 +1,4 @@
-"""Read the latest iOS job or its prerequisite metadata for one Health App Native CI run."""
+"""Read the latest iOS job or its prerequisite metadata for Health App Native CI runs."""
 
 import argparse
 from datetime import datetime, timezone
@@ -288,7 +288,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("run_id", type=int, nargs="?")
-    target.add_argument("--pr", type=int, help="Resolve the current Native CI run for a Health App PR")
+    target.add_argument("--pr", type=int, action="append", metavar="NUMBER",
+                        help="Check a Health App pull request. Repeat to check several in order.")
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
@@ -299,9 +300,35 @@ def main(argv=None):
                         help="Read the newest verified successful iOS job log for test counts")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
     args = parser.parse_args(argv)
-    number = args.pr if args.pr is not None else args.run_id
-    if number <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
+    targets = args.pr or [args.run_id]
+    if min(targets) <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
         parser.error("Provide a positive run ID or PR number and a full commit SHA when pinning the head.")
+    if len(targets) == 1:
+        args.pr = targets[0] if args.pr else None
+        return check_run(args)
+    if args.head or len(set(targets)) != len(targets):
+        parser.error("Use distinct PR numbers. Pin a commit only when checking a single PR.")
+
+    # Resolve and recheck each PR separately. Never carry a resolved SHA or run ID to the next PR.
+    groups = {1: "Failed", 2: "Unverified", 3: "In progress", 0: "Passed"}
+    results = {code: [] for code in groups}
+    for number in targets:
+        current = argparse.Namespace(**vars(args))
+        current.pr = number
+        status = check_run(current)
+        results[status].append(f"#{number}")
+    print("Health App iOS summary")
+    for code, label in groups.items():
+        if results[code]:
+            print(label + " · " + ", ".join(results[code]))
+    return next(code for code in groups if results[code])
+
+
+def check_run(args):
+    def report_error(message):
+        prefix = f"Health App PR #{args.pr} · " if args.pr else ""
+        print(prefix + message, file=sys.stderr)
+
     try:
         if args.pr:
             args.run_id, args.head, attempt = resolve_pr(args.pr, args.head)
@@ -317,8 +344,7 @@ def main(argv=None):
             if max(job["run_attempt"] for job in relevant) != attempt:
                 raise ValueError("Current attempt missing")
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
-        print("Cannot verify iOS status. Check gh access, the Native CI run and expected head.",
-              file=sys.stderr)
+        report_error("Cannot verify iOS status. Check gh access, the Native CI run and expected head.")
         return 2
     if args.runner_note:
         message += runner_note(jobs["jobs"])
@@ -331,7 +357,7 @@ def main(argv=None):
         except (OSError, subprocess.SubprocessError, ValueError):
             if not args.pr:
                 print(message)
-            print("Cannot verify simulator counts from the latest iOS job log.", file=sys.stderr)
+            report_error("Cannot verify simulator counts from the latest iOS job log.")
             return 2
         message += "\n" + counts
     if args.pr:
@@ -339,7 +365,7 @@ def main(argv=None):
             if resolve_pr(args.pr, args.head) != (args.run_id, args.head, attempt):
                 raise ValueError("Run changed")
         except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
-            print("Cannot confirm the same PR head and Native CI attempt. Check again.", file=sys.stderr)
+            report_error("Cannot confirm the same PR head and Native CI attempt. Check again.")
             return 2
         print(f"Health App PR #{args.pr}")
     print(message)

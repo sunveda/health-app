@@ -426,3 +426,50 @@ class RunStatusTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as out:
             self.assertEqual(main(["--pr", "17", "--history"]), 3)
         self.assertIn("Waiting for shared contracts", out.getvalue())
+
+    @patch("ios_run_status.test_counts")
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_each_pr_uses_its_own_head_and_attempt_and_only_verified_jobs_read_counts(self, resolve, jobs, counts):
+        first = (42, "a"*40, 2)
+        second = (43, "b"*40, 1)
+        resolve.side_effect = [first, first, second, second]
+        queued = dict(self.job, id=57, run_id=43, head_sha="b"*40, run_attempt=1,
+                      status="queued", conclusion=None, steps=[])
+        jobs.side_effect = [self.data, dict(total_count=1, jobs=[queued])]
+        counts.return_value = "Verified test totals"
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["--pr", "17", "--pr", "18", "--counts"]), 3)
+        self.assertEqual([call.args for call in resolve.call_args_list],
+                         [(17, None), (17, first[1]), (18, None), (18, second[1])])
+        self.assertEqual([call.args for call in jobs.call_args_list], [(42,), (43,)])
+        counts.assert_called_once_with(56)
+        self.assertIn("In progress · #18", out.getvalue())
+        self.assertIn("Passed · #17", out.getvalue())
+
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_changed_attempt_or_api_failure_does_not_mask_another_pr(self, resolve, jobs):
+        first = (42, "a"*40, 2)
+        resolve.side_effect = [first, (42, "a"*40, 3), OSError("private-path"), first, first]
+        jobs.side_effect = [self.data, dict(total_count=1, jobs=[dict(self.job, conclusion="failure")])]
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(main(["--pr", "17", "--pr", "18", "--pr", "19"]), 1)
+        self.assertIn("Failed · #19", out.getvalue())
+        self.assertIn("Unverified · #17, #18", out.getvalue())
+        self.assertNotIn("Passed", out.getvalue())
+        self.assertIn("PR #17", err.getvalue())
+        self.assertIn("PR #18", err.getvalue())
+        self.assertNotIn("private", err.getvalue())
+
+    @patch("ios_run_status.check_run")
+    def test_batch_exit_priority_and_rejection_before_any_lookup(self, check):
+        for statuses, expected in [([0, 0], 0), ([2, 3], 2), ([3, 1], 1), ([0, 3], 3)]:
+            check.side_effect = statuses
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--pr", "17", "--pr", "18"]), expected)
+        check.reset_mock()
+        for args in (["--pr", "17"], ["--pr", "-1"], ["--pr", "18", "--head", "a"*40], ["42"]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["--pr", "17", *args])
+        check.assert_not_called()
