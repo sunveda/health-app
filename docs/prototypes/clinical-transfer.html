@@ -39,6 +39,12 @@
   <button id="lost">完了通知の応答が届かない状態を試す</button>
   <button id="finish">送信完了を確認する</button>
   <button id="expire">送信許可の期限を過ぎる</button>
+  <button id="discard" hidden>未完了の送信データを削除する</button>
+  <fieldset id="choice" hidden>
+    <legend>送信が完了していない文書 A の受信データを削除しますか？</legend>
+    <button id="keep">キャンセル</button>
+    <button id="confirm">削除を確定する</button>
+  </fieldset>
   </div>
   <p role="status"></p>
   <section hidden id="cleanup" aria-labelledby="cleanup-title">
@@ -76,6 +82,36 @@
     state.textContent = '受信データを削除しました。';
     finish.focus();
   };
+  const discard = document.getElementById('discard');
+  const choice = document.getElementById('choice');
+  const keep = document.getElementById('keep');
+  let discarded = false;
+  function canDiscard() {
+    return !owner.hidden && !authorized && receipt === null && !discarded;
+  }
+  function resetChoice() {
+    choice.hidden = true;
+    discard.hidden = !canDiscard();
+  }
+  discard.onclick = () => {
+    if (!canDiscard()) return;
+    discard.hidden = true;
+    choice.hidden = false;
+    keep.focus();
+  };
+  keep.onclick = () => {
+    resetChoice();
+    discard.focus();
+  };
+  document.getElementById('confirm').onclick = () => {
+    if (!canDiscard() || choice.hidden) return;
+    discarded = true;
+    resetChoice();
+    cleanup.hidden = false;
+    state.textContent = '受信データを削除中です。';
+    result.textContent = '未完了の送信データの削除を受け付けました。';
+    interrupt.focus();
+  };
   const result = document.querySelector('[role="status"]');
   const finish = document.getElementById('finish');
   function changeSession(label, away) {
@@ -87,7 +123,8 @@
     document.getElementById('session').textContent = label;
     owner.hidden = leave.hidden = switchUser.hidden = away;
     back.hidden = retryOld.hidden = !away;
-    cleanup.hidden = away || receipt === null || sizes.querySelector(':checked').value === '8';
+    resetChoice();
+    cleanup.hidden = away || (!discarded && (receipt === null || sizes.querySelector(':checked').value === '8'));
     result.textContent = '利用者の状態が変わりました。前の送信許可は無効です。';
     (away ? retryOld : finish).focus();
   }
@@ -96,6 +133,10 @@
   back.onclick = () => changeSession('本人', false);
   retryOld.onclick = () => finalize(false);
   function finalize(dropReply) {
+    if (discarded && !owner.hidden) {
+      result.textContent = '削除を受け付けた送信は完了できません。';
+      return;
+    }
     if (sessionChanged) {
       result.textContent = '前の送信許可は使えません。新しい許可が必要です。';
       return;
@@ -127,6 +168,7 @@
     sizes.disabled = true;
     event.currentTarget.disabled = true;
     document.getElementById('permission').textContent = '期限切れ';
+    resetChoice();
     result.textContent = '送信許可の期限が切れました。';
     finish.focus();
   };

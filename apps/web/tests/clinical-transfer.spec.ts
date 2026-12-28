@@ -157,3 +157,70 @@ for (const change of ["サインアウト", "別の利用者に切り替える"]
 		});
 	}
 }
+
+for (const expiry of [true, false]) {
+	test(`discard unfinished transfer after expiry or session loss: ${expiry}`, async ({
+		context,
+		page,
+	}) => {
+		await context.setOffline(true);
+		const requests: string[] = [];
+		page.on("request", (r) => {
+			if (/^https?:/.test(r.url())) requests.push(r.url());
+		});
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto(exercise);
+		await page.addStyleTag({ content: "html{font-size:200% !important}" });
+		const click = (id: string) => page.locator(`#${id}`).click();
+		const discard = page.locator("#discard");
+		const state = page.locator("#cleanup-state");
+		await expect(discard).toBeHidden();
+		if (expiry) await click("expire");
+		else {
+			await click("leave");
+			await expect(discard).toBeHidden();
+			await click("return");
+		}
+		await discard.click();
+		await expect(page.locator("#keep")).toBeFocused();
+		await click("keep");
+		await expect(discard).toBeFocused();
+		await expect(state).toBeHidden();
+		await discard.click();
+		await click("switch-user");
+		await expect(page.locator("#choice")).toBeHidden();
+		await click("return");
+		await expect(page.locator("#choice")).toBeHidden();
+		await discard.click();
+		await click("confirm");
+		await expect(page.locator("#interrupt")).toBeFocused();
+		await click("interrupt");
+		await click("leave");
+		await expect(state).toBeHidden();
+		await click("retry-old");
+		await expect(page.getByRole("status")).toContainText(
+			"前の送信許可は使えません",
+		);
+		await click("return");
+		await expect(state).toContainText("再試行が必要");
+		await click("finish");
+		await expect(page.getByRole("status")).toContainText("完了できません");
+		await click("remove");
+		await click("lost");
+		await expect(state).toHaveText("受信データを削除しました。");
+		await expect(discard).toBeHidden();
+		await expect(page.locator("#count")).toHaveText("0");
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+		await page.reload();
+		if (!expiry) await page.getByRole("radio", { name: "7（不足）" }).check();
+		await click("lost");
+		await click("expire");
+		await expect(discard).toBeHidden();
+		await expect(page.locator("#count")).toHaveText(expiry ? "1" : "0");
+		expect(requests).toEqual([]);
+	});
+}

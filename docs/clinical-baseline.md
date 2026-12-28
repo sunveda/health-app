@@ -188,3 +188,9 @@ Choose **本人に戻る**. The reviewer can inspect the count again. Retrying t
 In the offline exercise choose the short or long transfer before confirming. The sample compares 7 or 9 received units with 8 declared units, using the same size markers as the [domain exercise](../packages/domain/clinical_exercise.py). These are fictional values and set no upload limit. Simulate a lost reply, then confirm again. The mismatch stays rejected, the original sizes stay fixed and the quarantine count stays at zero.
 
 Choose **削除を中断する** and let the permission expire. Retry confirmation and verify the document stays unavailable. Use **削除を再試行する** to finish cleanup independently of that expired permission. The reviewer can observe the cleanup state separately. Completing cleanup cannot turn the rejection into a successful transfer. Reload to start a different example.
+
+#### Discard an unfinished transfer
+
+In the [offline transfer exercise](prototypes/clinical-transfer.html), expire the fictional permission before confirming the transfer. Alternatively, leave the session and return as the owner. Choose **未完了の送信データを削除する**. Cancel once and verify that nothing has been removed. Repeat and choose **削除を確定する**. The previous permission must stay unusable. Interrupt cleanup, switch accounts, then return as the owner and retry cleanup. The document count stays at zero. A finished cleanup cannot restore permission.
+
+Repeat after simulating a lost finalization reply. A document already in quarantine must never offer the unfinished transfer action. A rejected document follows its own cleanup path. Leaving the owner session clears any unconfirmed choice. All states are page-local examples with a fictional size marker. No real upload, deletion service or retention interval is defined.
