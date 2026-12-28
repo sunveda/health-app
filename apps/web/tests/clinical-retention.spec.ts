@@ -137,3 +137,70 @@ for (const reason of ["文書 A の保存期限を過ぎる", "文書 A を削�
 		expect(traffic).toEqual([]);
 	});
 }
+
+for (const reason of ["文書 A の保存期限を過ぎる", "文書 A を削除する"]) {
+	test(`held scan requires the inspected version across restore and ${reason}`, async ({
+		context,
+		page,
+	}) => {
+		await context.setOffline(true);
+		const traffic: string[] = [];
+		page.on("request", (request) => {
+			if (/^https?:/.test(request.url())) traffic.push(request.url());
+		});
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto(prototype);
+		await page.addStyleTag({ content: "html {font-size:200% !important}" });
+		const button = (name: string) =>
+			page.getByRole("button", { name, exact: true });
+		const hold = button("文書 A の検査結果を保留する");
+		const deliver = button("保留した検査結果を届ける");
+		const openA = button("文書 A を開く");
+		const restore = button("期限前のバックアップを復元する");
+		const viewer = page.locator("#contents");
+		const stale = async (stage: string) => {
+			await deliver.click();
+			await expect(page.getByRole("status")).toHaveText(
+				"以前の文書に対する検査結果は使えません。",
+			);
+			await expect(viewer).toHaveText("文書 B の見本内容");
+			await expect(page.locator("#state-a")).toHaveText(stage);
+			await expect(openA).toBeDisabled();
+		};
+		await expect(deliver).toBeDisabled();
+		await hold.click();
+		await expect(openA).toBeDisabled();
+		await button("文書 B を開く").click();
+		await deliver.click();
+		await expect(openA).toBeEnabled();
+		await expect(hold).toBeDisabled();
+		await deliver.click();
+		await expect(page.getByRole("status")).toHaveText(
+			"検査通知による変更はありません。",
+		);
+		await expect(viewer).toHaveText("文書 B の見本内容");
+		await restore.click();
+		await stale("隔離中");
+		await hold.click();
+		await deliver.click();
+		await expect(openA).toBeEnabled();
+		await restore.click();
+		await hold.click();
+		await button(reason).click();
+		await stale("削除処理中");
+		await button("削除の中断を試す").click();
+		await restore.click();
+		await stale("削除の再試行待ち");
+		await button("削除を再試行する").click();
+		await restore.click();
+		await stale("削除済み");
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+		await page.reload();
+		await expect(deliver).toBeDisabled();
+		expect(traffic).toEqual([]);
+	});
+}

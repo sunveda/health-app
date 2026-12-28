@@ -134,6 +134,14 @@ Open the [offline Japanese retention and restore exercise](prototypes/clinical-r
 Restore the older backup and deliver the scan result again. The exercise checks a separate deletion record before publishing the restored rows or accepting the result. A stays inaccessible, B remains available, and a failed cleanup still needs a retry. Repeat the restore after cleanup succeeds. Reloading starts the exercise again. The exercise uses page memory and fictional labels. It sets no retention duration or backup-erasure deadline.
 
 
+#### Delay a scan result across a restore
+
+Choose **文書 A の検査結果を保留する** while A is quarantined. Open B, then choose **保留した検査結果を届ける**. A becomes available and B stays on screen. A repeated delivery has no effect.
+
+Restore the older backup and deliver the held result again. Even though A is back in quarantine, the old result must leave it there. Only a successful scan for the restored copy can release it. Repeat after deletion or expiry, including an interrupted cleanup and another restore. No delayed result can reopen A. Reloading discards the held result.
+
+The fixture compares an in-memory version at inspection and delivery. A future adapter still needs to prove which exact document revision was scanned and that the result came from its trusted scanner.
+
 #### Try a previous read permission
 
 After opening A, open B and choose **前の閲覧許可で文書 A を開く**. The earlier permission still works. Restore the older backup and complete the scan again. Open B and retry the same permission. It must leave B on screen even though the regular button can open A again.
