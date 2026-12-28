@@ -35,7 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
-- [#159 Android](https://github.com/sunveda/health-app/actions/runs/52209126014/job/161448691688) failed during Robolectric’s runtime fetch before three test classes could run. The [Android test setup](development.md#android) now stages the SDK through Gradle and resolves it locally during tests. The full 30-case gate remains required.
+- [#159 Android](https://github.com/sunveda/health-app/actions/runs/52209126014/job/161448691688) failed during Robolectric’s runtime fetch before three test classes could run. The [Android test setup](development.md#android) now stages the SDK through Gradle and resolves it locally during tests. The full 30-case gate remains required. [#160’s first run](https://github.com/sunveda/health-app/actions/runs/52210297771/job/161452523028) completed the debug unit test task, then release lint crashed while analyzing Kotlin script properties. The staging configuration now uses local variables in the app build file. Retry both gates.
 
 - After [#158](https://github.com/sunveda/health-app/pull/158), the [local iOS verifier](development.md) can check both unsigned builds and the test executables independently of simulator startup. Fresh Duo devices reported a migration failure before tests. Packaging passed locally on bb50201. Duo rotation remains open. [#157 iOS](https://github.com/sunveda/health-app/actions/runs/52206308968/job/161439710523) passed 32 cases and both package checks.
 
