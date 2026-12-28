@@ -222,3 +222,74 @@ for (const scenario of ["accepted", "missing"]) {
 		}
 	});
 }
+
+test("changing the practice desk invalidates the original confirmation even after switching back", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await page.evaluate(() => {
+		document.documentElement.style.fontSize = "200%";
+	});
+	const a = page.getByRole("radio", { name: "テスト用の受付窓口 A" });
+	const b = page.getByRole("radio", { name: "テスト用の受付窓口 B" });
+	await button(page, "内容を確認しました").click();
+	const stale = await button(page, "送信を試す").elementHandle();
+	await a.press("ArrowDown");
+	await expect(b).toBeChecked();
+	await expect(b).toBeFocused();
+	await expect(panel(page)).toHaveAccessibleDescription(/受付窓口 B/);
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await b.press("ArrowUp");
+	await expect(a).toBeChecked();
+	await stale?.evaluate((el) => (el as HTMLButtonElement).click());
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await expect(page.locator("#counts")).toHaveText("送信操作 0回　照会 0回");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+});
+
+for (const scenario of ["accepted", "missing"]) {
+	test(
+		"lookup stays bound to the reviewed desk after pause for " + scenario,
+		async ({ page }) => {
+			await page.locator('input[value="' + scenario + '"]').check();
+			const a = page.getByRole("radio", { name: "テスト用の受付窓口 A" });
+			const b = page.getByRole("radio", { name: "テスト用の受付窓口 B" });
+			await b.check();
+			await send(page);
+			await expect(a).toBeDisabled();
+			await expect(panel(page)).toHaveAccessibleDescription(/受付窓口 B/);
+			await button(page, "受付状況を照会").click();
+			await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+			await expect(b).toHaveCount(0);
+			await button(page, "見本を再開する").click();
+			await expect(b).toBeChecked();
+			await expect(a).toBeDisabled();
+			await button(page, "もう一度照会").click();
+			await expect(panel(page)).toHaveAccessibleDescription(/受付窓口 B/);
+			await expect(a).toBeDisabled();
+			await expect(page.locator("#counts")).toHaveText(
+				"送信操作 1回　照会 2回",
+			);
+			if (scenario === "missing") {
+				await button(page, "明細に戻る").click();
+				await a.check();
+				await expect(button(page, "送信を試す")).toHaveCount(0);
+				await send(page);
+				await expect(panel(page)).toHaveAccessibleDescription(
+					/受付窓口 A.*DEMO-001/,
+				);
+				await expect(page.locator("#counts")).toHaveText(
+					"送信操作 2回　照会 2回",
+				);
+			} else
+				await expect(panel(page)).toHaveAccessibleDescription(
+					/受付窓口 B.*DEMO-001/,
+				);
+			await button(page, "見本をリセット").click();
+			await expect(a).toBeChecked();
+			await expect(b).toBeEnabled();
+		},
+	);
+}

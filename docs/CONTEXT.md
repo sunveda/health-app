@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#185](https://github.com/sunveda/health-app/pull/185), [S9 destination changes](expense-preview.md#change-the-practice-destination) invalidate pending confirmation in the offline exercise. Uncertain sends keep the original fictional destination through lookup and resume. Q7 remains open.
+
 - After [#184](https://github.com/sunveda/health-app/pull/184), the [iOS run checker](development.md#check-a-hosted-ios-run) can follow a PR number to its current commit and Native CI attempt. A changed head or retry during lookup invalidates the report.
 
 - After [#183](https://github.com/sunveda/health-app/pull/183), [S8 restored copy cleanup](clinical-baseline.md#retry-cleanup-of-a-restored-copy) mirrors the Python restore failure in the offline exercise. Access stays closed until and after retry. Storage verification remains open.
