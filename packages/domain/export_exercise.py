@@ -109,15 +109,22 @@ class ReviewExercise:
     def confirm(self, preview, outcome="delivered"):
         if preview is not self.active_preview or not self.acknowledged:
             return "blocked"
-        # Commit the marker before the destination can see a request.
+        # Serialize the case-wide check and reservation across fixture clients.
+        # Read the existing keys so journals from earlier rehearsals also work.
         with self.journal:
-            inserted = self.journal.execute(
-                "INSERT INTO attempts (binding) VALUES (?) ON CONFLICT(binding) DO NOTHING",
-                (self.binding.key(),),
-            )
-            if not inserted.rowcount:
-                return self._attempt()[1] or "unknown"
-            attempt_id = inserted.lastrowid
+            self.journal.execute("BEGIN IMMEDIATE")
+            existing = self._attempt()
+            if existing:
+                return existing[1] or "unknown"
+            pending = self.journal.execute("SELECT binding FROM attempts WHERE receipt IS NULL")
+            for (key,) in pending:
+                original = Binding(*json.loads(key))
+                if original.subject == self.binding.subject and original.case == self.binding.case:
+                    self.dismiss()
+                    return "resolve_original"
+            attempt_id = self.journal.execute(
+                "INSERT INTO attempts (binding) VALUES (?)", (self.binding.key(),)
+            ).lastrowid
         # Serialize delivery and lookup across clients sharing this fixture journal.
         # A lookup can retire the marker between transactions, before dispatch starts.
         with self.journal:
@@ -183,15 +190,15 @@ def open_exercise(directory=None):
             yield ReviewExercise(local, FixtureDestination(remote))
 
 
-def rehearse_recovery(directory, case_id):
+def rehearse_recovery(directory, case_id, desk="A"):
     from expense_review import show_details
 
     case = CASES[case_id]
     details = preview_case(case)
     print("医療費の送信・復旧の練習です。架空の利用者と明細を使い、送信先もこの端末内で再現します。")
     with open_exercise(directory) as flow:
-        flow.change(subject="SYNTH-USER-A", case=case_id, year=case["taxYear"])
-        show_details({**details, "titleJa": case["titleJa"]}, "この端末の架空の送信先")
+        flow.change(subject="SYNTH-USER-A", case=case_id, year=case["taxYear"], destination=f"SYNTH-DEST-{desk}")
+        show_details({**details, "titleJa": case["titleJa"]}, f"この端末の架空の送信先 {desk}")
         if details["calculationStatus"] != "ready_for_export":
             return
         preview = flow.open_preview()
@@ -214,6 +221,9 @@ def rehearse_recovery(directory, case_id):
                 print("送信結果は未確認です。再送信する前に結果を照会してください。")
             elif result == "retry_allowed":
                 print("架空の送信先に記録はありません。内容を確認してから再試行できます。")
+            elif result == "resolve_original":
+                print("この明細には結果が未確認の送信があります。元の内容で送信結果を照会してください。")
+                return
             elif result == "superseded":
                 print("別の操作で送信状態が変わりました。内容をもう一度確認してください。")
                 return

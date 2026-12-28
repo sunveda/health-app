@@ -101,6 +101,63 @@ class ExportRestartTests(unittest.TestCase):
                 self.assertEqual(flow.destination.receipt_count, 1)
                 self.assertEqual(flow.destination.calls, 1)
 
+    def test_a_new_review_cannot_bypass_an_unknown_outcome_after_restart(self):
+        for boundary in ("before_delivery", "after_delivery"):
+            with self.subTest(boundary=boundary), tempfile.TemporaryDirectory() as tmp:
+                directory = Path(tmp)
+                self.interrupt(directory, boundary)
+                calls = int(boundary == "after_delivery")
+                with open_exercise(directory) as changed, open_exercise(directory) as original:
+                    initial = self.review(original)
+                    for field, value in (("destination", "SYNTH-DEST-B"), ("revision", 2),
+                                         ("rules", "synthetic-expenses-v2"), ("year", 2025)):
+                        changed.change(**{field: value})
+                        new = self.review(changed)
+                        self.assertEqual(changed.resolve(new), "blocked")
+                        self.assertEqual(changed.confirm(new), "resolve_original")
+                        self.assertFalse(changed.acknowledge(new))
+                        self.assertEqual(changed.destination.calls, calls)
+                        changed.change(**{field: getattr(original.binding, field)})
+                    self.assertEqual(original.resolve(initial, destination_available=False), "unknown")
+
+                with open_exercise(directory) as original, open_exercise(directory) as changed:
+                    changed.change(destination="SYNTH-DEST-B")
+                    stale = self.review(changed)
+                    self.assertEqual(changed.confirm(stale), "resolve_original")
+                    outcome = original.resolve(self.review(original))
+                    self.assertEqual(outcome, "SYNTH-RECEIPT-1" if calls else "retry_allowed")
+                    self.assertEqual(changed.confirm(stale), "blocked")
+                    self.assertEqual(changed.destination.calls, calls)
+                    self.assertEqual(changed.confirm(self.review(changed)), f"SYNTH-RECEIPT-{calls + 1}")
+                    self.assertEqual(changed.destination.calls, calls + 1)
+
+    def test_pending_confirmation_is_scoped_to_one_resident_and_case(self):
+        with open_exercise() as flow:
+            self.assertEqual(flow.confirm(self.review(flow), "timeout_before_commit"), "unknown")
+            self.assertEqual(flow.confirm(self.review(flow, "SYNTH-USER-B")), "SYNTH-RECEIPT-2")
+            flow.change(case="SYNTH-CASE-ineligible-does-not-block")
+            self.assertEqual(flow.confirm(self.review(flow)), "SYNTH-RECEIPT-3")
+            self.assertEqual(flow.destination.calls, 3)
+
+    def test_two_destinations_racing_an_unknown_outcome_only_dispatch_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            ready = Barrier(2, timeout=10)
+
+            def confirm_from_client(desk):
+                with open_exercise(directory) as flow:
+                    flow.change(destination=desk)
+                    preview = self.review(flow)
+                    ready.wait()
+                    return flow.confirm(preview, "timeout_after_commit")
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                clients = [pool.submit(confirm_from_client, desk) for desk in ("SYNTH-DEST-A", "SYNTH-DEST-B")]
+                self.assertCountEqual([c.result(timeout=15) for c in clients], ["unknown", "resolve_original"])
+            with open_exercise(directory) as flow:
+                self.assertEqual(flow.destination.calls, 1)
+                self.assertEqual(flow.destination.receipt_count, 1)
+
     def test_two_clients_confirming_the_same_revision_get_one_delivery(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -160,6 +217,27 @@ class ExportRestartTests(unittest.TestCase):
             self.assertIn("架空の受付番号 SYNTH-RECEIPT-1", run("a\ns\nq\n"))
             with open_exercise(Path(directory)) as flow:
                 self.assertEqual(flow.destination.calls, 1)
+
+    def test_terminal_desk_switch_requires_original_lookup(self):
+        program = [sys.executable, str(Path(__file__).with_name("fixtures.py"))]
+        with tempfile.TemporaryDirectory() as directory:
+            def run(commands, *args):
+                return subprocess.run([*program, "--rehearse-recovery", directory, *args], input=commands,
+                                      capture_output=True, text=True, check=True, timeout=15).stdout
+
+            lost = run("a\nl\n", "--desk", "B")
+            self.assertIn("架空の送信先 B", lost)
+            self.assertIn("送信結果は未確認", lost)
+            blocked = run("a\ns\n")
+            self.assertIn("架空の送信先 A", blocked)
+            self.assertIn("元の内容で送信結果を照会", blocked)
+            self.assertNotIn("SYNTH-RECEIPT", blocked)
+            self.assertIn("SYNTH-RECEIPT-1", run("a\nr\nq\n", "--desk", "B"))
+            with open_exercise(Path(directory)) as flow:
+                self.assertEqual(flow.destination.calls, 1)
+            for args in (["--desk", "A"], ["--rehearse-recovery", directory, "--desk", "external"]):
+                result = subprocess.run(program + args, capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 2)
 
     def test_restart_after_receipt_commit_returns_it_without_delivery_or_lookup(self):
         with tempfile.TemporaryDirectory() as tmp:
