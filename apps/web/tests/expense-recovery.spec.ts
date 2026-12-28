@@ -151,3 +151,74 @@ test("the full scenario labels wrap at double text size and arrow keys reset a p
 		320,
 	);
 });
+
+test("leaving a confirmation requires fresh review and ignores a delayed send", async ({
+	page,
+}) => {
+	await button(page, "内容を確認しました").click();
+	await page.evaluate(() => {
+		const stale = document.querySelector<HTMLButtonElement>("#actions button");
+		if (!stale) throw new Error("Missing send action");
+		Object.defineProperty(document, "hidden", {
+			configurable: true,
+			value: true,
+		});
+		document.dispatchEvent(new Event("visibilitychange"));
+		stale.click();
+		document.getElementById("resume")?.click();
+		Reflect.deleteProperty(document, "hidden");
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
+	await expect(button(page, "見本を再開する")).toBeFocused();
+	await expect(page.getByRole("article")).toHaveCount(0);
+	await button(page, "見本を再開する").press("Enter");
+	await expect(panel(page)).toBeFocused();
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await expect(button(page, "内容を確認しました")).toBeVisible();
+	await expect(page.locator("#counts")).toHaveText("送信操作 0回　照会 0回");
+});
+
+for (const scenario of ["accepted", "missing"]) {
+	test(`resume requires a lookup and never repeats a send for ${scenario}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 720 });
+		await page.locator(`input[value="${scenario}"]`).check();
+		await send(page);
+		const resume = async () => {
+			await page.evaluate(() => {
+				window.dispatchEvent(new Event("pagehide"));
+				document.getElementById("reset")?.click();
+				window.dispatchEvent(
+					new PageTransitionEvent("pageshow", { persisted: true }),
+				);
+			});
+			await expect(page.locator("body")).not.toContainText(
+				/SYNTH-|12,000|DEMO-001|送信操作/,
+				{ useInnerText: true },
+			);
+			await expect(page.getByRole("button")).toHaveCount(1);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBe(320);
+			await button(page, "見本を再開する").click();
+			await expect(panel(page)).toBeFocused();
+			await expect(button(page, "送信を試す")).toHaveCount(0);
+		};
+		await resume();
+		await expect(page.locator("#counts")).toHaveText("送信操作 1回　照会 0回");
+		await button(page, "受付状況を照会").click();
+		await resume();
+		await expect(page.locator("#counts")).toHaveText("送信操作 1回　照会 1回");
+		await button(page, "もう一度照会").click();
+		await resume();
+		await expect(page.locator("#counts")).toHaveText("送信操作 1回　照会 2回");
+		if (scenario === "accepted") {
+			await expect(panel(page)).toHaveAccessibleDescription(/DEMO-001/);
+			await expect(panel(page).getByRole("button")).toHaveCount(0);
+		} else {
+			await button(page, "明細に戻る").click();
+			await expect(button(page, "内容を確認しました")).toBeVisible();
+		}
+	});
+}

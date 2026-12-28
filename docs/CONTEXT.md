@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#175](https://github.com/sunveda/health-app/pull/175), the [offline S9 receipt exercise](expense-preview.md#resume-the-receipt-exercise) cancels an open confirmation on exit and preserves outstanding lookups. [#174 iOS](https://github.com/sunveda/health-app/actions/runs/52230247651/job/161516398903) passed 18 unit tests, 14 UI tests and both package checks.
+
 - After [#174](https://github.com/sunveda/health-app/pull/174), [leaving the offline S8 transfer exercise](clinical-baseline.md#leave-the-transfer-exercise) invalidates the simulated permission and cancels an open discard question. No client or service changes.
 
 - After [#173](https://github.com/sunveda/health-app/pull/173), [leaving the offline S8 example](clinical-baseline.md#leave-the-retention-exercise) ends the simulated viewing session. The original confirmation or interrupted cleanup survives within the same exercise. No native changes.

@@ -33,6 +33,12 @@
   dl div:last-child dd { font-size: 1.55rem; }
 </style>
 <main>
+  <div id="paused" hidden>
+    <h1>操作を一時停止しました</h1>
+    <p>再開しても送信や照会は行いません。送信前の確認はやり直してください。</p>
+    <button class="primary" id="resume" type="button">見本を再開する</button>
+  </div>
+  <div id="exercise">
   <header><strong>医療費　操作見本</strong><button id="reset" type="button">見本をリセット</button></header>
   <h1>送信結果の確認</h1>
   <p>架空の明細で操作を試せます。実際の送信やファイルの作成は行いません。</p>
@@ -59,6 +65,7 @@
     <div id="actions"></div>
   </section>
   <footer>この見本では最初の照会に失敗します。シナリオの変更、リセット、再読み込みで新しい練習を始めます。<p id="counts"></p></footer>
+  </div>
 </main>
 <script>
   // S9 storyboard. Only the synthetic example above exists. Each scenario has its own dummy destination.
@@ -86,7 +93,7 @@
       button.textContent = label;
       if (!index) button.className = 'primary';
       button.onclick = () => {
-        if (!button.isConnected) return;
+        if (!button.isConnected || document.hidden || $('exercise').hidden) return;
         if (next === 'send') {
           attempts++;
           const first = attempts === 1;
@@ -110,8 +117,40 @@
     receipt = false;
     show('review', focus);
   }
+  const exercise = $('exercise');
+  const paused = $('paused');
+  let resumeState;
+  function pause() {
+    if (!exercise.hidden) {
+      const state = panel.dataset.state;
+      resumeState = state === 'confirm' ? 'review' : state;
+      exercise.hidden = true;
+      $('actions').replaceChildren();
+      $('scenario').disabled = $('reset').disabled = true;
+      paused.hidden = false;
+    }
+    if (!document.hidden) $('resume').focus();
+  }
+  $('resume').onclick = () => {
+    if (document.hidden || paused.hidden) return;
+    paused.hidden = true;
+    $('scenario').disabled = $('reset').disabled = false;
+    exercise.hidden = false;
+    show(resumeState);
+  };
   $('reset').onclick = () => reset(true);
-  $('scenario').onchange = () => reset(false);
+  $('scenario').onchange = () => {
+    if (!exercise.hidden) reset(false);
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+    else if (!paused.hidden) $('resume').focus();
+  });
+  window.addEventListener('pagehide', pause);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) pause();
+  });
   reset(false);
+  if (document.hidden) pause();
 </script>
 </html>
