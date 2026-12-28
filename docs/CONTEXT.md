@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#161](https://github.com/sunveda/health-app/pull/161), the [offline scan exercise](clinical-baseline.md#try-a-failed-scan-across-a-restore) checks that restoring a backup cannot reopen a rejected sample. [#160 iOS](https://github.com/sunveda/health-app/actions/runs/52211098870/job/161455089944) passed 32 tests and both package checks. [#161 Android](https://github.com/sunveda/health-app/actions/runs/52211916009/job/161457709759) passed 30 tests and both release package checks.
+
 - After [#160](https://github.com/sunveda/health-app/pull/160), [Android CI](development.md#android) reports the debug test gate even if a later Gradle task fails. [#159’s retry](https://github.com/sunveda/health-app/actions/runs/52209126014/job/161454896709) and [#160’s revised build](https://github.com/sunveda/health-app/actions/runs/52211098870/job/161455089995) passed all 30 cases and both release package checks.
 
 - [#159 Android](https://github.com/sunveda/health-app/actions/runs/52209126014/job/161448691688) failed during Robolectric’s runtime fetch before three test classes could run. The [Android test setup](development.md#android) now stages the SDK through Gradle and resolves it locally during tests. The full 30-case gate remains required. [#160’s first run](https://github.com/sunveda/health-app/actions/runs/52210297771/job/161452523028) completed the debug unit test task, then release lint crashed while analyzing Kotlin script properties. The staging configuration now uses local variables in the app build file. Retry both gates.

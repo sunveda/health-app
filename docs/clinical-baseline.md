@@ -142,6 +142,12 @@ Restore the older backup and deliver the held result again. Even though A is bac
 
 The fixture compares an in-memory version at inspection and delivery. A future adapter still needs to prove which exact document revision was scanned and that the result came from its trusted scanner.
 
+#### Try a failed scan across a restore
+
+In the offline retention exercise, hold A’s scan result, open B and choose **文書 A の検査で拒否を試す**. Repeat from a fresh page with **文書 A の検査でエラーを試す**. Both outcomes show the same message to the owner. A has no preview or review action. The status for the exercise reviewer distinguishes pending cleanup, interrupted cleanup and successful removal of the sample object. B stays available.
+
+Interrupt cleanup and restore the pre-scan backup. Deliver the held success and try a new success. Neither may release A. Retry cleanup and restore again. The generic failure must remain visible after the sample object is gone. This exercise keeps a rejection marker outside its snapshot for the lifetime of the page. It sets no retention period and runs no scanner.
+
 #### Retry a review confirmation
 
 In the offline retention exercise, complete the scan and open A. Choose **確認の応答が届かない状態を試す**. The simulated service records one review, but the owner sees no confirmation. Use **前の確認を再試行する** twice. The reviewer count for this revision stays at one. Opening A alone never records a review. B can remain open during a retry for A.

@@ -274,3 +274,64 @@ for (const end of ["delete", "expire"]) {
 		expect(traffic).toEqual([]);
 	});
 }
+
+for (const outcome of ["拒否", "エラー"]) {
+	test(`scan ${outcome} survives cleanup retries, late success and snapshot restore`, async ({
+		context,
+		page,
+	}) => {
+		await context.setOffline(true);
+		await page.setViewportSize({ width: 320, height: 720 });
+		const traffic: string[] = [];
+		page.on("request", (request) => {
+			if (/^https?:/.test(request.url())) traffic.push(request.url());
+		});
+		await page.goto(prototype);
+		await page.addStyleTag({ content: "html {font-size:200% !important}" });
+		const control = (name: string) =>
+			page.getByRole("button", { name, exact: true });
+		const hold = control("文書 A の検査結果を保留する");
+		const fail = control(`文書 A の検査で${outcome}を試す`);
+		const restore = control("期限前のバックアップを復元する");
+		const checkBlocked = async (state: string) => {
+			await expect(page.locator("#rejection")).toBeVisible();
+			await expect(page.locator("#rejection")).toHaveText(
+				"文書 A を受け付けられませんでした。",
+			);
+			await expect(page.locator("#state-a")).toHaveText("受付不可");
+			await expect(page.locator("#cleanup")).toHaveText(
+				`受信データ（検証用） · ${state}`,
+			);
+			await expect(control("文書 A を開く")).toBeDisabled();
+			await expect(control("文書 A の内容を確認した")).toBeDisabled();
+			await expect(page.locator("#contents")).toHaveText("文書 B の見本内容");
+			await expect(fail).toBeDisabled();
+		};
+
+		await hold.click();
+		await control("文書 B を開く").click();
+		await fail.click();
+		await expect(restore).toBeFocused();
+		await checkBlocked("削除処理中");
+		await control("削除の中断を試す").click();
+		for (const stage of ["削除の再試行待ち", "削除済み"]) {
+			await restore.click();
+			await control("保留した検査結果を届ける").click();
+			await control("文書 A の検査成功を通知する").click();
+			await checkBlocked(stage);
+			if (stage === "削除の再試行待ち") {
+				await control("削除を再試行する").click();
+			}
+		}
+		await expect(control("削除処理を完了する")).toBeDisabled();
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBeLessThanOrEqual(320);
+		await page.reload();
+		await expect(page.locator("#rejection")).toBeHidden();
+		await control("文書 A の検査成功を通知する").click();
+		await expect(fail).toBeDisabled();
+		await expect(control("文書 A を開く")).toBeEnabled();
+		expect(traffic).toEqual([]);
+	});
+}
