@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#187](https://github.com/sunveda/health-app/pull/187), the [iOS status command](development.md#check-a-hosted-ios-run) checks several PRs together. It verifies each head and attempt separately, continues after errors and lists any missing evidence by PR number.
+
 - After [#186](https://github.com/sunveda/health-app/pull/186), the [S9 restart fixture](expense-preview.md#resolve-an-earlier-version-before-sending-again) prevents a second simulated delivery by changing the destination or revision while the original outcome is unknown. No runtime integration.
 
 - After [#185](https://github.com/sunveda/health-app/pull/185), [S9 destination changes](expense-preview.md#change-the-practice-destination) invalidate pending confirmation in the offline exercise. Uncertain sends keep the original fictional destination through lookup and resume. Q7 remains open.
