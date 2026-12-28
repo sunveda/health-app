@@ -1,4 +1,4 @@
-"""Read only the latest iOS job metadata for one Health App Native CI run."""
+"""Read the latest iOS job or its prerequisite metadata for one Health App Native CI run."""
 
 import argparse
 import json
@@ -27,12 +27,11 @@ def read_jobs(run_id):
     return json.loads(result.stdout)
 
 
-def summarize(data, run_id, head=None):
-    """Return an exit status and a short report without runner names or log text."""
-    jobs = data["jobs"]
-    if not isinstance(jobs, list) or data["total_count"] != len(jobs):
-        raise ValueError("Incomplete job list")
-    job, = [j for j in jobs if j["name"] == "iOS build and test"]
+WAITING = ("queued", "waiting", "pending", "requested")
+UNSUCCESSFUL = ("failure", "cancelled", "timed_out", "skipped")
+
+
+def identity(job, run_id, head):
     if job["run_id"] != run_id or job["workflow_name"] != "Native CI":
         raise ValueError("Unexpected run")
     sha = job["head_sha"]
@@ -41,6 +40,37 @@ def summarize(data, run_id, head=None):
     job_id, attempt = job["id"], job["run_attempt"]
     if any(type(value) is not int or value < 1 for value in (job_id, attempt)):
         raise ValueError("Invalid job metadata")
+    return sha, job_id, attempt
+
+
+def prerequisite(jobs, run_id, head, skipped_attempt=None):
+    job, = [j for j in jobs if j["name"] == "Validate shared contracts"]
+    sha, job_id, attempt = identity(job, run_id, head)
+    if skipped_attempt is not None and skipped_attempt != attempt:
+        raise ValueError("Unexpected prerequisite attempt")
+    prefix = (f"https://github.com/sunveda/health-app/actions/runs/{run_id}/job/{job_id}\n"
+              f"Head {sha} · shared contracts attempt {attempt}\n")
+    if job["status"] in (*WAITING, "in_progress") and job["conclusion"] is None:
+        return 3, prefix + "Waiting for shared contracts before iOS."
+    if job["status"] != "completed":
+        raise ValueError("Unexpected prerequisite status")
+    if job["conclusion"] in UNSUCCESSFUL:
+        return 1, prefix + f"Shared contracts · {job['conclusion']}. No iOS tests verified."
+    if job["conclusion"] == "success":
+        return 2, prefix + "Shared contracts passed. No iOS job listed yet."
+    raise ValueError("Unexpected prerequisite conclusion")
+
+
+def summarize(data, run_id, head=None):
+    """Return an exit status and a short report without runner names or log text."""
+    jobs = data["jobs"]
+    if not isinstance(jobs, list) or data["total_count"] != len(jobs):
+        raise ValueError("Incomplete job list")
+    ios = [j for j in jobs if j["name"] == "iOS build and test"]
+    if not ios:
+        return prerequisite(jobs, run_id, head)
+    job, = ios
+    sha, job_id, attempt = identity(job, run_id, head)
     runner = {
         ("macos-15",): "macos-15",
         ("macos-15-intel",): "macos-15-intel",
@@ -51,7 +81,7 @@ def summarize(data, run_id, head=None):
     steps = job["steps"]
     if not isinstance(steps, list):
         raise ValueError("Invalid steps")
-    if status in ("queued", "waiting", "pending", "requested"):
+    if status in WAITING:
         return 3, prefix + "Waiting for the iOS job to start."
     if status == "in_progress":
         current = next((GATES.get(step["name"], "setup or cleanup") for step in steps
@@ -61,7 +91,13 @@ def summarize(data, run_id, head=None):
         raise ValueError("Unexpected job status")
     result = job["conclusion"]
     if result != "success":
-        reason = result if result in ("failure", "cancelled", "timed_out", "skipped") else "incomplete"
+        if result == "cancelled" and not steps:
+            return 1, prefix + "iOS cancelled with no recorded steps. Check job annotations."
+        if result == "skipped" and any(j["name"] == "Validate shared contracts" for j in jobs):
+            code, report = prerequisite(jobs, run_id, sha, attempt)
+            if code == 1:
+                return 1, prefix + "iOS skipped.\n" + report
+        reason = result if result in UNSUCCESSFUL else "incomplete"
         failed = [GATES[s["name"]] for s in steps
                   if s["name"] in GATES and s["conclusion"] in ("failure", "timed_out")]
         detail = " · " + ", ".join(failed) if failed else ""
