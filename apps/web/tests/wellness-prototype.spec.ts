@@ -571,3 +571,76 @@ test("scenario and date labels wrap at double text size and keyboard changes cle
 		320,
 	);
 });
+
+test("partial refresh replaces the previous result and counts a recorded zero as one day", async ({
+	page,
+}) => {
+	await choice(page, "ios-limited").check();
+	await read(page, "歩数");
+	const range = result(page).locator(".coverage");
+	await expect(range).toContainText("3日間のうち2日分を表示");
+	await expect(range).toContainText("表示できる記録がない日：11月1日");
+	const refresh = page.getByRole("button", {
+		name: "一部の記録だけで更新する（見本）",
+	});
+	await refresh.press("Enter");
+	await expect(result(page)).toBeFocused();
+	await expect(result(page)).toHaveAccessibleDescription(
+		/3日間のうち1日分を表示.*11月1日、11月3日.*11月2日：0歩/,
+	);
+	await expect(result(page).getByRole("listitem")).toHaveText(["11月2日：0歩"]);
+	await expect(result(page)).not.toContainText("600歩");
+	await expect(refresh).toHaveCount(0);
+	await read(page, "心拍数");
+	await expect(range).toContainText("11月1日、11月2日");
+	await expect(result(page).getByRole("listitem")).toHaveText(
+		"11月3日：72回/分",
+	);
+	await read(page, "歩数");
+	await expect(range).toContainText("11月1日、11月3日");
+	await result(page)
+		.getByRole("button", { name: "もう一度読み取る（見本）" })
+		.click();
+	await expect(range).toContainText("2日分");
+	await expect(result(page).getByRole("listitem")).toHaveText([
+		"11月2日：0歩",
+		"11月3日：600歩",
+	]);
+	await result(page)
+		.getByRole("button", { name: "空の読み取り結果で更新する（見本）" })
+		.click();
+	await expect(page.locator(".coverage")).toHaveCount(0);
+});
+
+test("coverage clears on date change, access loss and pause, including at double text size", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 840 });
+	await page.evaluate(() => {
+		document.documentElement.style.fontSize = "200%";
+	});
+	await choice(page, "android-both").check();
+	await read(page, "歩数");
+	const coverage = page.locator(".coverage");
+	await expect(coverage).toContainText("2日分");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	await expect(
+		page.getByRole("button", { name: "一部の記録だけで更新する（見本）" }),
+	).toHaveCount(0);
+	await result(page)
+		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
+		.click();
+	await expect(coverage).toHaveCount(0);
+	await read(page, "心拍数");
+	await expect(coverage).toContainText("1日分");
+	await choice(page, "3").check();
+	await read(page, "心拍数");
+	await expect(coverage).toHaveCount(0);
+	await choice(page, "all").check();
+	await read(page, "心拍数");
+	await expect(coverage).toBeVisible();
+	await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+	await expect(coverage).toHaveCount(0);
+});
