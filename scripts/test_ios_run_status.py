@@ -1,6 +1,7 @@
 import io
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,6 +15,48 @@ class RunStatusTests(unittest.TestCase):
                         workflow_name="Native CI", labels=["macos-15-intel"], head_sha="a" * 40,
                         status="completed", conclusion="success", steps=self.steps)
         self.data = dict(total_count=2, jobs=[dict(name="Android build and test"), self.job])
+
+    def test_timings_use_one_clock_and_only_named_steps_across_attempts(self):
+        now = datetime(2026, 12, 28, 0, 2, 9, tzinfo=timezone.utc)
+        self.job.update(status="in_progress", conclusion=None)
+        self.steps[3].update(status="in_progress", conclusion=None, started_at="2026-12-27T23:59:58Z")
+        self.steps.append(dict(self.steps[3], name="private-step"))
+        failed = dict(self.job, id=55, run_attempt=1, status="completed", conclusion="failure",
+                      steps=[dict(self.steps[3], status="completed", conclusion="failure",
+                                  completed_at="2026-12-28T00:00:00Z")])
+        data = dict(total_count=2, jobs=[self.job, failed])
+        code, text = summarize_history(data, 42, timing_at=now)
+        self.assertEqual(code, 3)
+        self.assertIn("simulator tests · 0m 02s", text)
+        self.assertIn("simulator tests · 2m 11s elapsed", text)
+        self.assertEqual(text.count("elapsed"), 1)
+        self.assertNotIn("private", text)
+        self.assertNotIn("2026", text)
+        self.assertNotIn("elapsed", summarize_history(data, 42)[1])
+
+    def test_bad_clocks_and_duplicate_or_skipped_steps_do_not_create_timings(self):
+        now = datetime(2026, 12, 28, 1, tzinfo=timezone.utc)
+        for start in (None, 4, "private", "2026-11-31T11:03:00Z", "2026-12-28T00:02:00Z",
+                      "2026-12-28T00:00:00", "2026-12-28T00:00:00Z private"):
+            self.steps[0].update(started_at=start, completed_at="2026-12-28T00:01:00Z")
+            self.assertEqual(summarize(self.data, 42, timing_at=now), summarize(self.data, 42))
+        self.steps[0].update(started_at="2026-12-28T00:00:00Z", completed_at="2026-12-28T02:00:00Z")
+        self.assertEqual(summarize(self.data, 42, timing_at=now), summarize(self.data, 42))
+        self.steps[0].update(completed_at="2026-12-28T00:01:00Z", conclusion="skipped")
+        self.assertEqual(summarize(self.data, 42, timing_at=now), summarize(self.data, 42))
+        self.steps[0].update(conclusion="success")
+        self.steps.append(self.steps[0])
+        self.assertEqual(summarize(self.data, 42, timing_at=now), summarize(self.data, 42))
+
+    @patch("ios_run_status.read_jobs")
+    def test_timings_flag_keeps_the_same_query_and_verdict(self, read):
+        read.return_value = self.data
+        self.steps[1].update(started_at="2020-01-01T00:00:00Z", completed_at="2020-01-01T00:01:01Z")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(["42", "--timings"]), 0)
+        read.assert_called_once_with(42, history=False)
+        self.assertIn("simulator preparation · 1m 01s", out.getvalue())
 
     def test_history_orders_attempts_and_uses_only_newest_status(self):
         cancelled = dict(self.job, id=51, run_attempt=1, labels=["macos-15"],
