@@ -35,6 +35,8 @@ With text at 200%, open the preview at 320 × 480 and 480 × 320 CSS pixels. Eac
 
 Switch **対象年** from 2024 to 2025 to review **処方薬と歯科治療の記録**. The 2025 case includes ¥4,000 for the prescription and ¥8,000 for dental treatment. It has the same ¥12,000 total as the first 2024 sample. Changing year opens the new year’s first bundled case, discards edits and requires fresh acknowledgement. The preview lists only the selected year’s lines.
 
+To check amount errors at large text sizes, enter `10,000` for the payment and `1.5` for reimbursement in the synthetic editor. Submit the form. Both inputs should identify the whole-yen message, with focus on the payment. Correct it to `１００００` and submit again. Focus should move to reimbursement. Entering `３０００` clears the message. Escape discards these edits. Repeat with **サンプル明細を追加** on the empty sample.
+
 Choose 2024 again, then **補填額が支払額を超える例** to correct an over-reimbursement. Select **SYNTH-LINE-006 の補填額を確認** to focus the amount editor button. Open **金額を編集** on line **SYNTH-LINE-006**, keep the ¥10,000 payment, change the reimbursement from ¥15,000 to ¥3,000, and choose **金額を反映**. The reviewed amount becomes ¥7,000. Both fields accept whole yen in half-width or full-width digits. Cancelling restores the last applied amounts. Opening the editor clears a prior acknowledgement, and reloading restores the bundled sample.
 
 Choose **区分を確認する例** and change **サンプルの区分** on line **SYNTH-LINE-007** from **未分類（要確認）** to **診察**. The synthetic subtotal becomes ¥2,500. Selecting **市販のサプリメント** excludes that line under the sample rules. Each category change requires a fresh acknowledgement, including changes that keep the same total. Reopening the sample restores its original category.

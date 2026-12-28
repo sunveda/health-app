@@ -7,7 +7,7 @@ import {
 } from "@health-app/expense-domain/synthetic-expense-preview";
 import type { NamedExpenseCase } from "@health-app/expense-domain/synthetic-expense-cases";
 import labels from "@health-app/expense-domain/synthetic-labels-ja.json";
-import { updateReview, type ReviewAction } from "./review-model.mts";
+import { wholeYen, updateReview, type ReviewAction } from "./review-model.mts";
 
 const yen = new Intl.NumberFormat("ja-JP", {
   style: "currency",
@@ -53,14 +53,33 @@ function ExpenseLineEditor({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
+  const message = useId();
+  const [paid, setPaid] = useState(String(line?.amountJpy ?? ""));
+  const [reimbursed, setReimbursed] = useState(
+    String(line?.reimbursedJpy ?? 0),
+  );
+  const [attempt, submitted] = useReducer((count: number) => count + 1, 0);
+  const invalidPaid = error === "amount" && wholeYen(paid) === null;
+  const invalidReimbursed = error === "amount" && wholeYen(reimbursed) === null;
   useEffect(() => {
     const node = dialog.current;
     node?.showModal();
     return () => node?.close();
   }, []);
+  // Wait for the description to be mounted. Refocus on every failed submit,
+  // including an unchanged error, but never move focus while typing.
+  useEffect(() => {
+    if (!attempt) return;
+    const field = dialog.current?.querySelector<HTMLInputElement>(
+      'input[aria-invalid="true"]',
+    );
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  }, [attempt]);
   return (
     <dialog
       ref={dialog}
+      className="expense-editor"
       aria-labelledby={title}
       onCancel={(event) => {
         event.preventDefault();
@@ -73,10 +92,8 @@ function ExpenseLineEditor({
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
-          const amounts = {
-            paid: String(data.get("paid")),
-            reimbursed: String(data.get("reimbursed")),
-          };
+          submitted();
+          const amounts = { paid, reimbursed };
           onApply(
             line
               ? { type: "applyAmounts", ...amounts }
@@ -95,8 +112,16 @@ function ExpenseLineEditor({
             name="paid"
             autoComplete="off"
             inputMode="numeric"
-            defaultValue={line?.amountJpy ?? ""}
+            value={paid}
+            onChange={(event) => setPaid(event.target.value)}
+            aria-invalid={invalidPaid || undefined}
+            aria-describedby={invalidPaid ? message : undefined}
           />
+          {invalidPaid && (
+            <span className="amount-hint" aria-hidden="true">
+              整数・範囲を確認
+            </span>
+          )}
         </label>
         <label className="amount-input">
           補填額（円）
@@ -104,8 +129,16 @@ function ExpenseLineEditor({
             name="reimbursed"
             autoComplete="off"
             inputMode="numeric"
-            defaultValue={line?.reimbursedJpy ?? 0}
+            value={reimbursed}
+            onChange={(event) => setReimbursed(event.target.value)}
+            aria-invalid={invalidReimbursed || undefined}
+            aria-describedby={invalidReimbursed ? message : undefined}
           />
+          {invalidReimbursed && (
+            <span className="amount-hint" aria-hidden="true">
+              整数・範囲を確認
+            </span>
+          )}
         </label>
         {!line && (
           <>
@@ -121,7 +154,11 @@ function ExpenseLineEditor({
             </label>
           </>
         )}
-        {error && <p role="alert">{errors[error]}</p>}
+        {error && (error !== "amount" || invalidPaid || invalidReimbursed) && (
+          <p role="alert" id={message}>
+            {errors[error]}
+          </p>
+        )}
         <button type="submit" className="primary">
           {line ? "金額を反映" : "明細を追加"}
         </button>{" "}
