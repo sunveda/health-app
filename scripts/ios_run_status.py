@@ -101,6 +101,11 @@ def timestamp(value):
     return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+def duration(start, end):
+    minutes, seconds = divmod(int((end - start).total_seconds()), 60)
+    return f"{minutes}m {seconds:02d}s"
+
+
 def job_timing(job, now):
     """Measure from creation. A queued job can already have a started_at timestamp."""
     complete = job["status"] == "completed"
@@ -113,9 +118,29 @@ def job_timing(job, now):
         return ""
     if end < start or end > now:
         return ""
-    minutes, seconds = divmod(int((end - start).total_seconds()), 60)
     label = "creation to completion" if complete else "since job creation"
-    return f"  {label} · {minutes}m {seconds:02d}s\n"
+    total = f"  {label} · {duration(start, end)}\n"
+    if job["status"] in WAITING:
+        return total
+    first = [step for step in job["steps"] if step.get("number") == 1]
+    if len(first) != 1 or first[0].get("name") != "Set up job":
+        return total
+    setup = first[0]
+    if setup.get("status") == "in_progress":
+        if complete or setup.get("completed_at") is not None or setup.get("conclusion") is not None:
+            return total
+    elif setup.get("status") != "completed" or setup.get("conclusion") == "skipped":
+        return total
+    try:
+        began = timestamp(setup.get("started_at"))
+        finished = timestamp(setup["completed_at"]) if setup.get("completed_at") is not None else began
+    except ValueError:
+        return total
+    if not start <= began <= finished <= end:
+        return total
+    tail = "setup to completion" if complete else "since setup began"
+    return (total + f"  creation to setup · {duration(start, began)}\n"
+            + f"  {tail} · {duration(began, end)}\n")
 
 
 def gate_timings(steps, now, running):
@@ -139,9 +164,8 @@ def gate_timings(steps, now, running):
             continue
         if end < start or end > now:
             continue
-        minutes, seconds = divmod(int((end - start).total_seconds()), 60)
         suffix = " elapsed" if active else ""
-        lines.append(f"  {label} · {minutes}m {seconds:02d}s{suffix}\n")
+        lines.append(f"  {label} · {duration(start, end)}{suffix}\n")
     return "".join(lines)
 
 

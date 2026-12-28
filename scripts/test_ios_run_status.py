@@ -233,6 +233,42 @@ class RunStatusTests(unittest.TestCase):
                 self.assertIn("Waiting", text)
                 self.assertNotIn("In progress", text)
 
+    def test_split_uses_setup_instead_of_job_started_at_across_attempts(self):
+        now = datetime(2026, 12, 28, 0, 3, tzinfo=timezone.utc)
+        setup = dict(name="Set up job", number=1, started_at="2026-12-28T00:00:06Z",
+                     status="completed", conclusion="success", completed_at="2026-12-28T00:00:07Z")
+        old = dict(self.job, id=55, run_attempt=1, steps=[setup, *self.steps],
+                   created_at="2026-12-27T23:58:00Z", started_at="2026-12-27T23:58:01Z",
+                   completed_at="2026-12-28T00:02:09Z")
+        current = dict(setup, started_at="2026-12-28T00:02:58Z", completed_at=None,
+                       conclusion=None, status="in_progress")
+        self.job.update(status="in_progress", conclusion=None, steps=[current],
+                        created_at="2026-12-28T00:02:57Z")
+        data = dict(total_count=2, jobs=[self.job, old])
+        code, text = summarize_history(data, 42, timing_at=now)
+        self.assertEqual(code, 3)
+        self.assertIn("creation to setup · 2m 06s", text)
+        self.assertIn("setup to completion · 2m 03s", text)
+        self.assertIn("creation to setup · 0m 01s", text)
+        self.assertIn("since setup began · 0m 02s", text)
+        self.assertNotIn("creation to setup", summarize_history(data, 42)[1])
+
+    def test_unusable_setup_keeps_total_and_verdict(self):
+        now = datetime(2026, 12, 28, 0, 3, tzinfo=timezone.utc)
+        self.job.update(created_at="2026-12-28T00:00:00Z", completed_at="2026-12-28T00:02:00Z")
+        baseline = summarize(self.data, 42, timing_at=now)
+        setup = dict(name="Set up job", number=1, status="completed", conclusion="success",
+                     started_at="2026-12-28T00:01:00Z")
+        for extra in ([setup, setup], [dict(setup, number=2)], [dict(setup, name="private")],
+                      [dict(setup, status="in_progress")], [dict(setup, conclusion="skipped")],
+                      [dict(setup, started_at="private")], [dict(setup, started_at="2026-12-27T23:59:59Z")],
+                      [dict(setup, completed_at="2026-12-28T00:00:59Z")],
+                      [dict(setup, started_at="2026-12-28T00:02:01Z")]):
+            self.job["steps"] = self.steps + extra
+            self.assertEqual(summarize(self.data, 42, timing_at=now), baseline)
+        self.job.update(steps=[setup], status="queued", completed_at=None, conclusion=None)
+        self.assertNotIn("creation to setup", summarize(self.data, 42, timing_at=now)[1])
+
     def test_job_clocks_stay_with_their_own_attempt(self):
         now = datetime(2026, 12, 28, 0, 3, tzinfo=timezone.utc)
         old = dict(self.job, id=55, run_attempt=1, conclusion="cancelled", steps=[],
