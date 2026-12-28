@@ -725,3 +725,69 @@ test("pending revocations are discarded on leaving and do not appear for iOS", a
 	await page.locator("#resume").click();
 	await expect(result(page)).toHaveCount(0);
 });
+
+test("only the current delayed read can publish and a date round trip still invalidates it", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 680 });
+	await page.addStyleTag({ content: "html {font-size:200% !important}" });
+	await choice(page, "ios-limited").check();
+	const hold = page
+		.locator("#read-actions")
+		.getByRole("button", { name: "次の読み取り結果を保留する（見本）" });
+	const deliver = page.locator("#deliver");
+	await read(page, "歩数");
+	await hold.press("Enter");
+	await expect(deliver).toBeFocused();
+	await expect(page.locator("#observations")).toBeEmpty();
+	await deliver.press("Enter");
+	await expect(result(page)).toBeFocused();
+	await expect(result(page)).toContainText("0歩");
+	await hold.click();
+	await choice(page, "1").check();
+	await choice(page, "all").check();
+	await deliver.click();
+	await expect(page.locator("#delivery-notice")).toBeFocused();
+	await expect(page.locator("#observations")).toBeEmpty();
+	await read(page, "歩数");
+	await hold.click();
+	await read(page, "心拍数");
+	await deliver.click();
+	await expect(result(page)).toContainText("72回/分");
+	await expect(result(page)).not.toContainText("600歩");
+	await expect(page.locator("#delivery-notice")).toContainText("以前の結果");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+});
+
+test("a delayed result cannot overwrite a newer permission warning or survive a private return", async ({
+	page,
+}) => {
+	const hold = page
+		.locator("#read-actions")
+		.getByRole("button", { name: "次の読み取り結果を保留する（見本）" });
+	const deliver = page.locator("#deliver");
+	await choice(page, "android-both").check();
+	await read(page, "歩数");
+	await hold.click();
+	await read(page, "歩数");
+	await page
+		.getByRole("button", { name: "読み取り中の権限取り消しを試す" })
+		.click();
+	await deliver.click();
+	await expect(result(page)).toContainText("権限が変更されました");
+	await expect(result(page)).not.toContainText("600歩");
+	await read(page, "心拍数");
+	await hold.click();
+	await page.locator("#pause").click();
+	await page.locator("#resume").click();
+	await expect(deliver).toBeHidden();
+	await expect(page.locator("#delivery-notice")).toBeEmpty();
+	await expect(page.locator("#observations")).toBeEmpty();
+	await read(page, "心拍数");
+	await hold.click();
+	await choice(page, "ios-limited").check();
+	await expect(deliver).toBeHidden();
+	await expect(page.locator("#observations")).toBeEmpty();
+});

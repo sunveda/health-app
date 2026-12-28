@@ -68,6 +68,11 @@
     <div id="read-actions"></div>
     <button type="button" id="close-result">結果を閉じる</button>
   </section>
+  <div id="delayed" hidden>
+    <p>別の読み取りを始めるか期間を変更すると、保留した結果は表示されません。</p>
+    <button id="deliver" type="button">保留した結果を受け取る</button>
+  </div>
+  <p id="delivery-notice" role="status" tabindex="-1"></p>
   <p>この画面から離れると、読み取り結果と確認中のダイアログは閉じます。</p>
   <button type="button" id="pause">表示を一時停止する</button>
   </div>
@@ -128,7 +133,40 @@
   const returnAccess = document.getElementById('return-access');
   const changes = returnAccess.querySelectorAll('input');
 
+  const delayed = document.getElementById('delayed');
+  const deliver = document.getElementById('deliver');
+  const deliveryNotice = document.getElementById('delivery-notice');
+  let currentRequest = null;
+
+  function discardPending() {
+    currentRequest = null;
+    deliver.onclick = null;
+    delayed.hidden = true;
+    deliveryNotice.textContent = '';
+  }
+
+  function holdRead(metric) {
+    clearResult();
+    const request = {};
+    currentRequest = request;
+    delayed.hidden = false;
+    deliveryNotice.textContent = '結果を保留しています。';
+    deliver.onclick = () => {
+      if (exercise.hidden || document.hidden || delayed.hidden) return;
+      const current = currentRequest === request;
+      discardPending();
+      if (current) {
+        showRead(metric);
+      } else {
+        deliveryNotice.textContent = '以前の結果は表示しませんでした。';
+        deliveryNotice.focus();
+      }
+    };
+    deliver.focus();
+  }
+
   function pause() {
+    discardPending();
     // Never reveal the prior grants or retain an unconfirmed choice across a tab switch.
     for (const input of changes) input.checked = false;
     returnAccess.hidden = !choice(fixture).value.startsWith('android-');
@@ -172,6 +210,7 @@
   }
 
   function resetScenario() {
+    discardPending();
     hiddenSamples.clear();
     grants.clear();
     if (choice(fixture).value === 'android-steps' || choice(fixture).value === 'android-both') grants.add('steps');
@@ -181,6 +220,8 @@
   }
 
   function clearResult() {
+    currentRequest = null;
+    deliveryNotice.textContent = "";
     document.getElementById('close-result').onclick = null;
     result.hidden = true;
     observations.replaceChildren();
@@ -242,6 +283,8 @@
   }
 
   function showRead(metric, { revokeDuringRead = false, retry = false } = {}) {
+    currentRequest = null;
+    deliveryNotice.textContent = '';
     const android = choice(fixture).value.startsWith('android-');
     observations.replaceChildren();
     readActions.replaceChildren();
@@ -285,6 +328,7 @@
       } else {
         observations.textContent = 'この期間に表示できるデータはありません';
       }
+      readActions.append(action('次の読み取り結果を保留する（見本）', () => holdRead(metric)));
       if (android) {
         readActions.append(action('読み取り中の権限取り消しを試す', () => showRead(metric, { revokeDuringRead: true })));
       } else {
