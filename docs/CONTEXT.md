@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#156](https://github.com/sunveda/health-app/pull/156), the [offline transfer exercise](clinical-baseline.md#check-a-transfer-size-mismatch) compares fictional size markers. A rejected transfer never enters quarantine. The reviewer can interrupt and retry cleanup even after the transfer permission expires.
+
 - After [#155](https://github.com/sunveda/health-app/pull/155), the [offline retention exercise](clinical-baseline.md#delay-a-scan-result-across-a-restore) checks a scan result against the document version that requested it. A restore requires a fresh scan. No clinical adapter, document or service is involved.
 
 - After [#154](https://github.com/sunveda/health-app/pull/154), the [Android wellness walkthrough](wellness-baseline.md) checks denial and recovery after an interrupted read on a single date. The 30th required Android case covers explicit rereading and isolated grants. [#153 iOS](https://github.com/sunveda/health-app/actions/runs/52201050784/job/161422809699) passed all 31 cases and both package checks.

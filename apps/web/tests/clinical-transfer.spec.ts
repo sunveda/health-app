@@ -39,3 +39,61 @@ for (const expireFirst of [false, true]) {
 		}
 	});
 }
+
+for (const size of ["7（不足）", "9（超過）"]) {
+	test(`rejected size ${size} stays out of quarantine through cleanup and retry`, async ({
+		context,
+		page,
+	}) => {
+		await context.setOffline(true);
+		const traffic: string[] = [];
+		page.on("request", (request) => {
+			if (/^https?:/.test(request.url())) traffic.push(request.url());
+		});
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto(exercise);
+		await page.addStyleTag({ content: "html{font-size:200% !important}" });
+		const control = (name: string) =>
+			page.getByRole("button", { name, exact: true });
+		const finish = control("送信完了を確認する");
+		const status = page.getByRole("status");
+		const state = page.locator("#cleanup-state");
+		const count = page.locator("#count");
+		await expect(state).toBeHidden();
+		await page.getByRole("radio", { name: size }).check();
+		await control("完了通知の応答が届かない状態を試す").click();
+		await expect(status).toContainText("応答が届きませんでした");
+		await expect(count).toHaveText("0");
+		await expect(
+			page.getByRole("radio", { name: "8（予定どおり）" }),
+		).toBeDisabled();
+		await expect(state).toContainText("削除中");
+		await finish.click();
+		await expect(status).toHaveText("文書を受け付けられませんでした。");
+		await control("削除を中断する").click();
+		const retry = control("削除を再試行する");
+		await expect(retry).toBeFocused();
+		await finish.click();
+		await expect(state).toContainText("再試行が必要");
+		if (size.startsWith("7")) {
+			await control("送信許可の期限を過ぎる").click();
+			await finish.click();
+			await expect(status).toContainText("新しい許可が必要");
+		}
+		await retry.click();
+		await expect(finish).toBeFocused();
+		await expect(retry).toBeDisabled();
+		await finish.click();
+		await expect(status).toContainText(
+			size.startsWith("7") ? "新しい許可が必要" : "受け付けられません",
+		);
+		await expect(count).toHaveText("0");
+		await expect(state).toHaveText("受信データを削除しました。");
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+		).toBe(true);
+		expect(traffic).toEqual([]);
+	});
+}

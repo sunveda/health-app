@@ -9,6 +9,8 @@
   main { max-width: 42rem; margin: 1rem auto; padding: clamp(1rem, 4vw, 2rem); background: white; }
   h1 { font-size: 1.5rem; margin: .25rem 0; }
   .sample { color: #16684f; font-size: .875rem; font-weight: 700; margin: 0; }
+  fieldset { margin: 1rem 0; min-inline-size: 0; border: 1px solid #aac6bd; border-radius: .5rem; }
+  label { display: flex; gap: .5rem; align-items: center; min-height: 2.75rem; }
   button { font: inherit; min-height: 2.75rem; max-width: 100%; margin: .25rem 0; padding: .4rem .7rem; color: #174a3e; border: 1px solid #578277; background: #f8fcfa; border-radius: .5rem; overflow-wrap: anywhere; }
   button:enabled { cursor: pointer; }
   button:disabled { border-color: #d9e1df; color: #66716f; background: #eff3f2; }
@@ -21,15 +23,46 @@
   <p>架空の文書 A の転送が終わったところから始めます。応答が届かない場合の再試行と、有効期限を過ぎた送信許可の扱いを確認できます。再読み込みで最初に戻ります。</p>
   <p>送信許可 · <span id="permission">有効</span></p>
   <p>隔離中の文書数（検証用） · <span id="count">0</span></p>
+  <fieldset id="sizes">
+    <legend>受信したサイズ（見本）</legend>
+    <p>予定量は 8 です。実際のファイルは使いません。</p>
+    <label><input type="radio" name="size" value="8" checked>8（予定どおり）</label>
+    <label><input type="radio" name="size" value="7">7（不足）</label>
+    <label><input type="radio" name="size" value="9">9（超過）</label>
+  </fieldset>
   <button id="lost">完了通知の応答が届かない状態を試す</button>
   <button id="finish">送信完了を確認する</button>
   <button id="expire">送信許可の期限を過ぎる</button>
   <p role="status"></p>
+  <section hidden id="cleanup" aria-labelledby="cleanup-title">
+    <h2 id="cleanup-title">受信データの削除（検証用）</h2>
+    <p id="cleanup-state" aria-live="polite"></p>
+    <button id="interrupt">削除を中断する</button>
+    <button id="remove">削除を完了する</button>
+  </section>
 </main>
 <script>
   // One synthetic transfer. Its recorded receipt and the visible reply are independent.
   let authorized = true;
   let receipt = null;
+  const sizes = document.getElementById('sizes');
+  const cleanup = document.getElementById('cleanup');
+  const state = document.getElementById('cleanup-state');
+  const interrupt = document.getElementById('interrupt');
+  const remove = document.getElementById('remove');
+  // The reviewer may finish cleanup after the original upload permission expires.
+  interrupt.onclick = () => {
+    interrupt.disabled = true;
+    state.textContent = '削除は完了していません。再試行が必要です。';
+    remove.textContent = '削除を再試行する';
+    remove.focus();
+  };
+  remove.onclick = () => {
+    interrupt.disabled = true;
+    remove.disabled = true;
+    state.textContent = '受信データを削除しました。';
+    finish.focus();
+  };
   const result = document.querySelector('[role="status"]');
   const finish = document.getElementById('finish');
   function finalize(dropReply) {
@@ -38,18 +71,26 @@
       return;
     }
     if (receipt === null) {
-      receipt = '見本文書 A';
-      document.getElementById('count').textContent = '1';
+      sizes.disabled = true;
+      if (sizes.querySelector(':checked').value === '8') {
+        receipt = '見本文書 A の隔離を確認しました。検査待ちです。';
+        document.getElementById('count').textContent = '1';
+      } else {
+        receipt = '文書を受け付けられませんでした。';
+        cleanup.hidden = false;
+        state.textContent = '受信データを削除中です。';
+      }
     }
     result.textContent = dropReply
       ? '応答が届きませんでした。同じ送信の完了をもう一度確認してください。'
-      : receipt + ' の隔離を確認しました。検査待ちです。';
+      : receipt;
     if (dropReply) finish.focus();
   }
   document.getElementById('lost').onclick = () => finalize(true);
   finish.onclick = () => finalize(false);
   document.getElementById('expire').onclick = event => {
     authorized = false;
+    sizes.disabled = true;
     event.currentTarget.disabled = true;
     document.getElementById('permission').textContent = '期限切れ';
     result.textContent = '送信許可の期限が切れました。';

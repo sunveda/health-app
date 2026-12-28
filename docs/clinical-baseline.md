@@ -155,3 +155,9 @@ This exercise models a read permission with an in-memory counter. An actual stor
 Open the [offline Japanese transfer exercise](prototypes/clinical-transfer.html). It starts with a fictional transfer whose bytes have already arrived. Simulate losing the reply to finalization, then confirm the same transfer again. The exercise keeps the receiver’s quarantine receipt separate from the reply on screen. The first accepted request creates one quarantine entry. Retries with valid authorization recover the same receipt.
 
 Expire the permission and try confirming again. The old permission cannot create an entry or retrieve the receipt. Reload and expire the permission before the first confirmation to verify the count stays at zero. The count is visible to the exercise reviewer for inspection. The page uses no file, network request, credential or provider API.
+
+#### Check a transfer size mismatch
+
+In the offline exercise choose the short or long transfer before confirming. The sample compares 7 or 9 received units with 8 declared units, using the same size markers as the [domain exercise](../packages/domain/clinical_exercise.py). These are fictional values and set no upload limit. Simulate a lost reply, then confirm again. The mismatch stays rejected, the original sizes stay fixed and the quarantine count stays at zero.
+
+Choose **削除を中断する** and let the permission expire. Retry confirmation and verify the document stays unavailable. Use **削除を再試行する** to finish cleanup independently of that expired permission. The reviewer can observe the cleanup state separately. Completing cleanup cannot turn the rejection into a successful transfer. Reload to start a different example.
