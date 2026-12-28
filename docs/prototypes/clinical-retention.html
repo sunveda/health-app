@@ -17,7 +17,10 @@
   button:enabled { cursor: pointer; }
   button:disabled { border-color: #d9e1df; color: #66716f; background: #eff3f2; }
   #cleanup { text-wrap: balance; }
-  #delete:enabled { color: #952e23; border-color: #aa473b; background: #fff8f7; }
+  dialog { width: min(30rem, calc(100% - 2rem)); max-height: 90vh; overflow-wrap: anywhere; border: 1px solid #578277; border-radius: .6rem; color: inherit; }
+  dialog::backdrop { background: rgb(13 38 29 / 55%); }
+  dialog h2 { margin-top: 0; }
+  #delete:enabled, #confirm-delete { color: #952e23; border-color: #aa473b; background: #fff8f7; }
   #contents, #result:not(:empty) { background: #e4f2ec; padding: .75rem; border-left: .25rem solid #16684f; }
   :focus-visible { outline: 3px solid #16684f; outline-offset: 2px; }
 </style>
@@ -68,6 +71,12 @@
     <p id="cleanup" hidden></p>
     <button id="expire">文書 A の保存期限を過ぎる</button>
     <button id="delete">文書 A を削除する</button>
+    <dialog id="removal" aria-labelledby="removal-title" aria-describedby="removal-effect">
+      <h2 id="removal-title">文書 A を削除しますか？</h2>
+      <p id="removal-effect">削除を確定すると、文書 A はすぐに閲覧できなくなります。この見本では、バックアップからも復元できません。文書 B は残ります。</p>
+      <button id="keep" autofocus>キャンセル</button>
+      <button id="confirm-delete">文書 A の削除を確定する</button>
+    </dialog>
     <button id="restore">期限前のバックアップを復元する</button>
     <button id="interrupt">削除の中断を試す</button>
     <button id="finish">削除処理を完了する</button>
@@ -100,7 +109,17 @@
     return actor.value === 'owner' && grant?.session === session &&
       grant.generation === generation && active.get('A') === 'ready' && !removals.has('A');
   }
+  const removal = byId('removal');
+  const removeButton = byId('delete');
+  const confirmDelete = byId('confirm-delete');
+  function dismissRemoval() {
+    confirmDelete.onclick = null;
+    if (removal.open) removal.close();
+  }
+  byId('keep').onclick = dismissRemoval;
+  removal.oncancel = dismissRemoval;
   function changeActor() {
+    dismissRemoval();
     if (document.hidden) actor.value = 'out';
     session++;
     opened = null;
@@ -226,6 +245,7 @@
   };
   byId('deliver-scan').onclick = () => deliverScan(heldScan, 'clean');
   function startRemoval(reason) {
+    dismissRemoval();
     generation++;
     reviewed = false;
     removals.set('A', 'pending');
@@ -234,8 +254,19 @@
     byId('restore').focus();
   }
   byId('expire').onclick = () => startRemoval('保存期限を過ぎました。');
-  byId('delete').onclick = () => startRemoval('削除を受け付けました。');
+  removeButton.onclick = () => {
+    if (removal.open || removals.has('A')) return;
+    const pending = permission();
+    removeButton.focus();
+    removal.showModal();
+    confirmDelete.onclick = () => {
+      if (!removal.open || document.hidden || actor.value !== 'owner' ||
+          pending.session !== session || pending.generation !== generation || removals.has('A')) return;
+      startRemoval('削除を受け付けました。');
+    };
+  };
   byId('restore').onclick = () => {
+    dismissRemoval();
     generation++;
     reviewed = false;
     active = new Map([...backup].filter(([id]) => !removals.has(id)));

@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#180](https://github.com/sunveda/health-app/pull/180), the [offline S8 retention exercise](clinical-baseline.md#confirm-removal-of-document-a) separates choosing deletion from confirming it. Leaving or restoring cancels the pending choice. Automatic expiry still stops access immediately.
+
 - After [#179's Android job](https://github.com/sunveda/health-app/actions/runs/52235572735/job/161533214282) received HTTP 429 for the Robolectric SDK image, [native CI](development.md) stages the image separately with bounded retries before running tests.
 
 - After [#178](https://github.com/sunveda/health-app/pull/178), the [S7 offline example](wellness-baseline.md#try-the-japanese-purpose-explanations) wraps every scenario and date at double text size. [S14](accessibility-localization.md) covers keyboard changes and focus on resume. Physical screen-reader checks remain pending.

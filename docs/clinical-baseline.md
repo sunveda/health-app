@@ -163,6 +163,12 @@ Return to **本人**. No document reopens. The sample service remembers one conf
 
 The selector is a fictional actor switch. The page stores no credentials and performs no sign-in. The markers only exercise the access rules in the [Python fixture](../packages/domain/test_clinical_exercise.py).
 
+#### Confirm removal of document A
+
+Open the [offline exercise](prototypes/clinical-retention.html), complete the scan and open document A. Choose **文書 A を削除する**. Focus starts on **キャンセル**. Read the consequences and cancel with that button or Escape. Focus returns to the original control. The document, its review and the previous read permission are unchanged. Repeat with a pending scan and confirm that cancellation leaves it pending.
+
+Open the dialog again and leave the page. Returning to the owner view must require a fresh choice. A restore, scope change or automatic removal also dismisses the dialog. To proceed, choose **文書 A の削除を確定する**. Access ends immediately and cleanup becomes pending. Expiry and rejection still run without user confirmation. This is a synthetic document in page memory.
+
 #### Leave the retention exercise
 
 Open the [offline retention exercise](prototypes/clinical-retention.html), finish the scan, open A and simulate losing the confirmation reply. Choose **見本からサインアウトする** or hide the tab. Returning to the same page, including a browser cache restore, leaves the exercise signed out. Choose **本人** explicitly. The single sample confirmation remains and no document opens. Retry the old read and confirmation, then open A with a fresh permission. Repeat after interrupting a deletion. The cleanup remains pending and A stays unavailable.
@@ -173,7 +179,7 @@ These transitions only simulate a session boundary in the standalone example. Se
 
 After opening A, open B and choose **前の閲覧許可で文書 A を開く**. The earlier permission still works. Restore the older backup and complete the scan again. Open B and retry the same permission. It must leave B on screen even though the regular button can open A again.
 
-Open A normally to obtain a fresh permission. Choose either **文書 A を削除する** or **文書 A の保存期限を過ぎる**. Confirm the viewer clears immediately. Repeat the previous permission check during cleanup, after an interruption and after a successful retry. Include a backup restore and a late scan each time. B must remain readable throughout. Reloading clears all sample state.
+Open A normally to obtain a fresh permission. Choose **文書 A を削除する** followed by **文書 A の削除を確定する**, or choose **文書 A の保存期限を過ぎる**. Confirm the viewer clears immediately. Repeat the previous permission check during cleanup, after an interruption and after a successful retry. Include a backup restore and a late scan each time. B must remain readable throughout. Reloading clears all sample state.
 
 This exercise models a read permission with an in-memory counter. An actual storage adapter still needs an independent test that an issued read handle stops returning bytes when removal starts.
 
