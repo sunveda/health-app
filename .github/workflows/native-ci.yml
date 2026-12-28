@@ -99,10 +99,16 @@ jobs:
         uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
       - name: Build and test Android app
+        id: gradle_build
         run: ./gradlew --no-daemon test assembleDebug assembleRelease bundleRelease
 
       - name: Verify Android debug test results
-        run: python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUnitTest
+        if: ${{ !cancelled() && steps.gradle_build.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ../../scripts/android_test_summary.py app/build/test-results/testDebugUnitTest |
+            tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Verify packaged debug expense samples
         run: |

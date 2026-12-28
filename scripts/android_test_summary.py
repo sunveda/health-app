@@ -49,6 +49,11 @@ def valid_suite_child(node):
     return node.tag == "testcase" or plain_output(node)
 
 
+class ReportError(ValueError):
+    # Only constant messages from this checker may reach the job summary.
+    pass
+
+
 def verify(directory):
     passed = set()
     for path in directory.glob("TEST-*.xml"):
@@ -57,28 +62,33 @@ def verify(directory):
         if (suite.tag != "testsuite" or not cases or suite.get("tests") != str(len(cases))
                 or not all(map(valid_suite_child, suite))
                 or any(suite.get(key) != "0" for key in ("skipped", "failures", "errors"))):
-            raise ValueError("Invalid Android suite totals")
+            raise ReportError("Invalid Android suite structure or unsuccessful totals.")
         for case in cases:
             owner = case.get("classname", "")
             method = case.get("name", "")
             if (not owner or owner != suite.get("name") or not method
                     or not all(map(plain_output, case))):
-                raise ValueError("Invalid Android case")
+                raise ReportError("Invalid or unsuccessful Android case.")
             identifier = (owner, method)
             if identifier in passed:
-                raise ValueError("Duplicate Android case")
+                raise ReportError("Duplicate Android case.")
             passed.add(identifier)
     required = {tuple(("com.sunveda.healthapp." + name).split("#")) for name in REQUIRED}
+    if not passed:
+        raise ReportError("No Android debug test reports found.")
     if not required.issubset(passed):
-        raise ValueError("Missing Android cases")
+        raise ReportError(f"Missing {len(required - passed)} of {len(required)} required Android cases.")
     return len(passed)
 
 
 def main(directory):
     try:
         count = verify(directory)
+    except ReportError as error:
+        print(error, file=sys.stderr)
+        return 1
     except (OSError, ValueError, ET.ParseError, LookupError):
-        print("Android debug test reports are missing, incomplete or unsuccessful.", file=sys.stderr)
+        print("Unreadable Android debug test report.", file=sys.stderr)
         return 1
     print(f"Android debug tests passed {count} cases, including all {len(REQUIRED)} required cases.")
     return 0
