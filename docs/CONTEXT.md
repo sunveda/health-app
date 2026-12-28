@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#170](https://github.com/sunveda/health-app/pull/170), the [offline S7 example](wellness-baseline.md#try-the-japanese-purpose-explanations) clears a displayed result and cancels open dialogs when hidden. Returning requires another explicit read. Native adapters remain off.
+
 - After [#169](https://github.com/sunveda/health-app/pull/169), use [`--timings`](development.md#check-a-hosted-ios-run) to compare iOS stage durations across attempts. It reads job metadata only.
 
 - After [#168](https://github.com/sunveda/health-app/pull/168), the [offline S8 exercise](clinical-baseline.md#discard-an-unfinished-transfer) covers owner cleanup of an interrupted transfer after permission expiry or a session change. No document service is connected.
