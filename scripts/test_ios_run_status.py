@@ -219,6 +219,42 @@ class RunStatusTests(unittest.TestCase):
         self.assertIn("no recorded steps", text)
         self.assertNotIn("capacity", text)
 
+    def test_waiting_uses_creation_even_when_started_is_populated(self):
+        now = datetime(2026, 12, 28, 0, 2, 9, tzinfo=timezone.utc)
+        for status in ("queued", "waiting", "pending", "requested", "in_progress"):
+            self.job.update(status=status, conclusion=None, steps=[],
+                            created_at="2026-12-27T23:59:58Z", started_at="2026-12-28T00:01:01Z")
+            code, text = summarize(self.data, 42, timing_at=now)
+            self.assertEqual(code, 3)
+            self.assertIn("since job creation · 2m 11s", text)
+            self.assertNotIn("2026", text)
+            self.assertNotIn("creation", summarize(self.data, 42)[1])
+            if status != "in_progress":
+                self.assertIn("Waiting", text)
+                self.assertNotIn("In progress", text)
+
+    def test_job_clocks_stay_with_their_own_attempt(self):
+        now = datetime(2026, 12, 28, 0, 3, tzinfo=timezone.utc)
+        old = dict(self.job, id=55, run_attempt=1, conclusion="cancelled", steps=[],
+                   created_at="2026-12-27T23:58:00Z", completed_at="2026-12-28T00:00:09Z")
+        self.job.update(status="queued", conclusion=None, steps=[], created_at="2026-12-28T00:02:57Z")
+        code, text = summarize_history(dict(total_count=2, jobs=[self.job, old]), 42, timing_at=now)
+        self.assertEqual(code, 3)
+        self.assertIn("creation to completion · 2m 09s", text)
+        self.assertIn("since job creation · 0m 03s", text)
+        self.assertEqual(text.count("creation"), 2)
+
+    def test_invalid_job_dates_never_change_the_result(self):
+        now = datetime(2026, 12, 28, 0, 3, tzinfo=timezone.utc)
+        for created, end in ((None, None), ("private", "private"),
+                             ("2026-12-28T00:03:00Z", "2026-12-28T00:02:00Z"),
+                             ("2026-12-28T00:00:00Z", "2026-12-28T00:03:01Z")):
+            self.job.update(created_at=created, completed_at=end)
+            self.assertEqual(summarize(self.data, 42, timing_at=now), summarize(self.data, 42))
+        self.job.update(status="queued", conclusion=None, steps=[], completed_at=None,
+                        created_at="2026-12-28T00:03:01Z")
+        self.assertEqual(summarize(self.data, 42, timing_at=now), summarize(self.data, 42))
+
     def test_queue_is_distinct_from_an_active_test_run(self):
         self.job.update(status="queued", steps=[], labels=["macos-15"], conclusion=None)
         code, text = summarize(self.data, 42)
