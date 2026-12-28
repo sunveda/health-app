@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#176](https://github.com/sunveda/health-app/pull/176), [iOS run status](development.md#check-a-hosted-ios-run) shows the age of each queued or active job and the lifetime of completed attempts with `--timings`. No extra API calls or native changes.
+
 - After [#175](https://github.com/sunveda/health-app/pull/175), the [offline S9 receipt exercise](expense-preview.md#resume-the-receipt-exercise) cancels an open confirmation on exit and preserves outstanding lookups. [#174 iOS](https://github.com/sunveda/health-app/actions/runs/52230247651/job/161516398903) passed 18 unit tests, 14 UI tests and both package checks.
 
 - After [#174](https://github.com/sunveda/health-app/pull/174), [leaving the offline S8 transfer exercise](clinical-baseline.md#leave-the-transfer-exercise) invalidates the simulated permission and cancels an open discard question. No client or service changes.

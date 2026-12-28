@@ -63,14 +63,32 @@ def prerequisite(jobs, run_id, head, skipped_attempt=None):
     raise ValueError("Unexpected prerequisite conclusion")
 
 
+def timestamp(value):
+    if not isinstance(value, str) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", value):
+        raise ValueError("Missing UTC time")
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def job_timing(job, now):
+    """Measure from creation. A queued job can already have a started_at timestamp."""
+    complete = job["status"] == "completed"
+    if not complete and (job.get("completed_at") is not None or job.get("conclusion") is not None):
+        return ""
+    try:
+        start = timestamp(job.get("created_at"))
+        end = timestamp(job.get("completed_at")) if complete else now
+    except ValueError:
+        return ""
+    if end < start or end > now:
+        return ""
+    minutes, seconds = divmod(int((end - start).total_seconds()), 60)
+    label = "creation to completion" if complete else "since job creation"
+    return f"  {label} · {minutes}m {seconds:02d}s\n"
+
+
 def gate_timings(steps, now, running):
     """Show only known stages. Timing metadata never determines the job verdict."""
-    def timestamp(value):
-        if not isinstance(value, str) or not re.fullmatch(
-                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", value):
-            raise ValueError("Missing UTC time")
-        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-
     lines = []
     for name, label in GATES.items():
         matches = [step for step in steps if step["name"] == name]
@@ -116,6 +134,8 @@ def summarize(data, run_id, head=None, *, timing_at=None):
     steps = job["steps"]
     if not isinstance(steps, list):
         raise ValueError("Invalid steps")
+    if timing_at is not None:
+        prefix += job_timing(job, timing_at)
     if status in WAITING:
         return 3, prefix + "Waiting for the iOS job to start."
     if timing_at is not None:
@@ -208,7 +228,7 @@ def main(argv=None):
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
-                        help="Show available stage durations and elapsed time for a running stage")
+                        help="Show iOS job age or lifetime and available stage durations")
     parser.add_argument("--counts", action="store_true",
                         help="Read the newest verified successful iOS job log for test counts")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
