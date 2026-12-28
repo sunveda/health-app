@@ -32,6 +32,53 @@ class RunStatusTests(unittest.TestCase):
         del self.steps[-2:]
         self.assertEqual(summarize(self.data, 42)[0], 2)
 
+    def test_before_ios_appears_reports_only_the_verified_prerequisite(self):
+        contract = dict(self.job, id=55, name="Validate shared contracts",
+                        steps=[], status="queued", conclusion=None, labels=["private-runner"])
+        data = dict(total_count=1, jobs=[contract])
+        for status in ("queued", "in_progress"):
+            contract["status"] = status
+            code, text = summarize(data, 42, "a" * 40)
+            self.assertEqual(code, 3)
+            self.assertIn("runs/42/job/55", text)
+            self.assertIn("Waiting for shared contracts", text)
+            self.assertNotIn("private", text)
+        contract.update(status="completed", conclusion="failure")
+        self.assertEqual(summarize(data, 42)[0], 1)
+        contract.update(conclusion="success")
+        code, text = summarize(data, 42)
+        self.assertEqual(code, 2)
+        self.assertIn("No iOS job listed", text)
+
+    def test_rejects_ambiguous_or_unrelated_prerequisites(self):
+        contract = dict(self.job, name="Validate shared contracts")
+        for override in (dict(run_id=41), dict(workflow_name="Web"), dict(head_sha="b" * 40),
+                         dict(conclusion="private-text"), dict(id=True)):
+            with self.assertRaises(ValueError):
+                summarize(dict(total_count=1, jobs=[dict(contract, **override)]), 42, "a" * 40)
+        with self.assertRaises(ValueError):
+            summarize(dict(total_count=2, jobs=[contract, contract]), 42)
+
+    def test_skipped_ios_only_reports_contract_failure_for_the_same_attempt(self):
+        self.job.update(conclusion="skipped", steps=[])
+        contract = dict(self.job, id=55, name="Validate shared contracts", conclusion="failure")
+        self.data["jobs"][0] = contract
+        code, text = summarize(self.data, 42)
+        self.assertEqual(code, 1)
+        self.assertIn("iOS skipped", text)
+        self.assertIn("Shared contracts · failure", text)
+        self.assertIn("runs/42/job/55", text)
+        contract.update(run_attempt=1)
+        with self.assertRaises(ValueError):
+            summarize(self.data, 42)
+
+    def test_cancellation_without_steps_does_not_infer_runner_capacity(self):
+        self.job.update(conclusion="cancelled", steps=[])
+        code, text = summarize(self.data, 42)
+        self.assertEqual(code, 1)
+        self.assertIn("no recorded steps", text)
+        self.assertNotIn("capacity", text)
+
     def test_queue_is_distinct_from_an_active_test_run(self):
         self.job.update(status="queued", steps=[], labels=["macos-15"], conclusion=None)
         code, text = summarize(self.data, 42)

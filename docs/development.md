@@ -163,12 +163,14 @@ The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It c
 
 From a checkout with GitHub CLI access, use the run ID from the Native CI URL, for example `python3 scripts/ios_run_status.py 52214190234 --head 3b10123261b589c62e6591238e7a003ed3d6456e`. The optional full commit SHA prevents a result for an older head from passing. This read-only check reports the latest iOS job for that run, including its own attempt, requested runner label, phase and job link. It reads job metadata only. Open the linked job for individual test counts or failure logs.
 
+Before GitHub lists iOS, the helper links to **Validate shared contracts** for the same workflow, run and commit. A running prerequisite means iOS is still waiting. If the prerequisite passes but no iOS job is visible, check again later. The helper cannot verify the native result from the prerequisite alone. For skipped jobs it reports a failed prerequisite from the same attempt when available. Cancellation without recorded steps does not identify the cause. Inspect the job annotations before considering a retry.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | The iOS job and every required build, simulator, inventory and packaging step passed. |
-| 1 | The job finished unsuccessfully, was cancelled or was skipped. |
+| 1 | The job finished unsuccessfully, was cancelled or was skipped, or its prerequisite failed before iOS appeared. |
 | 2 | Access, the expected commit or the required steps could not be verified. |
-| 3 | The job is waiting or running. Check again later. |
+| 3 | The job or its prerequisite is waiting or running. Check again later. |
 
 The first iOS attempt and all pushes to `main` use `macos-15` on Apple silicon. A pull request rerun requests `macos-15-intel` to use a different queue when the first runner is unavailable. Check the runner label in the job log when investigating a failure. Both run the same tests and build the unsigned iPhoneOS Release app. A local simulator result cannot replace a missing GitHub check.
 
