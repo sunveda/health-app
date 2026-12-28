@@ -18,10 +18,11 @@ GATES = {
 }
 
 
-def read_jobs(run_id):
+def read_jobs(run_id, *, history=False):
+    selection = "all" if history else "latest"
     result = subprocess.run(
         ["gh", "api", "--method", "GET", "--hostname", "github.com",
-         f"repos/sunveda/health-app/actions/runs/{run_id}/jobs?filter=latest&per_page=100"],
+         f"repos/sunveda/health-app/actions/runs/{run_id}/jobs?filter={selection}&per_page=100"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20, check=True,
     )
     return json.loads(result.stdout)
@@ -111,15 +112,42 @@ def summarize(data, run_id, head=None):
     return 0, prefix + "Passed simulator tests, test inventory and both package checks."
 
 
+def summarize_history(data, run_id, head=None):
+    """Group jobs by attempt so a prior green run cannot hide an active retry."""
+    jobs = data["jobs"]
+    if not isinstance(jobs, list) or type(data["total_count"]) is not int or data["total_count"] != len(jobs):
+        raise ValueError("Incomplete job history")
+    attempts = {}
+    seen = set()
+    for job in jobs:
+        sha, job_id, attempt = identity(job, run_id, head)
+        head = sha
+        if job_id in seen:
+            raise ValueError("Repeated job")
+        seen.add(job_id)
+        attempts.setdefault(attempt, []).append(job)
+    if not attempts:
+        raise ValueError("No recorded jobs")
+    reports = []
+    for attempt in sorted(attempts):
+        group = attempts[attempt]
+        code, text = summarize({"total_count": len(group), "jobs": group}, run_id, head)
+        reports.append(text)
+    return code, "\n\n".join(reports)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_id", type=int)
+    parser.add_argument("--history", action="store_true",
+                        help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
     args = parser.parse_args(argv)
     if args.run_id <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
         parser.error("Provide a positive run ID and a full commit SHA when pinning the head.")
     try:
-        code, message = summarize(read_jobs(args.run_id), args.run_id, args.head)
+        describe = summarize_history if args.history else summarize
+        code, message = describe(read_jobs(args.run_id, history=args.history), args.run_id, args.head)
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
         print("Cannot verify iOS status. Check gh access, the Native CI run and expected head.",
               file=sys.stderr)
