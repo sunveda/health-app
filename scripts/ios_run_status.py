@@ -21,6 +21,16 @@ GATES = {
 }
 
 
+ANDROID_GATES = {
+    "Stage Robolectric test images": "image staging",
+    "Build and test Android app": "build and tests",
+    "Verify Android debug test results": "test inventory",
+    "Verify packaged debug expense samples": "debug samples",
+    "Verify Android release manifest": "release manifest",
+    "Verify unsigned Android APK and App Bundle contents": "APK and App Bundle",
+}
+
+
 def read_metadata(path):
     result = subprocess.run(
         ["gh", "api", "--method", "GET", "--hostname", "github.com",
@@ -171,8 +181,8 @@ def gate_timings(steps, now, running):
     return "".join(lines)
 
 
-def active_step(steps):
-    return next((GATES.get(step["name"], "setup or cleanup") for step in steps
+def active_step(steps, gates=GATES):
+    return next((gates.get(step["name"], "setup or cleanup") for step in steps
                  if step["status"] == "in_progress"), "between steps")
 
 
@@ -184,6 +194,45 @@ def pending_stage(jobs, attempt):
                 return "waiting for iOS to start"
             return active_step(job["steps"])
     return "waiting for shared contracts"
+
+
+def missing_gate(steps, gates):
+    for name, label in gates.items():
+        matches = [s for s in steps if s["name"] == name]
+        if (len(matches) != 1 or matches[0]["status"] != "completed"
+                or matches[0]["conclusion"] != "success"):
+            return label
+
+
+def android_status(jobs, run_id, ios):
+    sha, ios_id, attempt = identity(ios, run_id, None)
+    matches = [j for j in jobs if j["name"] == "Android build and test"
+               and j["run_attempt"] == attempt]
+    if len(matches) != 1:
+        return 2, "Cannot verify a unique Android job for this iOS attempt."
+    job = matches[0]
+    _, job_id, _ = identity(job, run_id, sha)
+    steps, status, result = job["steps"], job["status"], job["conclusion"]
+    if job_id == ios_id or not isinstance(steps, list):
+        raise ValueError("Invalid Android job")
+    prefix = (f"https://github.com/sunveda/health-app/actions/runs/{run_id}/job/{job_id}\n"
+              f"Android attempt {attempt} · ")
+    if status in WAITING and result is None:
+        return 3, prefix + "waiting to start."
+    if status == "in_progress" and result is None:
+        return 3, prefix + active_step(steps, ANDROID_GATES) + "."
+    if status != "completed":
+        raise ValueError("Unexpected Android status")
+    if result in UNSUCCESSFUL:
+        failed = [ANDROID_GATES[s["name"]] for s in steps if s["name"] in ANDROID_GATES
+                  and s["conclusion"] in ("failure", "timed_out")]
+        return 1, prefix + result + (" · " + ", ".join(failed) if failed else "") + "."
+    if result != "success":
+        return 2, prefix + "unverified result."
+    missing = missing_gate(steps, ANDROID_GATES)
+    if missing:
+        return 2, prefix + f"cannot verify {missing}."
+    return 0, prefix + "passed tests, inventory, samples, manifest and APK/App Bundle checks."
 
 
 def summarize(data, run_id, head=None, *, timing_at=None):
@@ -230,11 +279,9 @@ def summarize(data, run_id, head=None, *, timing_at=None):
         detail = " · " + ", ".join(failed) if failed else ""
         return 1, prefix + f"iOS {reason}{detail}."
     # A completed build alone cannot establish simulator and package coverage.
-    for name, label in GATES.items():
-        matches = [s for s in steps if s["name"] == name]
-        if (len(matches) != 1 or matches[0]["status"] != "completed"
-                or matches[0]["conclusion"] != "success"):
-            return 2, prefix + f"Cannot verify {label}."
+    missing = missing_gate(steps, GATES)
+    if missing:
+        return 2, prefix + f"Cannot verify {missing}."
     return 0, prefix + "Passed simulator tests, test inventory and both package checks."
 
 
@@ -331,6 +378,8 @@ def main(argv=None):
                         help="Check a Health App pull request. Repeat to check several in order.")
     parser.add_argument("--parallel", action="store_true",
                         help="Check up to three PRs concurrently and report in argument order")
+    parser.add_argument("--both-platforms", action="store_true",
+                        help="Require Android gates on the same attempt as the latest iOS job")
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
@@ -377,7 +426,7 @@ def main(argv=None):
             display(pool.map(inspect, targets))
     else:
         display(map(inspect, targets))
-    print("Health App iOS summary")
+    print("Health App mobile summary" if args.both_platforms else "Health App iOS summary")
     for code, label in groups.items():
         if results[code]:
             print(label + " · " + ", ".join(results[code]))
@@ -399,13 +448,21 @@ def check_run(args, *, pending=None, output=None, errors=None):
         jobs = read_jobs(args.run_id, history=args.history)
         timing_at = datetime.now(timezone.utc) if args.timings else None
         code, message = describe(jobs, args.run_id, args.head, timing_at=timing_at)
+        ios = [job for job in jobs["jobs"] if job["name"] == "iOS build and test"]
         if args.pr:
-            ios = [job for job in jobs["jobs"] if job["name"] == "iOS build and test"]
             relevant = jobs["jobs"] if args.history else ios or [
                 job for job in jobs["jobs"] if job["name"] == "Validate shared contracts"
             ]
             if max(job["run_attempt"] for job in relevant) != attempt:
                 raise ValueError("Current attempt missing")
+        android_code, android_message = 0, ""
+        latest = max(ios, key=lambda job: job["run_attempt"], default=None)
+        if args.both_platforms and latest:
+            newest = max(job["run_attempt"] for job in jobs["jobs"])
+            if latest["run_attempt"] == newest:
+                android_code, android_message = android_status(jobs["jobs"], args.run_id, latest)
+            elif not args.history:
+                raise ValueError("Missing latest iOS attempt")
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
         report_error("Cannot verify iOS status. Check gh access, the Native CI run and expected head.")
         return 2
@@ -413,16 +470,20 @@ def check_run(args, *, pending=None, output=None, errors=None):
         message += runner_note(jobs["jobs"])
     if args.counts and code == 0:
         # summarize_history has already verified every attempt and its newest verdict.
-        latest = max((job for job in jobs["jobs"] if job["name"] == "iOS build and test"),
-                     key=lambda job: job["run_attempt"])
         try:
             counts = test_counts(latest["id"])
         except (OSError, subprocess.SubprocessError, ValueError):
-            if not args.pr:
-                print(message, file=output)
-            report_error("Cannot verify simulator counts from the latest iOS job log.")
-            return 2
+            if not android_message:
+                if not args.pr:
+                    print(message, file=output)
+                report_error("Cannot verify simulator counts from the latest iOS job log.")
+                return 2
+            code, counts = 2, "Cannot verify simulator counts from the latest iOS job log."
         message += "\n" + counts
+    ios_code = code
+    if android_message:
+        message += "\n" + android_message
+        code = next(value for value in (1, 2, 3, 0) if value in (ios_code, android_code))
     if args.pr:
         try:
             if resolve_pr(args.pr, args.head) != (args.run_id, args.head, attempt):
@@ -431,7 +492,9 @@ def check_run(args, *, pending=None, output=None, errors=None):
             report_error("Cannot confirm the same PR head and Native CI attempt. Check again.")
             return 2
         if pending is not None and code == 3:
-            stage = pending_stage(jobs["jobs"], attempt)
+            stage = pending_stage(jobs["jobs"], attempt) if ios_code == 3 else "waiting for Android"
+            if android_code == ios_code == 3:
+                stage += " and Android"
             pending.setdefault(stage, []).append(f"#{args.pr}")
         print(f"Health App PR #{args.pr}", file=output)
     print(message, file=output)

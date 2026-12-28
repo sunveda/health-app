@@ -50,8 +50,10 @@ if $build_only; then
 else
   echo "Checking committed iOS sources at $revision on $model"
 fi
-git -C "$root" archive "$revision" apps/ios packages/domain/native-samples scripts |
-  tar -xf - -C "$work"
+# BSD tar can finish before Git writes the trailing padding, causing SIGPIPE
+# under pipefail. Finish the archive first so actual Git failures still stop us.
+git -C "$root" archive "$revision" apps/ios packages/domain/native-samples scripts > "$work/source.tar"
+tar -xf "$work/source.tar" -C "$work"
 cd "$work/apps/ios"
 if $pinned; then
   RUNNER_TEMP="$work" bash ../../scripts/generate_ios_project_ci.sh
