@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#151](https://github.com/sunveda/health-app/pull/151), the [iOS verifier](development.md#3-ci-jobs) checks nested attempts against case results and rejects repeated or expected failures hidden by passing totals. [#150 iOS](https://github.com/sunveda/health-app/actions/runs/52196948545/job/161409656696) passed 18 unit and 13 UI tests plus both package checks.
+
 - After [#150](https://github.com/sunveda/health-app/pull/150), the [synthetic walkthrough](expense-preview.md#web-walkthrough) covers narrow selectors and long Japanese selections at 200% text in the expense and document samples. The [#149 iOS run](https://github.com/sunveda/health-app/actions/runs/52195245601/job/161404222385) passed all 31 tests and both package checks.
 
 - After [#149](https://github.com/sunveda/health-app/pull/149), the [synthetic expense editor](expense-preview.md#web-walkthrough) directs focus to the first invalid yen input and associates the error with each affected field. Hosted [#146](https://github.com/sunveda/health-app/actions/runs/52190390741/job/161394023237) and [#148](https://github.com/sunveda/health-app/actions/runs/52193698248/job/161399282661) each passed 31 iOS tests and both package checks.

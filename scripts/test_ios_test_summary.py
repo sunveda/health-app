@@ -177,6 +177,49 @@ class TestTargetResults(unittest.TestCase):
                 self.assertFalse(report_targets({"testNodes": [plan]}, output, summary=summary(2, 0, 0)))
                 self.assertNotIn("private", output.getvalue())
 
+    def test_single_case_attempts_agree_with_each_parent_across_wrappers(self):
+        unit = self.bundle("Unit test bundle", "HealthAppTests", ["Passed"])
+        ui = self.bundle("UI test bundle", "HealthAppUITests", ["Passed", "Skipped"])
+        unit_case = unit["children"][0]["children"][0]
+        passed, skipped = ui["children"][0]["children"]
+        run = {"nodeType": "Test Case Run", "result": "Passed", "name": "private attempt"}
+        repeat = {"nodeType": "Repetition", "children": [run]}
+        tree = {"testNodes": [unit, ui]}
+        unit_case.update(nodeIdentifier="Unit/testA()", children=[run])
+        passed.update(nodeIdentifier="UI/testA()", children=[repeat])
+        skipped.update(nodeIdentifier="UI/testB()", children=[
+            {**run, "result": "Skipped", "children": [{"nodeType": "Skip Message"}]},
+        ])
+
+        def verify():
+            output = io.StringIO()
+            result = report_targets(tree, output, summary=summary(2, 0, 1))
+            self.assertNotIn("private", output.getvalue())
+            return result
+
+        self.assertTrue(verify())
+        for children in [
+            [run, run],
+            [repeat, {"nodeType": "Device", "children": [repeat]}],
+            [{"nodeType": "Repetition"}, {"nodeType": "Repetition"}],
+            [{**run, "result": "Skipped"}],
+            [{**run, "result": "unknown"}],
+            [{**run, "result": "Expected Failure"}],
+            [{**run, "children": [{"nodeType": "Skip Message", "name": "private skip"}]}],
+            [{"nodeType": "Expected Failure", "name": "private reason"}],
+            [{"nodeType": "Repetition", "result": "Skipped", "children": [run]}],
+        ]:
+            with self.subTest(children=children):
+                passed["children"] = children
+                self.assertFalse(verify())
+        passed["children"] = [repeat]
+        skipped["children"] = [run]
+        self.assertFalse(verify())
+        skipped["children"] = []
+        self.assertTrue(verify())
+        tree["testNodes"].append(run)
+        self.assertFalse(verify())
+
     def test_cli_reports_only_known_test_source_locations_on_failure(self):
         unit = self.bundle("Unit test bundle", "HealthAppTests", ["Passed"])
         ui = self.bundle("UI test bundle", "HealthAppUITests", ["Failed"])
