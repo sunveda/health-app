@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#150](https://github.com/sunveda/health-app/pull/150), the [synthetic walkthrough](expense-preview.md#web-walkthrough) covers narrow selectors and long Japanese selections at 200% text in the expense and document samples. The [#149 iOS run](https://github.com/sunveda/health-app/actions/runs/52195245601/job/161404222385) passed all 31 tests and both package checks.
+
 - After [#149](https://github.com/sunveda/health-app/pull/149), the [synthetic expense editor](expense-preview.md#web-walkthrough) directs focus to the first invalid yen input and associates the error with each affected field. Hosted [#146](https://github.com/sunveda/health-app/actions/runs/52190390741/job/161394023237) and [#148](https://github.com/sunveda/health-app/actions/runs/52193698248/job/161399282661) each passed 31 iOS tests and both package checks.
 
 - After [#148](https://github.com/sunveda/health-app/pull/148), [native CI](development.md#3-ci-jobs) reports iOS compilation and simulator tests separately. The [#145 Intel run](https://github.com/sunveda/health-app/actions/runs/52188505432/job/161388041657) spent over 30 minutes in the combined step. [#147](https://github.com/sunveda/health-app/actions/runs/52191897873/job/161393438324) passed all 31 iOS tests. Local Duo rotation checks remain open.

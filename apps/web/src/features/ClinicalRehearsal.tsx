@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useReducer, useRef } from "react";
+import { FixtureSelect } from "./FixtureSelect";
 import {
   clinicalActions,
   initialClinicalState,
@@ -55,20 +56,18 @@ export function ClinicalRehearsal() {
   return (
     <section className="card" aria-labelledby="sample-heading">
       <h2 id="sample-heading">文書の確認と削除を試す</h2>
-      <label className="case-select">
-        サンプルの利用者
-        <select
-          autoComplete="off"
-          value={state.viewer}
-          onChange={(event) =>
-            dispatch({ switchTo: event.target.value as Viewer })
-          }
-        >
-          <option value="owner">架空の所有者 A</option>
-          <option value="other">別の架空の利用者 B</option>
-          <option value="signedOut">ログアウト状態</option>
-        </select>
-      </label>
+      <FixtureSelect
+        label="サンプルの利用者"
+        options={[
+          ["owner", "架空の所有者 A"],
+          ["other", "別の架空の利用者 B"],
+          ["signedOut", "ログアウト状態"],
+        ]}
+        value={state.viewer}
+        onChange={(event) =>
+          dispatch({ switchTo: event.target.value as Viewer })
+        }
+      />
       <p role="status">
         {owner
           ? stages[state.stage]

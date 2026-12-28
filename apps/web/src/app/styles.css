@@ -118,10 +118,22 @@ p {
   outline-color: white;
 }
 .case-select {
+  container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   width: min(100%, 33rem);
   font-weight: 650;
+}
+.selected-choice {
+  display: none;
+}
+@container (width < 16rem) {
+  .selected-choice {
+    display: block;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+  }
 }
 select {
   font: inherit;
@@ -255,8 +267,7 @@ dialog::backdrop {
   max-width: calc(100% - 1.5rem);
   padding: clamp(0.5rem, 4vw, 1.6rem);
 }
-.expense-editor .amount-input,
-.expense-editor .case-select {
+.expense-editor .amount-input {
   grid-template-columns: minmax(0, 1fr);
 }
 .expense-editor input[aria-invalid="true"] {

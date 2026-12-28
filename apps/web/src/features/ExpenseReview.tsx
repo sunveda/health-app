@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { FixtureSelect } from "./FixtureSelect";
 import {
   evaluateSyntheticPreview,
   syntheticExpenseRulesVersion,
@@ -54,6 +55,7 @@ function ExpenseLineEditor({
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const message = useId();
+  const [category, setCategory] = useState("unspecified_fixture_bucket");
   const [paid, setPaid] = useState(String(line?.amountJpy ?? ""));
   const [reimbursed, setReimbursed] = useState(
     String(line?.reimbursedJpy ?? 0),
@@ -142,12 +144,13 @@ function ExpenseLineEditor({
         </label>
         {!line && (
           <>
-            <label className="case-select">
-              サンプルの区分
-              <select name="category" defaultValue="unspecified_fixture_bucket">
-                <CategoryOptions />
-              </select>
-            </label>
+            <FixtureSelect
+              label="サンプルの区分"
+              name="category"
+              options={categories}
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            />
             <label className="check">
               <input type="checkbox" name="documented" />
               サンプルの記録あり
@@ -170,13 +173,7 @@ function ExpenseLineEditor({
   );
 }
 
-function CategoryOptions() {
-  return Object.entries(labels.category).map(([value, label]) => (
-    <option key={value} value={value}>
-      {label}
-    </option>
-  ));
-}
+const categories = Object.entries(labels.category);
 
 export function ExpenseReview({
   cases,
@@ -221,21 +218,13 @@ export function ExpenseReview({
           ))}
         </select>
       </label>
-      <label className="case-select">
-        サンプルを選択
-        <select
-          autoComplete="off"
-          aria-describedby={resetNote}
-          value={selected.id}
-          onChange={(event) => setCaseId(event.target.value)}
-        >
-          {annualCases.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.titleJa}
-            </option>
-          ))}
-        </select>
-      </label>
+      <FixtureSelect
+        label="サンプルを選択"
+        options={annualCases.map((item) => [item.id, item.titleJa])}
+        aria-describedby={resetNote}
+        value={selected.id}
+        onChange={(event) => setCaseId(event.target.value)}
+      />
       <p id={resetNote}>
         対象年やサンプルを切り替えると、編集内容はリセットされます。
       </p>
@@ -359,32 +348,25 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
                 <dd>{formatYen(line.eligibleAmountJpy)}</dd>
               </div>
             </dl>
-            <label className="case-select">
-              サンプルの区分
-              <select
-                id={linePrefix + line.lineId + "category"}
-                aria-describedby={linePrefix + line.lineId + "reason"}
-                aria-label={`サンプルの区分（${line.lineId}）`}
-                autoComplete="off"
-                value={
-                  Object.hasOwn(
-                    labels.category,
-                    state.scenario.lines[i].category,
-                  )
-                    ? state.scenario.lines[i].category
-                    : "unspecified_fixture_bucket"
-                }
-                onChange={(event) =>
-                  dispatch({
-                    type: "category",
-                    id: line.lineId,
-                    category: event.target.value,
-                  })
-                }
-              >
-                <CategoryOptions />
-              </select>
-            </label>
+            <FixtureSelect
+              label="サンプルの区分"
+              options={categories}
+              id={linePrefix + line.lineId + "category"}
+              aria-describedby={linePrefix + line.lineId + "reason"}
+              aria-label={`サンプルの区分（${line.lineId}）`}
+              value={
+                Object.hasOwn(labels.category, state.scenario.lines[i].category)
+                  ? state.scenario.lines[i].category
+                  : "unspecified_fixture_bucket"
+              }
+              onChange={(event) =>
+                dispatch({
+                  type: "category",
+                  id: line.lineId,
+                  category: event.target.value,
+                })
+              }
+            />
             <button
               className="secondary"
               type="button"
