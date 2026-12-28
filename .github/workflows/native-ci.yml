@@ -20,8 +20,22 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
 
-      - name: Validate JSON schemas and repository whitespace
+      - name: Check committed changes for whitespace errors
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          # The first push to a new main branch has no previous commit.
+          if [[ "$BASE_SHA" == 0000000000000000000000000000000000000000 ]]; then
+            BASE_SHA=$(git hash-object -t tree /dev/null)
+          fi
+          git diff --check "$BASE_SHA" HEAD --
+
+      - name: Validate JSON schemas
         shell: bash
         run: |
           set -euo pipefail
@@ -34,7 +48,6 @@ jobs:
                   json.loads(path.read_text(encoding="utf-8"))
                   print(f"Validated {path}")
           PY
-          git diff --check
 
       - name: Test portal payloads against the shared schema
         shell: bash
