@@ -18,6 +18,9 @@
   label:has(:checked) { background: #e3f3e9; box-shadow: inset 0 0 0 2px #245c47; }
   input { flex: none; accent-color: #245c47; width: 1.1rem; height: 1.1rem; margin: 0; }
   main, dialog, label span { overflow-wrap: anywhere; }
+  .coverage { background: #e3f3e9; border-inline-start: .25rem solid #245c47; padding: .65rem .85rem; }
+  .coverage strong, .coverage span { display: block; }
+  #read-actions:not(:empty) { display: grid; gap: .75rem; margin-bottom: .75rem; }
   #result { margin-top: 1.25rem; border-top: 1px solid #b7c9bc; padding-top: 1rem; }
   label:has(:focus-visible), #result:focus-visible, button:focus-visible { outline: 3px solid #874800; outline-offset: 3px; }
   dialog { width: min(32rem, calc(100% - 2rem)); color: inherit; max-height: 90vh; }
@@ -200,6 +203,24 @@
     readActions.append(request);
   }
 
+  function showCoverage(rows) {
+    if (choice(period).value !== 'all') return;
+    const days = [...period.querySelectorAll('input')].filter(input => input.value !== 'all');
+    const recorded = new Set(rows.map(row => row.day));
+    const missing = days.filter(input => !recorded.has(Number(input.value)));
+    const note = document.createElement('p');
+    note.className = 'coverage';
+    const summary = document.createElement('strong');
+    summary.textContent = days.length + '日間のうち' + recorded.size + '日分を表示';
+    note.append(summary);
+    if (missing.length) {
+      const dates = document.createElement('span');
+      dates.textContent = missing.map(input => input.labels[0].textContent).join('、');
+      note.append('表示できる記録がない日：', dates);
+    }
+    observations.append(note);
+  }
+
   function showRead(metric, { revokeDuringRead = false, retry = false } = {}) {
     const android = choice(fixture).value.startsWith('android-');
     observations.replaceChildren();
@@ -220,6 +241,7 @@
       const available = android || choice(fixture).value === 'ios-limited';
       const rows = available ? selected.filter(record => !hiddenSamples.has(record)) : [];
       if (rows.length) {
+        showCoverage(rows);
         const list = document.createElement('ul');
         for (const record of rows) {
           const item = document.createElement('li');
@@ -228,6 +250,13 @@
         }
         observations.append(list);
         if (!android) {
+          if (rows.length > 1) {
+            readActions.append(action('一部の記録だけで更新する（見本）', () => {
+              // The simulated replacement returns only the earliest visible day.
+              for (const record of rows) if (record.day !== rows[0].day) hiddenSamples.add(record);
+              showRead(metric);
+            }));
+          }
           readActions.append(action('空の読み取り結果で更新する（見本）', () => {
             for (const record of selected) hiddenSamples.add(record);
             showRead(metric);
