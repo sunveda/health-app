@@ -535,10 +535,10 @@ test("scenario and date labels wrap at double text size and keyboard changes cle
 	const dates = page.getByRole("group", { name: "対象期間（2026年11月）" });
 	await expect(scenarios.getByRole("radio")).toHaveCount(6);
 	await expect(dates.getByRole("radio")).toHaveCount(4);
-	await expect(page.locator("label span")).toHaveCount(10);
+	await expect(page.locator("#exercise label span")).toHaveCount(10);
 	expect(
 		await page
-			.locator("label span")
+			.locator("#exercise label span")
 			.evaluateAll((labels) =>
 				labels.every(
 					(label) =>
@@ -567,6 +567,22 @@ test("scenario and date labels wrap at double text size and keyboard changes cle
 	await expect(none).toBeFocused();
 	await expect(result(page)).toHaveCount(0);
 	await expect(page.locator("#current-grants")).toContainText("なし");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	await page.locator("#pause").click();
+	const options = page.locator("#return-access label span");
+	await expect(options).toHaveCount(2);
+	expect(
+		await options.evaluateAll((labels) =>
+			labels.every(
+				(label) =>
+					label.clientWidth > 0 &&
+					label.scrollWidth <= label.clientWidth &&
+					label.scrollHeight <= label.clientHeight,
+			),
+		),
+	).toBe(true);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
 		320,
 	);
@@ -643,4 +659,69 @@ test("coverage clears on date change, access loss and pause, including at double
 	await expect(coverage).toBeVisible();
 	await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
 	await expect(coverage).toHaveCount(0);
+});
+
+test("returning after losing one Android grant keeps the date and requires an explicit new read", async ({
+	page,
+}) => {
+	await choice(page, "android-both").check();
+	await choice(page, "3").check();
+	await read(page, "歩数");
+	await page.locator("#pause").click();
+	const steps = page.getByRole("checkbox", { name: "歩数" });
+	await expect(steps).not.toBeChecked();
+	await expect(page.locator("#observations")).toBeEmpty();
+	await expect(page.locator("#current-grants")).toBeHidden();
+	await steps.press("Space");
+	await expect(steps).toBeChecked();
+	await page.locator("#resume").press("Enter");
+	await expect(choice(page, "android-both")).toBeFocused();
+	await expect(choice(page, "3")).toBeChecked();
+	await expect(page.locator("#current-grants")).toHaveText(
+		"現在の読み取り許可（見本）：心拍数",
+	);
+	await expect(result(page)).toHaveCount(0);
+	await read(page, "歩数");
+	await expect(result(page)).toContainText("読み取り権限が必要");
+	await expect(result(page)).not.toContainText("600歩");
+	await read(page, "心拍数");
+	await expect(result(page)).toContainText("72回/分");
+	await page.locator("#pause").click();
+	await expect(steps).not.toBeChecked();
+	await steps.check();
+	await page.getByRole("checkbox", { name: "心拍数" }).check();
+	await page.locator("#resume").click();
+	await expect(page.locator("#current-grants")).toHaveText(
+		"現在の読み取り許可（見本）：なし",
+	);
+	await read(page, "心拍数");
+	await expect(result(page)).toContainText("読み取り権限が必要");
+});
+
+test("pending revocations are discarded on leaving and do not appear for iOS", async ({
+	page,
+}) => {
+	await choice(page, "android-steps").check();
+	await page.locator("#pause").click();
+	const inputs = page.getByRole("checkbox");
+	await expect(inputs).toHaveCount(2);
+	await inputs.first().check();
+	await page.evaluate(() => {
+		window.dispatchEvent(
+			new PageTransitionEvent("pagehide", { persisted: true }),
+		);
+		window.dispatchEvent(
+			new PageTransitionEvent("pageshow", { persisted: true }),
+		);
+	});
+	await expect(inputs.first()).not.toBeChecked();
+	await page.locator("#resume").click();
+	await expect(page.locator("#current-grants")).toHaveText(
+		"現在の読み取り許可（見本）：歩数",
+	);
+	await choice(page, "ios-limited").check();
+	await page.locator("#pause").click();
+	await expect(inputs).toHaveCount(0);
+	await page.locator("#resume").click();
+	await expect(result(page)).toHaveCount(0);
 });
