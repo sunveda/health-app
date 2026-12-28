@@ -533,3 +533,74 @@ test("a large-text preview opens at its heading and keeps the reviewed lines aft
     await expect(open).toBeDisabled();
   }
 });
+
+for (const adding of [false, true]) {
+  test(`large text directs invalid yen to the first affected field when ${adding ? "adding" : "editing"}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    await page.goto("/expenses");
+    await page
+      .getByRole("combobox", { name: "サンプルを選択", exact: true })
+      .selectOption(adding ? "SYNTH-CASE-empty" : "SYNTH-CASE-over-reimbursed");
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    const trigger = page.getByRole("button", {
+      name: adding ? "サンプル明細を追加" : "金額を編集（SYNTH-LINE-006）",
+      exact: true,
+    });
+    const dialog = page.getByRole("dialog");
+    const paid = dialog.getByLabel("支払額（円）");
+    const reimbursed = dialog.getByLabel("補填額（円）");
+    const save = dialog.getByRole("button", {
+      name: adding ? "明細を追加" : "金額を反映",
+      exact: true,
+    });
+    const requests: string[] = [];
+    page.on("request", (r) => requests.push(r.url()));
+    await trigger.click();
+    await paid.fill("10,000");
+    await reimbursed.fill("1.5");
+    await save.click();
+    await expect(paid).toBeFocused();
+    await expect(paid).toBeInViewport();
+    const hints = dialog.getByText("整数・範囲を確認", { exact: true });
+    await expect(hints).toHaveCount(2);
+    await expect(hints.first()).toBeInViewport({ ratio: 1 });
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    for (const field of [paid, reimbursed]) {
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      await expect(field).toHaveAccessibleDescription(/整数/);
+    }
+    await paid.fill("１００００");
+    await expect(paid).not.toHaveAttribute("aria-invalid", "true");
+    await expect(paid).toHaveAccessibleDescription("");
+    await expect(reimbursed).toHaveValue("1.5");
+    await page.setViewportSize({ width: 480, height: 320 });
+    for (let i = 0; i < 2; i++) {
+      await save.click();
+      await expect(reimbursed).toBeFocused();
+      await expect(reimbursed).toBeInViewport();
+      await expect(hints).toHaveCount(1);
+      await expect(hints).toBeInViewport({ ratio: 1 });
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      await expect(paid).toHaveValue("１００００");
+    }
+    await reimbursed.fill("３０００");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await expect(reimbursed).toHaveAccessibleDescription("");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(paid).toHaveValue(adding ? "" : "10000");
+    await expect(reimbursed).toHaveValue(adding ? "0" : "15000");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    expect(requests).toEqual([]);
+  });
+}

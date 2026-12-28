@@ -250,6 +250,23 @@ dialog::backdrop {
   border-radius: 0.35rem;
   padding: 0.35rem 0.65rem;
 }
+.expense-editor {
+  width: min(30rem, calc(100% - 1.5rem));
+  max-width: calc(100% - 1.5rem);
+  padding: clamp(0.5rem, 4vw, 1.6rem);
+}
+.expense-editor .amount-input,
+.expense-editor .case-select {
+  grid-template-columns: minmax(0, 1fr);
+}
+.expense-editor input[aria-invalid="true"] {
+  border: 2px solid #9b2b18;
+}
+.amount-hint {
+  color: #9b2b18;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
 .secondary {
   cursor: pointer;
 }

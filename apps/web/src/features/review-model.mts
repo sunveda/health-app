@@ -29,7 +29,7 @@ export type ReviewAction =
   | { type: "applyAmounts"; paid: string; reimbursed: string }
   | { type: "acknowledge" | "open" | "cancel" };
 
-function wholeYen(input: string) {
+export function wholeYen(input: string) {
   const digits = input
     .trim()
     .replace(/[０-９]/g, (digit) =>
