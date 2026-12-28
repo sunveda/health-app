@@ -25,6 +25,12 @@
   :focus-visible, section:focus { outline: .2rem solid #125db7; outline-offset: .2rem; }
   article, section { border: 1px solid #bfd1c8; padding: 1.1rem; margin: 1rem 0; border-radius: .85rem; background: white; }
   section[data-state="unknown"] { background: #fff7e2; border-color: #a57925; color: #573c0d; }
+  details { margin: 1rem 0; border-block: 1px solid #bfd1c8; }
+  summary { cursor: pointer; font-weight: 650; padding: .75rem 0; }
+  ol { margin: 0 0 1rem; padding-inline-start: 1.75rem; }
+  li { padding: .45rem 0 .45rem .25rem; }
+  li + li { border-top: 1px dashed #99b3a8; }
+  li strong { display: block; }
   article p, footer { font-size: .9rem; color: #496059; }
   dl { margin: 1rem 0; }
   dl div { display: flex; gap: .25rem .75rem; flex-wrap: wrap; justify-content: space-between; margin: .25rem 0; }
@@ -69,6 +75,10 @@
     <p id="message"></p>
     <div id="actions"></div>
   </section>
+  <details id="history" hidden>
+    <summary>操作履歴（見本）</summary>
+    <ol id="events"></ol>
+  </details>
   <footer>この見本では最初の照会に失敗します。シナリオの変更、リセット、再読み込みで新しい練習を始めます。<p id="counts"></p></footer>
   </div>
 </main>
@@ -99,6 +109,16 @@
     rejected: ['受け付けられませんでした', '受付先が今回の依頼を断りました。内容を確認してから再送できます。', ['明細に戻る', 'review']],
     done: ['受付済みです', '受付番号（見本） DEMO-001。再送は不要です。'],
   };
+  function record(operation, number, reviewedDesk, state) {
+    // Log only the visible outcome. A lost reply reveals nothing about the receipt.
+    const entry = document.createElement('li');
+    const action = document.createElement('strong');
+    action.textContent = operation + ' ' + number + '回目　窓口 ' + reviewedDesk;
+    entry.append(action, screens[state][0]);
+    $('events').append(entry);
+    $('history').hidden = false;
+    show(state);
+  }
   function show(state, focus = true) {
     const [title, message, ...buttons] = screens[state];
     panel.dataset.state = state;
@@ -124,12 +144,12 @@
           const first = attempts === 1;
           const scenario = $('scenario').querySelector(':checked').value;
           if (!first || scenario === 'accepted') receipt = reviewedDesk;
-          if (!first) show('done');
-          else show(scenario === 'rejected' ? 'rejected' : 'unknown');
+          const result = first ? (scenario === 'rejected' ? 'rejected' : 'unknown') : 'done';
+          record('送信', attempts, reviewedDesk, result);
         } else if (next === 'lookup') {
           lookups++;
-          if (lookups === 1) show('offline');
-          else show(receipt === reviewedDesk ? 'done' : 'absent');
+          const result = lookups === 1 ? 'offline' : (receipt === reviewedDesk ? 'done' : 'absent');
+          record('照会', lookups, reviewedDesk, result);
         } else show(next);
       };
       $('actions').append(button);
@@ -138,6 +158,9 @@
     if (focus) panel.focus();
   }
   function reset(focus) {
+    $('events').replaceChildren();
+    $('history').open = false;
+    $('history').hidden = true;
     attempts = lookups = 0;
     receipt = null;
     selectDesk('A');
@@ -150,6 +173,7 @@
     if (!exercise.hidden) {
       const state = panel.dataset.state;
       resumeState = state === 'confirm' ? 'review' : state;
+      $('history').open = false;
       exercise.hidden = true;
       $('actions').replaceChildren();
       destination.disabled = $('scenario').disabled = $('reset').disabled = true;

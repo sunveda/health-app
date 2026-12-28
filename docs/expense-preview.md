@@ -85,6 +85,10 @@ Send once to B with **受付後に応答が届かない** selected. The outcome 
 
 ### Resume the receipt exercise
 
+Open **操作履歴（見本）** after a send. Each entry identifies a send or lookup, its number, the practice desk and the result known at that step. An unanswered send stays unknown in that entry even when a later lookup succeeds. Compare the two lost-response scenarios through the first failed lookup. Their histories must match. A second send appears only after a fresh review following rejection or confirmed absence. The list contains no amounts, personal details or receipt numbers.
+
+Pausing hides and closes the history. Resuming preserves the entries without recording a new action. Changing scenario, resetting or reloading clears the list. This practice history lives in the open page only.
+
 Hide the tab while confirming, then return and choose **見本を再開する**. The offline example hides the details, receipt and counters until you resume. Leaving the page cancels an unsubmitted confirmation. Review the amount and destination again. A cached page restoration follows the same rule.
 
 Repeat after an uncertain send or a failed lookup. Resuming should offer only the outstanding lookup. It cannot send again or perform a lookup on your behalf. A completed exercise returns to the existing receipt. These checks cover the same open page and use only the fictional destination. Reloading starts over.
