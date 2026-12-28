@@ -131,6 +131,37 @@ class ExportRestartTests(unittest.TestCase):
                     self.assertEqual(changed.confirm(self.review(changed)), f"SYNTH-RECEIPT-{calls + 1}")
                     self.assertEqual(changed.destination.calls, calls + 1)
 
+    def test_stale_preview_across_clients_requires_review_after_lookup(self):
+        for outcome in ("timeout_after_commit", "timeout_before_commit"):
+            for opened_before in (True, False):
+                with self.subTest(outcome=outcome, opened_before=opened_before), tempfile.TemporaryDirectory() as tmp:
+                    with open_exercise(Path(tmp)) as a, open_exercise(Path(tmp)) as b:
+                        original = self.review(a)
+                        b.change(subject=OWNER, destination="SYNTH-DEST-B")
+                        if opened_before:
+                            other = b.open_preview()
+                        self.assertEqual(a.confirm(original, outcome), "unknown")
+                        if not opened_before:
+                            other = b.open_preview()
+                            self.assertTrue(b.acknowledge(other))
+                        a.resolve(original)
+                        if opened_before:
+                            self.assertTrue(b.acknowledge(other))
+                        self.assertEqual(b.confirm(other), "superseded")
+                        self.assertFalse(b.acknowledge(other))
+                        self.assertEqual(b.confirm(other), "blocked")
+                        self.assertEqual(a.destination.calls, 1)
+                        self.assertEqual(b.confirm(self.review(b)), "SYNTH-RECEIPT-2")
+
+    def test_closed_attempt_does_not_expire_other_cases_or_residents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open_exercise(Path(tmp)) as a, open_exercise(Path(tmp)) as b:
+                ready = self.review(b)
+                self.assertEqual(a.confirm(self.review(a, "SYNTH-USER-B")), "SYNTH-RECEIPT-1")
+                a.change(case="SYNTH-CASE-ineligible-does-not-block")
+                self.assertEqual(a.confirm(self.review(a)), "SYNTH-RECEIPT-2")
+                self.assertEqual(b.confirm(ready), "SYNTH-RECEIPT-3")
+
     def test_pending_confirmation_is_scoped_to_one_resident_and_case(self):
         with open_exercise() as flow:
             self.assertEqual(flow.confirm(self.review(flow), "timeout_before_commit"), "unknown")

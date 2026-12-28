@@ -71,20 +71,37 @@ class ReviewExercise:
                     receipt TEXT
                 )
             """)
+            journal.execute("""
+                CREATE TABLE IF NOT EXISTS closed_attempts (
+                    subject TEXT NOT NULL,
+                    case_id TEXT NOT NULL,
+                    attempt_id INTEGER NOT NULL,
+                    PRIMARY KEY(subject, case_id)
+                )
+            """)
         self.destination = destination
         self.binding = Binding(subject="")
         self.dismiss()
 
     def dismiss(self):
         self.active_preview = None
+        self.reviewed_attempt = None
         self.acknowledged = False
 
     def change(self, **fields):
         self.dismiss()
         self.binding = replace(self.binding, **fields)
 
+    def _last_closed(self):
+        row = self.journal.execute(
+            "SELECT attempt_id FROM closed_attempts WHERE subject = ? AND case_id = ?",
+            (self.binding.subject, self.binding.case),
+        ).fetchone()
+        return row[0] if row else None
+
     def open_preview(self):
         self.dismiss()
+        self.reviewed_attempt = self._last_closed()
         self.active_preview = object()
         return self.active_preview
 
@@ -101,6 +118,14 @@ class ReviewExercise:
         ).fetchone()
 
     def _record(self, attempt_id, receipt):
+        # Even a confirmed absence removes a reservation and changes what a
+        # second client is allowed to send. Retain that fact after deletion.
+        self.journal.execute(
+            "INSERT INTO closed_attempts (subject, case_id, attempt_id) VALUES (?, ?, ?) "
+            "ON CONFLICT(subject, case_id) DO UPDATE SET attempt_id = excluded.attempt_id",
+            (self.binding.subject, self.binding.case, attempt_id),
+        )
+        self.reviewed_attempt = attempt_id
         if receipt is None:
             self.journal.execute("DELETE FROM attempts WHERE id = ?", (attempt_id,))
         else:
@@ -122,6 +147,9 @@ class ReviewExercise:
                 if original.subject == self.binding.subject and original.case == self.binding.case:
                     self.dismiss()
                     return "resolve_original"
+            if self.reviewed_attempt != self._last_closed():
+                self.dismiss()
+                return "superseded"
             attempt_id = self.journal.execute(
                 "INSERT INTO attempts (binding) VALUES (?)", (self.binding.key(),)
             ).lastrowid
@@ -198,10 +226,10 @@ def rehearse_recovery(directory, case_id, desk="A"):
     print("医療費の送信・復旧の練習です。架空の利用者と明細を使い、送信先もこの端末内で再現します。")
     with open_exercise(directory) as flow:
         flow.change(subject="SYNTH-USER-A", case=case_id, year=case["taxYear"], destination=f"SYNTH-DEST-{desk}")
+        preview = flow.open_preview()
         show_details({**details, "titleJa": case["titleJa"]}, f"この端末の架空の送信先 {desk}")
         if details["calculationStatus"] != "ready_for_export":
             return
-        preview = flow.open_preview()
         if input("a 注意事項を理解しました / その他 終了 > ").strip().lower() != "a":
             return
         if not flow.acknowledge(preview):

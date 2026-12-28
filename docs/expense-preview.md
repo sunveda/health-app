@@ -114,6 +114,12 @@ In the offline restart fixture, an unknown delivery reserves the resident and ca
 
 After lookup returns the existing receipt or confirms absence, review the changed details again before a separate send. An unavailable lookup keeps the restriction in place across restarts. Another resident or a different case has an independent rehearsal. If two clients confirm different versions concurrently and the first outcome remains unknown, only one may reach the dummy destination. This is a proposed S9 acceptance condition. Q7 remains open.
 
+### Keep two open reviews from authorizing a second delivery
+
+Use two local fixture clients for the same resident and case. Leave a review for desk B open while desk A resolves an uncertain send. Once A finds its receipt or confirms no delivery, confirming the old B screen must close that review with no destination call. This also applies if A finishes while B is still reading the screen, before acknowledgement. Open B again to review the updated situation before sending.
+
+The fixture journal records the last closed attempt number for each synthetic resident and case. The check and reservation share one database transaction. A completed receipt for the exact same review stays readable. Unrelated residents and cases keep their own reviews. This acceptance exercise has no external destination.
+
 ## Rehearse a lost response across restarts
 
 Run the Japanese walkthrough twice with the same empty temporary directory. The command uses the documented consultation fixture by default.
