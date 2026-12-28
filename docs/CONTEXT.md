@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-28)
 
+- After [#189](https://github.com/sunveda/health-app/pull/189), the [two-client S9 exercise](expense-preview.md#keep-two-open-reviews-from-authorizing-a-second-delivery) expires stale confirmations when another client resolves the same case. Exact receipt replay still works. Offline fixtures only. Q7 stays open.
+
 - After [#188](https://github.com/sunveda/health-app/pull/188), the offline S9 walkthrough [distinguishes an unavailable lookup from confirmed absence](expense-preview.md#distinguish-an-unavailable-lookup-from-an-absent-delivery). Retry after absence requires a fresh review in the CLI. Q7 remains open. No export is enabled.
 
 - After [#187](https://github.com/sunveda/health-app/pull/187), the [iOS status command](development.md#check-a-hosted-ios-run) checks several PRs together. It verifies each head and attempt separately, continues after errors and lists any missing evidence by PR number.
