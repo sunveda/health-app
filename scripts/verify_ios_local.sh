@@ -5,6 +5,7 @@ umask 077
 model=""
 largest=false
 pinned=false
+build_only=false
 for arg in "$@"; do
   case "$arg" in
     --ipad|--compact|--duo)
@@ -19,10 +20,15 @@ for arg in "$@"; do
       esac
       ;;
     --largest-text) largest=true ;;
+    --build-only) build_only=true ;;
     --pinned-generator) pinned=true ;;
-    *) echo "Usage: bash scripts/verify_ios_local.sh [--ipad | --compact | --duo] [--largest-text] [--pinned-generator]" >&2; exit 2 ;;
+    *) echo "Usage: bash scripts/verify_ios_local.sh [--ipad | --compact | --duo] [--largest-text] [--build-only] [--pinned-generator]" >&2; exit 2 ;;
   esac
 done
+if $build_only && { [[ -n "$model" ]] || $largest; }; then
+  echo "Choose --build-only separately from device and text size options." >&2
+  exit 2
+fi
 model="${model:-iPhone-15}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 revision="$(git -C "$root" rev-parse --verify HEAD)"
@@ -39,7 +45,11 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-echo "Checking committed iOS sources at $revision on $model"
+if $build_only; then
+  echo "Checking iOS packages at $revision without running simulator tests"
+else
+  echo "Checking committed iOS sources at $revision on $model"
+fi
 git -C "$root" archive "$revision" apps/ios packages/domain/native-samples scripts |
   tar -xf - -C "$work"
 cd "$work/apps/ios"
@@ -51,13 +61,27 @@ else
   echo "Install XcodeGen or add --pinned-generator to download the verified CI version for this run." >&2
   exit 127
 fi
-created="$(xcrun simctl create "HealthApp verification $$" "com.apple.CoreSimulator.SimDeviceType.$model")"
-if [[ ! "$created" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
-  echo "Expected the identifier of a new simulator" >&2
-  exit 1
-fi
-device="$created"
-PYTHONPATH=../../scripts python3 - "$device" <<'PY'
+build=(xcodebuild -quiet -project HealthApp.xcodeproj -scheme HealthApp CODE_SIGNING_ALLOWED=NO)
+if $build_only; then
+  "${build[@]}" -configuration Debug -sdk iphonesimulator -derivedDataPath "$work/debug" \
+    -destination 'generic/platform=iOS Simulator' build-for-testing
+  products="$work/debug/Build/Products/Debug-iphonesimulator"
+  for bundle in HealthApp.app/PlugIns/HealthAppTests.xctest HealthAppUITests-Runner.app/PlugIns/HealthAppUITests.xctest; do
+    binary="${bundle##*/}"
+    executable="$products/$bundle/${binary%.xctest}"
+    if [[ ! -f "$executable" || ! -s "$executable" || ! -x "$executable" ]]; then
+      echo "Missing or invalid test executable in $bundle" >&2
+      exit 1
+    fi
+  done
+else
+  created="$(xcrun simctl create "HealthApp verification $$" "com.apple.CoreSimulator.SimDeviceType.$model")"
+  if [[ ! "$created" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
+    echo "Expected the identifier of a new simulator" >&2
+    exit 1
+  fi
+  device="$created"
+  PYTHONPATH=../../scripts python3 - "$device" <<'PY'
 import sys
 from ios_simulator_destination import boot_simulator
 try:
@@ -66,31 +90,31 @@ except ValueError as error:
     sys.exit(str(error))
 PY
 
-check_text_size() {
-  local actual
-  actual="$(xcrun simctl ui "$device" content_size)"
-  echo "Simulator text size $actual"
-  if [[ "$actual" != "$size" ]]; then
-    echo "Expected $size on the temporary simulator" >&2
-    exit 1
+  check_text_size() {
+    local actual
+    actual="$(xcrun simctl ui "$device" content_size)"
+    echo "Simulator text size $actual"
+    if [[ "$actual" != "$size" ]]; then
+      echo "Expected $size on the temporary simulator" >&2
+      exit 1
+    fi
+  }
+  if $largest; then
+    size=accessibility-extra-extra-extra-large
+    xcrun simctl ui "$device" content_size "$size"
+    check_text_size
   fi
-}
-if $largest; then
-  size=accessibility-extra-extra-extra-large
-  xcrun simctl ui "$device" content_size "$size"
-  check_text_size
-fi
 
-build=(xcodebuild -quiet -project HealthApp.xcodeproj -scheme HealthApp CODE_SIGNING_ALLOWED=NO)
-"${build[@]}" -configuration Debug -sdk iphonesimulator -derivedDataPath "$work/debug" \
-  -destination "platform=iOS Simulator,id=$device" -resultBundlePath "$work/HealthApp.xcresult" test || {
-  status=$?
-  # A cancelled run can leave a partial bundle. Keep the original exit code.
-  python3 ../../scripts/ios_failed_run.py "$work/HealthApp.xcresult" || true
-  exit "$status"
-}
-if $largest; then check_text_size; fi
-bash ../../scripts/verify_ios_results.sh "$work/HealthApp.xcresult" "$device"
+  "${build[@]}" -configuration Debug -sdk iphonesimulator -derivedDataPath "$work/debug" \
+    -destination "platform=iOS Simulator,id=$device" -resultBundlePath "$work/HealthApp.xcresult" test || {
+    status=$?
+    # A cancelled run can leave a partial bundle. Keep the original exit code.
+    python3 ../../scripts/ios_failed_run.py "$work/HealthApp.xcresult" || true
+    exit "$status"
+  }
+  if $largest; then check_text_size; fi
+  bash ../../scripts/verify_ios_results.sh "$work/HealthApp.xcresult" "$device"
+fi
 debug="$work/debug/Build/Products/Debug-iphonesimulator/HealthApp.app"
 cmp ../../packages/domain/native-samples/expense-review-samples.json "$debug/expense-review-samples.json"
 python3 ../../scripts/release_metadata.py ios-simulator < "$debug/Info.plist"
@@ -100,4 +124,8 @@ python3 ../../scripts/release_metadata.py ios-simulator < "$debug/Info.plist"
 release="$work/release/Build/Products/Release-iphoneos/HealthApp.app"
 python3 ../../scripts/ios_release_resources.py "$release"
 python3 ../../scripts/release_metadata.py ios < "$release/Info.plist"
-echo "Verified iOS tests and unsigned builds at $revision"
+if $build_only; then
+  echo "Verified unsigned iOS builds and test bundles at $revision. Simulator tests were not run."
+else
+  echo "Verified iOS tests and unsigned builds at $revision"
+fi
