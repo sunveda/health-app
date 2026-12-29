@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from ios_run_status import ANDROID_GATES, GATES, main, read_jobs, summarize, summarize_history
+from ios_run_status import ANDROID_GATES, GATES, main, pending_reference, read_jobs, summarize, summarize_history
 
 
 class RunStatusTests(unittest.TestCase):
@@ -412,6 +412,47 @@ class RunStatusTests(unittest.TestCase):
         contract.update(run_attempt=1)
         with self.assertRaises(ValueError):
             summarize(self.data, 42)
+
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_active_summary_times_the_current_gate_not_the_job_or_past_attempt(self, resolve, read):
+        resolve.side_effect = lambda number, head: (number + 100, "a" * 40, 2)
+
+        def jobs(run_id, *, history):
+            self.assertTrue(history)
+            old = dict(self.job, run_id=run_id, run_attempt=1, id=40, conclusion="cancelled", steps=[])
+            step = dict(name="Run iOS simulator tests", status="in_progress", started_at="2026-12-28T00:02:00Z")
+            running = dict(self.job, run_id=run_id, status="in_progress", conclusion=None, steps=[step],
+                           created_at="2026-12-28T00:00:01Z")
+            if run_id == 118:
+                running.update(labels=["private-label"])
+                step.update(started_at="2026-12-28T00:01:02Z")
+            return dict(total_count=2, jobs=[old, running])
+
+        read.side_effect = jobs
+        with patch("ios_run_status.datetime", wraps=datetime) as clock, redirect_stdout(io.StringIO()) as out:
+            clock.now.return_value = datetime(2026, 12, 28, 0, 4, 9, tzinfo=timezone.utc)
+            self.assertEqual(main(["--pr", "17", "--pr", "18", "--history", "--timings", "--parallel"]), 3)
+        summary = out.getvalue().split("Health App iOS summary")[1]
+        self.assertIn("simulator tests · #17 (attempt 2, macos-15-intel, stage elapsed 2m 09s), "
+                      "#18 (attempt 2, unrecognized runner label, stage elapsed 3m 07s)", summary)
+        self.assertNotIn("private-label", out.getvalue())
+        self.assertEqual(read.call_count, 2)
+
+    def test_running_summary_omits_ambiguous_or_inconsistent_stage_times(self):
+        now = datetime(2026, 12, 28, 0, 4, 9, tzinfo=timezone.utc)
+        active = dict(name="Prepare iOS simulator", status="in_progress", started_at="2026-12-28T00:02:00Z")
+        running = dict(self.job, status="in_progress", conclusion=None, steps=[active],
+                       created_at="2026-12-28T00:00:01Z")
+        for steps in ([], [active, active], [active, dict(active, name="Run iOS simulator tests")],
+                      [active, dict(active, status="completed")], [dict(active, name="private step")],
+                      [dict(active, started_at=None)], [dict(active, started_at="2026-12-28T00:00:00Z")],
+                      [dict(active, started_at="2026-12-28T00:04:10Z")],
+                      [dict(active, conclusion="failure")], [dict(active, completed_at=active["started_at"])]):
+            self.assertEqual(pending_reference(17, dict(running, steps=steps), 2, now), "#17")
+        for current in (dict(running, created_at=None), dict(running, run_attempt=1), self.job):
+            self.assertEqual(pending_reference(17, current, 2, now), "#17")
+        self.assertEqual(pending_reference(17, running, 2, None), "#17")
 
     def test_cancellation_without_steps_does_not_infer_runner_capacity(self):
         self.job.update(conclusion="cancelled", steps=[])
