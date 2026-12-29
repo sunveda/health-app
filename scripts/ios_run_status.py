@@ -265,7 +265,7 @@ def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, hist
     if code or not counts:
         return code, message
     try:
-        source = android_source(job, jobs if history else [])
+        source = count_source(job, jobs if history else [], ANDROID_GATES)
         summary = android_counts(source["id"])
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         return 2, message + "\nCannot verify Android counts. Include --history for a carried result."
@@ -275,26 +275,26 @@ def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, hist
     return 0, message + "\n" + summary
 
 
-def android_source(job, jobs):
+def count_source(job, jobs, gates):
     """Only a unique fresh job with the exact same gate times can explain a carried result."""
     def fresh(candidate):
-        return verified_pass(candidate, ANDROID_GATES, "", True)[0] == 0
+        return verified_pass(candidate, gates, "", True)[0] == 0
 
     if fresh(job):
         return job
-    if timestamp(job["completed_at"]) >= timestamp(job["created_at"]):
-        raise ValueError("Unverified Android execution")
+    if not timestamp(job["started_at"]) <= timestamp(job["completed_at"]) < timestamp(job["created_at"]):
+        raise ValueError("Unverified execution")
 
     def intervals(candidate):
         return {s["name"]: (s["started_at"], s["completed_at"])
-                for s in candidate["steps"] if s["name"] in ANDROID_GATES}
+                for s in candidate["steps"] if s["name"] in gates}
 
     # History has already validated run, head, unique IDs and attempt numbers.
     source, = [j for j in jobs if j["name"] == job["name"]
                and j["run_attempt"] < job["run_attempt"]
                and j["status"] == "completed" and j["conclusion"] == "success"
                and j["started_at"] == job["started_at"] and j["completed_at"] == job["completed_at"]
-               and not missing_gate(j["steps"], ANDROID_GATES)
+               and not missing_gate(j["steps"], gates)
                and fresh(j) and intervals(j) == intervals(job)]
     return source
 
@@ -471,7 +471,7 @@ def main(argv=None):
     parser.add_argument("--runner-note", action="store_true",
                         help="Check the newest iOS cancellation without steps for a runner assignment failure")
     parser.add_argument("--counts", action="store_true",
-                        help="Read the newest verified successful iOS job log for test counts")
+                        help="Read the verified simulator log for the latest successful iOS result")
     parser.add_argument("--android-counts", action="store_true",
                         help="Read verified Android inventory totals with --both-platforms")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
@@ -561,14 +561,19 @@ def check_run(args, *, pending=None, output=None, errors=None):
     if args.counts and code == 0:
         # summarize_history has already verified every attempt and its newest verdict.
         try:
-            counts = test_counts(latest["id"])
-        except (OSError, subprocess.SubprocessError, ValueError):
+            source = count_source(latest, jobs["jobs"] if args.history else [], GATES)
+            counts = test_counts(source["id"])
+            if source is not latest:
+                message += (f"\nOriginal iOS attempt {source['run_attempt']} · "
+                            f"https://github.com/sunveda/health-app/actions/runs/{args.run_id}/job/{source['id']}")
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+            problem = "Cannot verify simulator counts. Include --history for a carried result."
             if not android_message:
                 if not args.pr:
                     print(message, file=output)
-                report_error("Cannot verify simulator counts from the latest iOS job log.")
+                report_error(problem)
                 return 2
-            code, counts = 2, "Cannot verify simulator counts from the latest iOS job log."
+            code, counts = 2, problem
         message += "\n" + counts
     ios_code = code
     if android_message:
