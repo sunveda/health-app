@@ -70,6 +70,7 @@
   </section>
   <div id="delayed" hidden>
     <p>別の読み取りを始めるか期間を変更すると、保留した結果は表示されません。</p>
+    <div id="held-actions"></div>
     <button id="deliver" type="button">保留した結果を受け取る</button>
   </div>
   <p id="delivery-notice" role="status" tabindex="-1"></p>
@@ -138,8 +139,15 @@
   const deliveryNotice = document.getElementById('delivery-notice');
   let currentRequest = null;
 
-  function discardPending() {
+  const heldActions = document.getElementById('held-actions');
+
+  function invalidateRead() {
     currentRequest = null;
+    heldActions.replaceChildren();
+  }
+
+  function discardPending() {
+    invalidateRead();
     deliver.onclick = null;
     delayed.hidden = true;
     deliveryNotice.textContent = '';
@@ -150,6 +158,11 @@
     const request = {};
     currentRequest = request;
     delayed.hidden = false;
+    if (choice(fixture).value.startsWith('android-')) {
+      heldActions.append(action('保留中に' + labels[metric] + 'の許可を取り消す（見本）', () => {
+        if (currentRequest === request) showRead(metric, { revokeDuringRead: true });
+      }));
+    }
     deliveryNotice.textContent = '結果を保留しています。';
     deliver.onclick = () => {
       if (exercise.hidden || document.hidden || delayed.hidden) return;
@@ -220,7 +233,7 @@
   }
 
   function clearResult() {
-    currentRequest = null;
+    invalidateRead();
     deliveryNotice.textContent = "";
     document.getElementById('close-result').onclick = null;
     result.hidden = true;
@@ -283,7 +296,7 @@
   }
 
   function showRead(metric, { revokeDuringRead = false, retry = false } = {}) {
-    currentRequest = null;
+    invalidateRead();
     deliveryNotice.textContent = '';
     const android = choice(fixture).value.startsWith('android-');
     observations.replaceChildren();

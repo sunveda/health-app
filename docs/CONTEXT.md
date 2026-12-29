@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#209](https://github.com/sunveda/health-app/pull/209), the [S7 offline exercise](wellness-baseline.md) lets reviewers revoke one pending Android read and restore access before delivery. The obsolete result stays hidden. No device access.
+
 - After [#208](https://github.com/sunveda/health-app/pull/208), the [S9 offline storyboard](expense-preview.md#compare-a-retry-with-the-previous-attempt) distinguishes a changed year, lines or desk during a reviewed retry. No real destination or native integration.
 
 - After [#207](https://github.com/sunveda/health-app/pull/207), the [mobile CI checker](development.md#check-a-hosted-ios-run) can verify Android debug totals and link the original execution when an iOS retry carries the Android result. Add `--both-platforms --history --android-counts`.

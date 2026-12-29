@@ -791,3 +791,59 @@ test("a delayed result cannot overwrite a newer permission warning or survive a 
 	await expect(deliver).toBeHidden();
 	await expect(page.locator("#observations")).toBeEmpty();
 });
+
+test("restoring an Android grant cannot authorize a response held before revocation", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 680 });
+	await page.addStyleTag({ content: "html {font-size:200% !important}" });
+	await choice(page, "android-both").check();
+	await read(page, "歩数");
+	await page
+		.getByRole("button", { name: "次の読み取り結果を保留する（見本）" })
+		.click();
+	const revoke = page.getByRole("button", {
+		name: "保留中に歩数の許可を取り消す（見本）",
+	});
+	await revoke.press("Enter");
+	await expect(result(page)).toBeFocused();
+	await expect(result(page)).toContainText("権限が変更されました");
+	await expect(page.locator("#current-grants")).toHaveText(
+		"現在の読み取り許可（見本）：心拍数",
+	);
+	await expect(revoke).toHaveCount(0);
+	await page.getByRole("button", { name: "歩数の読み取り許可を試す" }).click();
+	await page.getByRole("button", { name: "歩数だけ許可する" }).click();
+	await page.locator("#deliver").click();
+	await expect(page.locator("#delivery-notice")).toContainText("以前の結果");
+	await expect(result(page)).not.toContainText("600歩");
+	await expect(result(page).getByRole("list")).toHaveCount(0);
+	await result(page).getByRole("button", { name: "架空の歩数を表示" }).click();
+	await expect(result(page)).toContainText("600歩");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+});
+
+test("only the active Android request offers a simulated revocation", async ({
+	page,
+}) => {
+	const hold = page.getByRole("button", {
+		name: "次の読み取り結果を保留する（見本）",
+	});
+	const actions = page.locator("#held-actions");
+	await choice(page, "android-both").check();
+	await read(page, "心拍数");
+	await hold.click();
+	await expect(actions).toContainText("心拍数");
+	await choice(page, "3").check();
+	await expect(actions).toBeEmpty();
+	await read(page, "心拍数");
+	await hold.click();
+	await read(page, "歩数");
+	await expect(actions).toBeEmpty();
+	await choice(page, "ios-limited").check();
+	await read(page, "歩数");
+	await hold.click();
+	await expect(actions).toBeEmpty();
+});
