@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#215](https://github.com/sunveda/health-app/pull/215), the [S7 offline exercise](wellness-baseline.md#try-the-japanese-purpose-explanations) lets reviewers cancel a pending read and deliver its late reply without changing grants or replacing a newer result.
+
 - After [#214](https://github.com/sunveda/health-app/pull/214), the [S9 receipt exercise](expense-preview.md#try-the-japanese-receipt-screens-offline) keeps a mismatched year or desk unresolved and permits only another lookup.
 
 - After [#213](https://github.com/sunveda/health-app/pull/213), [S15 queue checks](development.md#check-a-hosted-ios-run) show the current attempt, requested macOS label and verified job age together for each waiting PR with `--timings`.
