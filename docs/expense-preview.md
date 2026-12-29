@@ -74,6 +74,10 @@ Under **通信のシナリオ**, compare the three choices without opening a men
 | 受付後に応答が届かない | Select **受付状況を照会**. The first lookup fails. Select **もう一度照会** to recover receipt DEMO-001. The counter still shows one send. |
 | 受付前に通信が切れる | The second lookup confirms no record. Return to the details and confirm again to complete a second attempt. |
 | 受付先から断られる | The destination explicitly rejects the first attempt. A fresh review allows another attempt without a lookup. |
+| 別の対象年の受付記録が返る | The second lookup returns a receipt for the other sample year. Both totals are equal. Keep the status unresolved. |
+| 別の送信先の受付記録が返る | The second lookup returns a receipt for a different desk. Keep the original desk locked and offer only another lookup. |
+
+For either mismatched receipt, verify that no receipt number or details from the unrelated record appear, including in history. Pause and resume. The reviewed year and desk remain fixed. A third lookup returns the matching sample receipt. Confirm one send and three lookups. Only an explicit absence for the reviewed request allows a fresh submission after an uncertain result. The exercise uses synthetic year and desk mismatches and makes no identity or delivery claims.
 
 The first two scenarios deliberately show the same uncertain outcome until the destination replies. Check that focus moves to the result and that the result offers only a lookup while delivery is uncertain. The counters count simulated attempts and lookups. Changing the scenario, resetting or reloading starts an independent exercise and discards all page state. Use the separate restart rehearsal below to check persistence. This design example does not select a destination for Q7 or implement an app export.
 

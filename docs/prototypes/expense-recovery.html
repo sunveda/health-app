@@ -54,6 +54,8 @@
     <label><input type="radio" name="scenario" value="accepted" autocomplete="off" checked><span>受付後に応答が届かない</span></label>
     <label><input type="radio" name="scenario" value="missing" autocomplete="off"><span>受付前に通信が切れる</span></label>
     <label><input type="radio" name="scenario" value="rejected" autocomplete="off"><span>受付先から断られる</span></label>
+    <label><input type="radio" name="scenario" value="wrong-year" autocomplete="off"><span>別の対象年の受付記録が返る</span></label>
+    <label><input type="radio" name="scenario" value="wrong-desk" autocomplete="off"><span>別の送信先の受付記録が返る</span></label>
   </fieldset>
   <fieldset id="year">
     <legend>対象年（見本）</legend>
@@ -145,10 +147,20 @@
     confirm: ['送信を試しますか？', '合計12,000円の明細を送る練習です。', ['送信を試す', 'send'], ['キャンセル', 'review']],
     unknown: ['受付状況は不明です', '応答が届きませんでした。重複を防ぐため、もう一度送信する前に受付状況を確認してください。', ['受付状況を照会', 'lookup']],
     offline: ['照会できませんでした', '受付状況はまだ不明です。時間をおいてもう一度照会してください。', ['もう一度照会', 'lookup']],
+    mismatch: ['受付記録が一致しません', '今回の送信が受け付けられたかはまだ不明です。再送せずにもう一度照会してください。', ['もう一度照会', 'lookup']],
     absent: ['受付記録はありません', '受付先に確認した結果、明細は届いていません。内容を確認してから再送できます。', ['明細に戻る', 'review']],
     rejected: ['受け付けられませんでした', '受付先が今回の依頼を断りました。内容を確認してから再送できます。', ['明細に戻る', 'review']],
     done: ['受付済みです', '受付番号（見本） DEMO-001。再送は不要です。'],
   };
+  function lookup(reviewedYear, reviewedDesk) {
+    if (lookups === 1) return 'offline';
+    // Only the missing-request fixture confirms absence. A different receipt proves neither outcome.
+    if (!receipt) return 'absent';
+    const reply = { ...receipt };
+    if (lookups === 2 && receipt.scenario === 'wrong-year') reply.year = receipt.year === '2024' ? '2025' : '2024';
+    if (lookups === 2 && receipt.scenario === 'wrong-desk') reply.desk = receipt.desk === 'A' ? 'B' : 'A';
+    return reply.year === reviewedYear && reply.desk === reviewedDesk ? 'done' : 'mismatch';
+  }
   function record(operation, number, reviewedDesk, state) {
     // Log only the visible outcome. A lost reply reveals nothing about the receipt.
     const entry = document.createElement('li');
@@ -201,13 +213,14 @@
           attempts++;
           const first = attempts === 1;
           const scenario = $('scenario').querySelector(':checked').value;
-          if (!first || scenario === 'accepted') receipt = { desk: reviewedDesk, year: reviewedYear };
+          if (!first || ['accepted', 'wrong-year', 'wrong-desk'].includes(scenario)) {
+            receipt = { desk: reviewedDesk, year: reviewedYear, scenario };
+          }
           const result = first ? (scenario === 'rejected' ? 'rejected' : 'unknown') : 'done';
           record('送信', attempts, reviewedDesk, result);
         } else if (next === 'lookup') {
           lookups++;
-          const result = lookups === 1 ? 'offline' : (receipt?.desk === reviewedDesk && receipt.year === reviewedYear ? 'done' : 'absent');
-          record('照会', lookups, reviewedDesk, result);
+          record('照会', lookups, reviewedDesk, lookup(reviewedYear, reviewedDesk));
         } else show(next);
       };
       $('actions').append(button);
