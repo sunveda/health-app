@@ -231,7 +231,7 @@ def verified_pass(job, gates, message, require_fresh):
     return 0, message + " Verified fresh execution."
 
 
-def android_status(jobs, run_id, ios, *, require_fresh=False):
+def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, history=False):
     sha, ios_id, attempt = identity(ios, run_id, None)
     matches = [j for j in jobs if j["name"] == "Android build and test"
                and j["run_attempt"] == attempt]
@@ -259,8 +259,44 @@ def android_status(jobs, run_id, ios, *, require_fresh=False):
     missing = missing_gate(steps, ANDROID_GATES)
     if missing:
         return 2, prefix + f"cannot verify {missing}."
-    return verified_pass(job, ANDROID_GATES, prefix +
-                         "passed tests, inventory, samples, manifest and APK/App Bundle checks.", require_fresh)
+    code, message = verified_pass(job, ANDROID_GATES, prefix +
+                                  "passed tests, inventory, samples, manifest and APK/App Bundle checks.",
+                                  require_fresh)
+    if code or not counts:
+        return code, message
+    try:
+        source = android_source(job, jobs if history else [])
+        summary = android_counts(source["id"])
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return 2, message + "\nCannot verify Android counts. Include --history for a carried result."
+    if source is not job:
+        message += (f"\nOriginal Android attempt {source['run_attempt']} · "
+                    f"https://github.com/sunveda/health-app/actions/runs/{run_id}/job/{source['id']}")
+    return 0, message + "\n" + summary
+
+
+def android_source(job, jobs):
+    """Only a unique fresh job with the exact same gate times can explain a carried result."""
+    def fresh(candidate):
+        return verified_pass(candidate, ANDROID_GATES, "", True)[0] == 0
+
+    if fresh(job):
+        return job
+    if timestamp(job["completed_at"]) >= timestamp(job["created_at"]):
+        raise ValueError("Unverified Android execution")
+
+    def intervals(candidate):
+        return {s["name"]: (s["started_at"], s["completed_at"])
+                for s in candidate["steps"] if s["name"] in ANDROID_GATES}
+
+    # History has already validated run, head, unique IDs and attempt numbers.
+    source, = [j for j in jobs if j["name"] == job["name"]
+               and j["run_attempt"] < job["run_attempt"]
+               and j["status"] == "completed" and j["conclusion"] == "success"
+               and j["started_at"] == job["started_at"] and j["completed_at"] == job["completed_at"]
+               and not missing_gate(j["steps"], ANDROID_GATES)
+               and fresh(j) and intervals(j) == intervals(job)]
+    return source
 
 
 def summarize(data, run_id, head=None, *, timing_at=None, require_fresh=False):
@@ -370,8 +406,8 @@ def runner_note(jobs):
     return unknown
 
 
-def test_counts(job_id):
-    """Return only the three counts printed by the workflow's inventory verifier."""
+def inventory_lines(job_id, prefixes):
+    """Select timestamped verifier lines without printing any log content."""
     result = subprocess.run(
         # Build logs contain ANSI sequences. Keep bytes in the pipe and never echo them.
         ["gh", "api", "--method", "GET", "--hostname", "github.com", "--allow-escape-sequences",
@@ -382,11 +418,28 @@ def test_counts(job_id):
     lines = []
     for raw in result.stdout.splitlines():
         stamp, _, text = raw.partition(b" ")
-        if not text.startswith((b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:")):
+        if not text.startswith(prefixes):
             continue
         if not re.fullmatch(rb"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z", stamp):
             raise ValueError("Malformed timestamp")
         lines.append(text)
+    return lines
+
+
+def android_counts(job_id):
+    line, = inventory_lines(job_id, (b"Android debug tests",))
+    match = re.fullmatch(rb"Android debug tests passed ([1-9][0-9]{0,6}) cases, "
+                         rb"including all ([1-9][0-9]{0,6}) required cases\.", line)
+    if not match:
+        raise ValueError("Malformed Android counts")
+    total, required = map(int, match.groups())
+    if required > total:
+        raise ValueError("Inconsistent Android counts")
+    return f"Android debug tests · {total} passed, including all {required} required cases."
+
+
+def test_counts(job_id):
+    lines = inventory_lines(job_id, (b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:"))
     pattern = (rb"iOS simulator tests: ([1-9][0-9]{0,6}) passed, 0 failed, 0 skipped\.\n"
                rb"HealthAppTests: ([1-9][0-9]{0,6}) passed\.\n"
                rb"HealthAppUITests: ([1-9][0-9]{0,6}) passed\.")
@@ -419,8 +472,12 @@ def main(argv=None):
                         help="Check the newest iOS cancellation without steps for a runner assignment failure")
     parser.add_argument("--counts", action="store_true",
                         help="Read the newest verified successful iOS job log for test counts")
+    parser.add_argument("--android-counts", action="store_true",
+                        help="Read verified Android inventory totals with --both-platforms")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
     args = parser.parse_args(argv)
+    if args.android_counts and not args.both_platforms:
+        parser.error("Use --android-counts with --both-platforms.")
     targets = args.pr or [args.run_id]
     if min(targets) <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
         parser.error("Provide a positive run ID or PR number and a full commit SHA when pinning the head.")
@@ -492,7 +549,8 @@ def check_run(args, *, pending=None, output=None, errors=None):
             newest = max(job["run_attempt"] for job in jobs["jobs"])
             if latest["run_attempt"] == newest:
                 android_code, android_message = android_status(
-                    jobs["jobs"], args.run_id, latest, require_fresh=args.require_fresh)
+                    jobs["jobs"], args.run_id, latest, require_fresh=args.require_fresh,
+                    counts=args.android_counts, history=args.history)
             elif not args.history:
                 raise ValueError("Missing latest iOS attempt")
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
