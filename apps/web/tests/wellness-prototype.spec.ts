@@ -845,5 +845,72 @@ test("only the active Android request offers a simulated revocation", async ({
 	await choice(page, "ios-limited").check();
 	await read(page, "歩数");
 	await hold.click();
-	await expect(actions).toBeEmpty();
+	await expect(actions).not.toContainText("取り消す");
+	await expect(actions.getByRole("button")).toHaveCount(1);
+});
+
+const holdRead = "次の読み取り結果を保留する（見本）";
+const timeoutRead = "待ち時間を過ぎた場合を試す（見本）";
+const retryRead = "同じ期間で読み直す（見本）";
+
+for (const scenario of [
+	"ios-limited",
+	"android-steps",
+	"ios-empty",
+	"ios-withheld",
+]) {
+	test(`a timed-out read leaves access alone and the late result cannot replace the retry for ${scenario}`, async ({
+		page,
+	}) => {
+		await choice(page, scenario).check();
+		await choice(page, "2").check();
+		const grants = page.locator("#current-grants");
+		const original = await grants.textContent();
+		await read(page, "歩数");
+		const expected =
+			scenario === "ios-limited" || scenario === "android-steps"
+				? "11月2日：0歩"
+				: "この期間に表示できるデータはありません";
+		await expect(page.locator("#observations")).toHaveText(expected);
+		await page.getByRole("button", { name: holdRead }).press("Enter");
+		await page.getByRole("button", { name: timeoutRead }).press("Enter");
+		const region = result(page);
+		await expect(region).toBeFocused();
+		await expect(region).toHaveAccessibleDescription(
+			"対象期間：2026年11月2日 時間内に読み取りが完了しませんでした。記録の有無は確認できません。",
+		);
+		await expect(region).not.toContainText(expected);
+		await expect(region.getByRole("button", { name: /許可/ })).toHaveCount(0);
+		await region.getByRole("button", { name: retryRead }).press("Enter");
+		await expect(region).toBeFocused();
+		await expect(page.locator("#observations")).toHaveText(expected);
+		await page.locator("#deliver").click();
+		await expect(page.locator("#delivery-notice")).toContainText("以前の結果");
+		await expect(page.locator("#observations")).toHaveText(expected);
+		expect(await grants.textContent()).toEqual(original);
+	});
+}
+
+test("a timeout clears coverage and a changed date or pause cancels the retry", async ({
+	page,
+}) => {
+	await choice(page, "ios-limited").check();
+	for (const leave of ["date", "pause"]) {
+		await read(page, "歩数");
+		await page.getByRole("button", { name: holdRead }).click();
+		await page.getByRole("button", { name: timeoutRead }).click();
+		await expect(page.locator(".coverage")).toHaveCount(0);
+		const button = page.getByRole("button", { name: retryRead });
+		await expect(button).toBeVisible();
+		const stale = await button.elementHandle();
+		if (leave === "date") await choice(page, "3").check();
+		else {
+			await page.locator("#pause").click();
+			await page.locator("#resume").click();
+		}
+		await stale.evaluate((element) => (element as HTMLButtonElement).click());
+		await expect(button).toHaveCount(0);
+		await expect(page.locator("#observations")).toBeEmpty();
+		await expect(page.locator("#result")).toBeHidden();
+	}
 });

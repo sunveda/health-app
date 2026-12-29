@@ -163,6 +163,9 @@
         if (currentRequest === request) showRead(metric, { revokeDuringRead: true });
       }));
     }
+    heldActions.append(action('待ち時間を過ぎた場合を試す（見本）', () => {
+      if (currentRequest === request) showRead(metric, { timedOut: true });
+    }));
     deliveryNotice.textContent = '結果を保留しています。';
     deliver.onclick = () => {
       if (exercise.hidden || document.hidden || delayed.hidden) return;
@@ -295,7 +298,7 @@
     observations.append(note);
   }
 
-  function showRead(metric, { revokeDuringRead = false, retry = false } = {}) {
+  function showRead(metric, { revokeDuringRead = false, retry = false, timedOut = false } = {}) {
     invalidateRead();
     deliveryNotice.textContent = '';
     const android = choice(fixture).value.startsWith('android-');
@@ -309,6 +312,9 @@
       grants.delete(metric);
       showCurrentGrants();
       offerAccess(metric, '読み取り中に権限が変更されました。');
+    } else if (timedOut) {
+      observations.textContent = '時間内に読み取りが完了しませんでした。記録の有無は確認できません。';
+      readActions.append(action('同じ期間で読み直す（見本）', () => showRead(metric)));
     } else {
       const selected = samples[metric].filter(record => choice(period).value === 'all' || record.day === Number(choice(period).value));
       if (retry && choice(fixture).value === 'ios-limited') {
