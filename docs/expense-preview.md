@@ -89,6 +89,12 @@ In the [offline receipt exercise](prototypes/expense-recovery.html), select **�
 
 Send once to B with **受付後に応答が届かない** selected. The outcome and lookup screens must name B and lock the destination. Pause and resume, fail one lookup and retry. The receipt must still name B and show only one send. Repeat with **受付前に通信が切れる**. Only after the destination confirms no record and you return to the details can you choose another desk and confirm a new attempt. The reset control and scenario switch start a separate exercise at A.
 
+### Compare a retry with the previous attempt
+
+In the [offline exercise](prototypes/expense-recovery.html), use **受付先から断られる** or confirm that no delivery occurred after **受付前に通信が切れる**. Return to the details. The review and confirmation steps identify the previous practice year, desk and confirmed outcome. Change just the desk, then the year. Both samples total 12,000 yen, so the comparison calls out changed lines even when the total matches. Switching back still requires a fresh review.
+
+An uncertain result offers lookup only. The comparison appears only after a rejection or a confirmed absence and disappears on the next simulated send. Pausing hides it. Reset, scenario changes and reload clear it. The comparison uses existing page state and makes no request.
+
 ### Resume the receipt exercise
 
 Open **操作履歴（見本）** after a send. Each entry identifies a send or lookup, its number, the practice desk and the result known at that step. An unanswered send stays unknown in that entry even when a later lookup succeeds. Compare the two lost-response scenarios through the first failed lookup. Their histories must match. A second send appears only after a fresh review following rejection or confirmed absence. The list contains no amounts, personal details or receipt numbers.
