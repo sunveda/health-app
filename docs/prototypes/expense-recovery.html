@@ -25,6 +25,7 @@
   :focus-visible, section:focus { outline: .2rem solid #125db7; outline-offset: .2rem; }
   article, section { border: 1px solid #bfd1c8; padding: 1.1rem; margin: 1rem 0; border-radius: .85rem; background: white; }
   section[data-state="unknown"] { background: #fff7e2; border-color: #a57925; color: #573c0d; }
+  #retry { background: #eef4f1; padding: .75rem; border-left: .25rem solid #18836a; }
   details { margin: 1rem 0; border-block: 1px solid #bfd1c8; }
   summary { cursor: pointer; font-weight: 650; padding: .75rem 0; }
   ol { margin: 0 0 1rem; padding-inline-start: 1.75rem; }
@@ -94,6 +95,7 @@
   <section tabindex="-1" aria-labelledby="heading" aria-describedby="message">
     <h2 id="heading"></h2>
     <p id="message"></p>
+    <p id="retry" hidden></p>
     <div id="actions"></div>
   </section>
   <details id="history" hidden>
@@ -109,7 +111,7 @@
   const panel = document.querySelector('section');
   const destination = $('destination');
   const year = $('year');
-  let attempts, lookups, receipt, desk, taxYear;
+  let attempts, lookups, receipt, desk, taxYear, retry;
   function selectYear(value) {
     taxYear = value;
     year.querySelector('[value="' + taxYear + '"]').checked = true;
@@ -155,6 +157,9 @@
     entry.append(action, screens[state][0]);
     $('events').append(entry);
     $('history').hidden = false;
+    // A missing reply is not evidence that another send is allowed.
+    retry = state === 'rejected' || state === 'absent'
+      ? { desk: reviewedDesk, year: taxYear, result: screens[state][0] } : null;
     show(state);
   }
   function show(state, focus = true) {
@@ -165,6 +170,18 @@
     const reviewedYear = taxYear;
     year.disabled = destination.disabled = state !== 'review' && state !== 'confirm';
     $('message').textContent = reviewedYear + '年分　送信先　テスト用の受付窓口 ' + reviewedDesk + '。' + message;
+    const comparison = $('retry');
+    comparison.hidden = !retry || (state !== 'review' && state !== 'confirm');
+    comparison.textContent = '';
+    if (!comparison.hidden) {
+      const changes = [];
+      if (retry.year !== reviewedYear) changes.push('対象年と明細');
+      if (retry.desk !== reviewedDesk) changes.push('送信先');
+      comparison.textContent = '前回は' + retry.year + '年分、窓口 ' + retry.desk + '。' + retry.result + '。' +
+        (changes.length ? '今回の変更点は' + changes.join('、') + 'です。'
+          : '対象年、明細、送信先は前回と同じです。');
+    }
+    panel.setAttribute('aria-describedby', comparison.hidden ? 'message' : 'message retry');
     $('actions').replaceChildren();
     buttons.forEach(([label, next], index) => {
       const button = document.createElement('button');
@@ -203,7 +220,7 @@
     $('history').open = false;
     $('history').hidden = true;
     attempts = lookups = 0;
-    receipt = null;
+    receipt = retry = null;
     selectYear('2024');
     selectDesk('A');
     show('review', focus);

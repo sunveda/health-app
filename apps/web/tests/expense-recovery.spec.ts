@@ -441,3 +441,74 @@ for (const scenario of ["accepted", "missing", "rejected"]) {
 		},
 	);
 }
+
+for (const scenario of ["missing", "rejected"]) {
+	test(`retry review compares the last resolved example for ${scenario}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 800 });
+		await page.evaluate(() => {
+			document.documentElement.style.fontSize = "200%";
+		});
+		const retry = page.locator("#retry");
+		await page.locator(`input[value="${scenario}"]`).check();
+		await send(page);
+		await expect(retry).toBeHidden();
+		if (scenario === "missing") {
+			await button(page, "受付状況を照会").click();
+			await expect(retry).toBeEmpty();
+			await expect(button(page, "送信を試す")).toHaveCount(0);
+			await button(page, "もう一度照会").click();
+		}
+		await button(page, "明細に戻る").click();
+		await expect(retry).toContainText("対象年、明細、送信先は前回と同じです");
+		await expect(retry).toContainText(
+			scenario === "missing"
+				? "受付記録はありません"
+				: "受け付けられませんでした",
+		);
+		await page.getByRole("radio", { name: "テスト用の受付窓口 B" }).check();
+		await expect(retry).toContainText("今回の変更点は送信先です");
+		await button(page, "内容を確認しました").click();
+		await page.getByRole("radio", { name: "2025年分" }).check();
+		await expect(button(page, "送信を試す")).toHaveCount(0);
+		await button(page, "内容を確認しました").click();
+		await expect(panel(page)).toHaveAccessibleDescription(
+			/2025年分.*窓口 B.*前回は2024年分、窓口 A.*対象年と明細、送信先/,
+		);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(320);
+		await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+		await expect(retry).toBeHidden();
+		await button(page, "見本を再開する").click();
+		await expect(button(page, "送信を試す")).toHaveCount(0);
+		await expect(retry).toContainText("前回は2024年分、窓口 A");
+		await page.getByRole("radio", { name: "テスト用の受付窓口 A" }).check();
+		await expect(retry).toContainText("今回の変更点は対象年と明細です");
+		await send(page);
+		await expect(retry).toBeEmpty();
+		await expect(page.locator("#counts")).toContainText("送信操作 2回");
+		await expect(panel(page)).toHaveAccessibleDescription(
+			/2025年分.*窓口 A.*DEMO-001/,
+		);
+	});
+}
+
+test("reset, a different scenario and reload forget the retry comparison", async ({
+	page,
+}) => {
+	for (const action of ["reset", "change", "reload"]) {
+		await page.getByRole("radio", { name: "受付先から断られる" }).check();
+		await send(page);
+		await button(page, "明細に戻る").click();
+		await expect(page.locator("#retry")).toBeVisible();
+		if (action === "reset") await button(page, "見本をリセット").click();
+		if (action === "change")
+			await page.getByRole("radio", { name: "受付前に通信が切れる" }).check();
+		if (action === "reload") await page.reload();
+		await expect(page.locator("#retry")).toBeEmpty();
+		await expect(page.locator("#events li")).toHaveCount(0);
+		await expect(panel(page)).not.toHaveAccessibleDescription(/前回/);
+	}
+});
