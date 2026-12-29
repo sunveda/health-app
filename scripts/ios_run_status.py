@@ -204,12 +204,30 @@ def runner_label(job):
 
 def pending_reference(number, latest, attempt, timing_at):
     reference = f"#{number}"
-    if (timing_at is None or latest is None or latest["run_attempt"] != attempt
-            or latest["status"] not in WAITING):
+    if timing_at is None or latest is None or latest["run_attempt"] != attempt:
         return reference
     span = job_span(latest, timing_at)
-    age = f", age {duration(*span)}" if span else ""
-    return f"{reference} (attempt {attempt}, {runner_label(latest)}{age})"
+    if latest["status"] in WAITING:
+        detail = f", age {duration(*span)}" if span else ""
+    elif latest["status"] == "in_progress" and span:
+        # A job can spend time waiting before the test stage actually starts.
+        active = [step for step in latest["steps"] if step["status"] == "in_progress"]
+        if len(active) != 1 or active[0]["name"] not in GATES:
+            return reference
+        step = active[0]
+        if (step.get("completed_at") is not None or step.get("conclusion") is not None
+                or sum(s["name"] == step["name"] for s in latest["steps"]) != 1):
+            return reference
+        try:
+            start = timestamp(step.get("started_at"))
+        except ValueError:
+            return reference
+        if not span[0] <= start <= timing_at:
+            return reference
+        detail = f", stage elapsed {duration(start, timing_at)}"
+    else:
+        return reference
+    return f"{reference} (attempt {attempt}, {runner_label(latest)}{detail})"
 
 
 def pending_stage(jobs, attempt):
@@ -490,7 +508,7 @@ def main(argv=None):
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
-                        help="Show iOS job and stage timings and include queued attempts in the PR summary")
+                        help="Show iOS timings, queue ages and active stage durations in the PR summary")
     parser.add_argument("--runner-note", action="store_true",
                         help="Check the newest iOS cancellation without steps for a runner assignment failure")
     parser.add_argument("--counts", action="store_true",
