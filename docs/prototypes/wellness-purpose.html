@@ -163,6 +163,13 @@
         if (currentRequest === request) showRead(metric, { revokeDuringRead: true });
       }));
     }
+    heldActions.append(action('読み取りを中止する（見本）', () => {
+      if (currentRequest !== request) return;
+      // Keep the simulated delivery available to demonstrate a late response.
+      invalidateRead();
+      deliveryNotice.textContent = '読み取りを中止しました。もう一度読み取るには、利用目的を選んでください。';
+      deliveryNotice.focus();
+    }));
     heldActions.append(action('待ち時間を過ぎた場合を試す（見本）', () => {
       if (currentRequest === request) showRead(metric, { timedOut: true });
     }));

@@ -846,7 +846,7 @@ test("only the active Android request offers a simulated revocation", async ({
 	await read(page, "歩数");
 	await hold.click();
 	await expect(actions).not.toContainText("取り消す");
-	await expect(actions.getByRole("button")).toHaveCount(1);
+	await expect(actions.getByRole("button")).toHaveCount(2);
 });
 
 const holdRead = "次の読み取り結果を保留する（見本）";
@@ -914,3 +914,44 @@ test("a timeout clears coverage and a changed date or pause cancels the retry", 
 		await expect(page.locator("#result")).toBeHidden();
 	}
 });
+
+for (const scenario of ["ios-limited", "android-both"]) {
+	test(`canceling a held read preserves the period and ignores late replies on ${scenario}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 780 });
+		await choice(page, scenario).check();
+		await choice(page, "2").check();
+		const grants = page.locator("#current-grants");
+		const original = await grants.textContent();
+		const cancel = page.getByRole("button", {
+			name: "読み取りを中止する（見本）",
+		});
+		const notice = page.locator("#delivery-notice");
+		await read(page, "歩数");
+		await page.getByRole("button", { name: holdRead }).click();
+		const old = await cancel.elementHandle();
+		await cancel.press("Enter");
+		await expect(notice).toBeFocused();
+		await expect(notice).toContainText("読み取りを中止しました");
+		await expect(page.locator("#held-actions")).toBeEmpty();
+		await expect(result(page)).toHaveCount(0);
+		await expect(page.locator("#observations")).toBeEmpty();
+		await expect(choice(page, "2")).toBeChecked();
+		expect(await grants.textContent()).toEqual(original);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(320);
+		await read(page, "歩数");
+		await page.locator("#deliver").click();
+		await expect(notice).toContainText("以前の結果");
+		await expect(page.locator("#observations")).toHaveText("11月2日：0歩");
+		await page.getByRole("button", { name: holdRead }).click();
+		await old.evaluate((el) => (el as HTMLButtonElement).click());
+		await expect(cancel).toBeVisible();
+		await page.locator("#deliver").click();
+		await expect(page.locator("#observations")).toHaveText("11月2日：0歩");
+		await expect(cancel).toHaveCount(0);
+		expect(await grants.textContent()).toEqual(original);
+	});
+}
