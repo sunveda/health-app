@@ -451,3 +451,59 @@ for (const action of [
 		);
 	});
 }
+
+for (const origin of ["rejected", "discarded"]) {
+	test(`a cleanup check distinguishes a missed request from a lost reply after ${origin} transfer`, async ({
+		context,
+		page,
+	}) => {
+		const requests: string[] = [];
+		page.on("request", (r) => {
+			if (/^https?:/.test(r.url())) requests.push(r.url());
+		});
+		await context.setOffline(true);
+		await page.setViewportSize({ width: 320, height: 700 });
+		await page.goto(exercise);
+		await page.addStyleTag({ content: "html {font-size:200% !important}" });
+		const click = (id: string) => page.locator(`#${id}`).click();
+		if (origin === "rejected") {
+			await page.locator('input[value="9"]').check();
+			await click("finish");
+		} else {
+			await click("expire");
+			await click("discard");
+			await click("confirm");
+		}
+		const state = page.locator("#cleanup-state");
+		const check = page.locator("#cleanup-check");
+		const remove = page.locator("#remove");
+		await click("cleanup-missed");
+		const unknown = (await state.textContent()) ?? "";
+		await expect(state).toContainText("削除結果を確認できません");
+		await expect(check).toBeFocused();
+		await expect(remove).toBeDisabled();
+		await check.press("Enter");
+		await expect(remove).toBeFocused();
+		await expect(state).toContainText("再試行が必要");
+		await click("cleanup-lost");
+		await expect(state).toHaveText(unknown);
+		await click("switch-user");
+		await expect(page.locator("#cleanup")).toBeHidden();
+		await check.evaluate((el) => (el as HTMLButtonElement).click());
+		await click("return");
+		await expect(state).toHaveText(unknown);
+		await check.press("Enter");
+		await expect(state).toHaveText("受信データを削除しました。");
+		await expect(page.locator("#finish")).toBeFocused();
+		await expect(check).toBeHidden();
+		await expect(remove).toBeDisabled();
+		await expect(page.locator("#uncertain")).toBeHidden();
+		await click("finish");
+		await expect(page.locator("#count")).toHaveText("0");
+		await expect(page.getByRole("status")).not.toContainText("検査待ち");
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(320);
+		expect(requests).toEqual([]);
+	});
+}

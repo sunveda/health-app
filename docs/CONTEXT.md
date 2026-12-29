@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#211](https://github.com/sunveda/health-app/pull/211), the [S8 offline transfer exercise](clinical-baseline.md#check-cleanup-without-repeating-removal) distinguishes missed cleanup from a lost success reply through a read-only check. No device files, credentials or services.
+
 - After [#210](https://github.com/sunveda/health-app/pull/210), the [mobile CI checker](development.md#check-a-hosted-ios-run) traces reused simulator results to their original job with `--counts --history`. Ambiguous evidence withholds counts. The native workflows are unchanged.
 
 - After [#209](https://github.com/sunveda/health-app/pull/209), the [S7 offline exercise](wellness-baseline.md) lets reviewers revoke one pending Android read and restore access before delivery. The obsolete result stays hidden. No device access.

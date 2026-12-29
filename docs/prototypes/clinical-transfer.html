@@ -57,6 +57,11 @@
     <p id="cleanup-state" aria-live="polite"></p>
     <button id="interrupt">削除を中断する</button>
     <button id="remove">削除を完了する</button>
+    <div id="uncertain">
+      <button id="cleanup-missed">削除の依頼が届かない状態を試す</button>
+      <button id="cleanup-lost">削除後に応答を失う状態を試す</button>
+    </div>
+    <button id="cleanup-check" hidden>再送せずに削除結果を確認する</button>
   </section>
 </main>
 <script>
@@ -75,17 +80,44 @@
   const interrupt = document.getElementById('interrupt');
   const remove = document.getElementById('remove');
   // The reviewer may finish cleanup after the original upload permission expires.
-  interrupt.onclick = () => {
+  const uncertain = document.getElementById('uncertain');
+  const checkCleanup = document.getElementById('cleanup-check');
+  let removed = false;
+  function retryCleanup() {
     interrupt.disabled = true;
+    remove.disabled = false;
     state.textContent = '削除は完了していません。再試行が必要です。';
     remove.textContent = '削除を再試行する';
     remove.focus();
   };
-  remove.onclick = () => {
-    interrupt.disabled = true;
-    remove.disabled = true;
+  interrupt.onclick = retryCleanup;
+  function showRemoved() {
+    interrupt.disabled = remove.disabled = true;
+    uncertain.hidden = true;
     state.textContent = '受信データを削除しました。';
     finish.focus();
+  }
+  remove.onclick = () => {
+    removed = true;
+    showRemoved();
+  };
+  function missingCleanupReply(processed) {
+    removed = processed;
+    interrupt.disabled = remove.disabled = true;
+    uncertain.hidden = true;
+    state.textContent = '削除結果を確認できません。再送せずに結果を確認してください。';
+    checkCleanup.hidden = false;
+    checkCleanup.focus();
+  }
+  document.getElementById('cleanup-missed').onclick = () => missingCleanupReply(false);
+  document.getElementById('cleanup-lost').onclick = () => missingCleanupReply(true);
+  checkCleanup.onclick = () => {
+    checkCleanup.hidden = true;
+    if (removed) showRemoved();
+    else {
+      uncertain.hidden = false;
+      retryCleanup();
+    }
   };
   const discard = document.getElementById('discard');
   const choice = document.getElementById('choice');
