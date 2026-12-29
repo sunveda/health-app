@@ -215,6 +215,12 @@ Try **完了通知が相手に届かない状態を試す** before the first con
 
 Expire the permission and try confirming again. The old permission cannot create an entry or retrieve the receipt. Reload and expire the permission before the first confirmation to verify the count stays at zero. The count is visible to the exercise reviewer for inspection. The page uses no file, network request, credential or provider API.
 
+#### Delay a transfer status reply
+
+In the [offline exercise](prototypes/clinical-transfer.html), choose **完了記録の応答を保留する** before confirming the transfer. The simulated read finds no receipt yet. Confirm the transfer and then choose **保留した応答を受け取る**. The earlier empty result must leave the newer confirmation and quarantine count intact. Try again with a size mismatch. Neither the rejection nor cleanup changes.
+
+A lookup never finalizes a transfer. After a lost confirmation reply, hold a lookup and deliver it without another action to inspect the existing receipt. A newer lookup, another completion attempt or a change of size makes the held result stale. Expiring the grant or leaving the session discards the pending result. Returning as the owner cannot recover it with the old grant. This exercise uses local buttons to control the order of delivery. It creates no files or network requests.
+
 #### Switch sessions during a transfer
 
 The proposed offline rule binds a transfer permission to the session that started it. Try **サインアウト** or **別の利用者に切り替える** before confirming, then retry the old permission. Repeat after a lost reply. The exercise hides the document details, reviewer counts and cleanup controls while away. Each old request gives the same generic refusal.

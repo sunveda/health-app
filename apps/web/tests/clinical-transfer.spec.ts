@@ -368,3 +368,86 @@ for (const size of ["8", "7"]) {
 		expect(requests).toEqual([]);
 	});
 }
+
+for (const size of ["8", "7"]) {
+	test(`a delayed empty record cannot overwrite a newer completion for size ${size}`, async ({
+		page,
+		context,
+	}) => {
+		await context.setOffline(true);
+		const traffic: string[] = [];
+		page.on("request", (r) => {
+			if (/^https?:/.test(r.url())) traffic.push(r.url());
+		});
+		await page.setViewportSize({ width: 320, height: 760 });
+		await page.goto(exercise);
+		const click = (id: string) => page.locator(`#${id}`).click();
+		const status = page.getByRole("status");
+		await page.locator(`input[value="${size}"]`).check();
+		await click("hold");
+		await expect(page.locator("#deliver")).toBeFocused();
+		await click("finish");
+		const message = (await status.textContent()) ?? "";
+		expect(message).toContain(size === "8" ? "検査待ち" : "受け付けられません");
+		if (size === "7") await click("interrupt");
+		await click("deliver");
+		await expect(status).toHaveText(message);
+		await expect(page.locator("#delay-note")).toContainText("古い応答を破棄");
+		await expect(page.locator("#hold")).toBeFocused();
+		await click("lost");
+		await click("hold");
+		await click("deliver");
+		await expect(status).toHaveText(message);
+		await expect(page.locator("#count")).toHaveText(size === "8" ? "1" : "0");
+		if (size === "7")
+			await expect(page.locator("#cleanup-state")).toContainText(
+				"再試行が必要",
+			);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(320);
+		expect(traffic).toEqual([]);
+	});
+}
+for (const action of [
+	"expire",
+	"switch-user",
+	"leave",
+	"pagehide",
+	"lookup",
+	"missed",
+	"size",
+]) {
+	test(`pending completion lookup is invalidated by ${action}`, async ({
+		page,
+		context,
+	}) => {
+		await context.setOffline(true);
+		await page.goto(exercise);
+		const click = (id: string) => page.locator(`#${id}`).click();
+		if (action !== "size") await click("lost");
+		await click("hold");
+		if (action === "pagehide")
+			await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+		else if (action === "size") await page.locator('input[value="7"]').check();
+		else await click(action);
+		if (["lookup", "missed", "size"].includes(action)) {
+			const current = (await page.getByRole("status").textContent()) ?? "";
+			await click("deliver");
+			await expect(page.locator("#delay-note")).toContainText("古い応答を破棄");
+			await expect(page.getByRole("status")).toHaveText(current);
+		} else {
+			if (action !== "expire") await click("return");
+			await expect(page.locator("#deliver")).toBeHidden();
+			await expect(page.locator("#hold")).toBeDisabled();
+			await page
+				.locator("#deliver")
+				.evaluate((el) => (el as HTMLButtonElement).click());
+			await expect(page.locator("#delay-note")).toBeEmpty();
+			await expect(page.getByRole("status")).not.toContainText("検査待ち");
+		}
+		await expect(page.locator("#count")).toHaveText(
+			action === "size" ? "0" : "1",
+		);
+	});
+}
