@@ -151,6 +151,55 @@ class RunStatusTests(unittest.TestCase):
         return b"".join(b"2026-12-28T04:42:44.000Z " + line + b"\r\n" for line in lines)
 
     @patch("ios_run_status.subprocess.run")
+    def test_android_counts_are_opt_in_and_require_exact_verifier_output(self, run):
+        jobs = [self.job, self.timed(self.mobile())]
+        self.both(jobs)
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["42", "--android-counts"])
+        run.assert_not_called()
+        line = b"Android debug tests passed 34 cases, including all 30 required cases."
+        run.return_value.stdout = self.log(b"private", line)
+        self.assertIn("34 passed, including all 30 required", self.both(jobs, "--android-counts"))
+        self.assertTrue(run.call_args.args[0][-1].endswith("/57/logs"))
+        for log in [self.log(b"private"), self.log(line, line), self.log(line + b" private"),
+                    self.log(line.replace(b"34", b"29")), self.log(line.replace(b"30", b"0")),
+                    b"private " + line]:
+            run.return_value.stdout = log
+            self.assertIn("Cannot verify Android counts", self.both(jobs, "--android-counts", code=2))
+        run.side_effect = subprocess.TimeoutExpired("private", 30)
+        self.both([dict(self.job, conclusion="failure"), jobs[1]], "--android-counts", code=1)
+
+    @patch("ios_run_status.android_counts", return_value="30 verified")
+    def test_carried_android_counts_require_one_matching_original_execution(self, counts):
+        original = dict(self.timed(self.mobile()), run_attempt=1, id=51,
+                        started_at="2026-01-01T00:00:01Z")
+        retry = dict(original, run_attempt=2, id=57, created_at="2026-01-01T00:01:00Z")
+        jobs = [self.timed(self.job), retry]
+        old = [dict(self.job, id=50, run_attempt=1), original]
+        flag = "--android-counts"
+        self.both(jobs, flag, code=2)
+        self.both(jobs + old, flag, "--history", "--require-fresh", code=2)
+        different = original["steps"].copy()
+        different[0] = dict(different[0], started_at="2026-01-01T00:00:02Z")
+        for candidates in [[], [dict(original, steps=different)], [dict(original, conclusion="failure")],
+                           [dict(original, started_at=None)], [original, dict(original, id=58)]]:
+            self.both(jobs + old[:1] + candidates, flag, "--history", code=2)
+        counts.assert_not_called()
+        text = self.both(jobs + old, flag, "--history")
+        self.assertIn("Original Android attempt 1", text)
+        self.assertIn("/job/51", text)
+        self.assertIn("30 verified", text)
+        counts.assert_called_once_with(51)
+
+    @patch("ios_run_status.android_counts")
+    def test_no_android_log_reads_until_verified(self, counts):
+        for job, code in [(dict(self.mobile(), conclusion="failure"), 1),
+                          (dict(self.mobile(), status="queued", conclusion=None), 3),
+                          (dict(self.mobile(), steps=[]), 2), (self.mobile(), 2)]:
+            self.both([self.job, job], "--android-counts", code=code)
+        counts.assert_not_called()
+
+    @patch("ios_run_status.subprocess.run")
     def test_counts_only_reads_the_newest_verified_attempt(self, run):
         old = dict(self.job, id=45, run_attempt=1)
         log = self.log(b"private-host\x1b[31m", b"iOS simulator tests: 32 passed, 0 failed, 0 skipped.",
