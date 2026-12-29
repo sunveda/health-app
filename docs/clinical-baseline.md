@@ -239,6 +239,12 @@ In the offline exercise choose the short or long transfer before confirming. The
 
 Choose **削除を中断する** and let the permission expire. Retry confirmation and verify the document stays unavailable. Use **削除を再試行する** to finish cleanup independently of that expired permission. The reviewer can observe the cleanup state separately. Completing cleanup cannot turn the rejection into a successful transfer. Reload to start a different example.
 
+#### Check cleanup without repeating removal
+
+In the offline transfer exercise, trigger a size mismatch or confirm discard of an unfinished transfer. In the reviewer section, choose **削除の依頼が届かない状態を試す**. The page cannot yet confirm the result. Choose **再送せずに削除結果を確認する**. The fictional receiver still has the sample, so an explicit retry is available. Choose **削除後に応答を失う状態を試す** and check again. The same uncertain message now resolves to removal with no further retry.
+
+Repeat with a session switch before checking. The other user cannot see or operate the reviewer section. Returning as the owner permits inspection without renewing the old transfer grant. A lookup never removes data or creates a quarantine entry. This local exercise models no provider API.
+
 #### Discard an unfinished transfer
 
 In the [offline transfer exercise](prototypes/clinical-transfer.html), expire the fictional permission before confirming the transfer. Alternatively, leave the session and return as the owner. Choose **未完了の送信データを削除する**. Cancel once and verify that nothing has been removed. Repeat and choose **削除を確定する**. The previous permission must stay unusable. Interrupt cleanup, switch accounts, then return as the owner and retry cleanup. The document count stays at zero. A finished cleanup cannot restore permission.
