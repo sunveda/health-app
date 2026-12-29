@@ -39,6 +39,9 @@
   <button id="missed">完了通知が相手に届かない状態を試す</button>
   <button id="lost">完了通知の応答が届かない状態を試す</button>
   <button id="lookup">再送せずに完了記録を見る</button>
+  <button id="hold">完了記録の応答を保留する</button>
+  <button id="deliver" hidden>保留した応答を受け取る</button>
+  <p id="delay-note" aria-live="polite"></p>
   <button id="finish">送信完了を確認する</button>
   <button id="expire">送信許可の期限を過ぎる</button>
   <button id="discard" hidden>未完了の送信データを削除する</button>
@@ -116,7 +119,24 @@
   };
   const result = document.querySelector('[role="status"]');
   const finish = document.getElementById('finish');
+  const hold = document.getElementById('hold');
+  const deliver = document.getElementById('deliver');
+  const delayNote = document.getElementById('delay-note');
+  let pending = null;
+  let revision = 0;
+  function supersedeLookup() {
+    revision++;
+    delayNote.textContent = '';
+  }
+  function retireLookup() {
+    supersedeLookup();
+    pending = null;
+    deliver.hidden = true;
+    hold.disabled = true;
+  }
+  sizes.onchange = supersedeLookup;
   function changeSession(label, away) {
+    retireLookup();
     authorized = false;
     sessionChanged = true;
     sizes.disabled = true;
@@ -168,17 +188,45 @@
     return true;
   }
   const lookup = document.getElementById('lookup');
+  function lookupMessage() {
+    return receipt ?? 'この送信の完了記録はありません。';
+  }
+  hold.onclick = () => {
+    if (pending || !checkPermission()) return;
+    pending = { revision, message: lookupMessage() };
+    hold.disabled = true;
+    deliver.hidden = false;
+    delayNote.textContent = '確認時点の応答を保留しています。';
+    deliver.focus();
+  };
+  deliver.onclick = () => {
+    if (!pending || !checkPermission()) return;
+    const reply = pending;
+    pending = null;
+    deliver.hidden = true;
+    hold.disabled = false;
+    if (reply.revision === revision) {
+      result.textContent = reply.message;
+      delayNote.textContent = '保留した応答を表示しました。';
+    } else {
+      delayNote.textContent = '別の操作があったため、古い応答を破棄しました。';
+    }
+    hold.focus();
+  };
   lookup.onclick = () => {
-    if (checkPermission()) result.textContent = receipt ?? 'この送信の完了記録はありません。';
+    supersedeLookup();
+    if (checkPermission()) result.textContent = lookupMessage();
   };
   function noReply() {
     result.textContent = '応答が届きませんでした。再送する前に完了記録を確認できます。';
     lookup.focus();
   }
   document.getElementById('missed').onclick = () => {
+    supersedeLookup();
     if (checkPermission()) noReply();
   };
   function finalize(dropReply) {
+    supersedeLookup();
     if (!checkPermission()) return;
     if (receipt === null) {
       sizes.disabled = true;
@@ -197,6 +245,7 @@
   document.getElementById('lost').onclick = () => finalize(true);
   finish.onclick = () => finalize(false);
   document.getElementById('expire').onclick = event => {
+    retireLookup();
     authorized = false;
     sizes.disabled = true;
     event.currentTarget.disabled = true;

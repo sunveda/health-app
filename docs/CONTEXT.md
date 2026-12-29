@@ -33,6 +33,10 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
+## Current status (2026-12-30)
+
+- After [#206](https://github.com/sunveda/health-app/pull/206), the [S8 offline exercise](clinical-baseline.md#delay-a-transfer-status-reply) lets reviewers deliver a late completion lookup. A newer action, expiry or session change prevents it from revealing a receipt. Fictional data only.
+
 ## Current status (2026-12-28)
 
 - After [#205](https://github.com/sunveda/health-app/pull/205), the [mobile CI summary](development.md#check-a-hosted-ios-run) shows which checks are still running when the other platform has failed or cannot be verified. The failure still takes priority.
