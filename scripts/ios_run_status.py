@@ -118,18 +118,27 @@ def duration(start, end):
     return f"{minutes}m {seconds:02d}s"
 
 
-def job_timing(job, now):
+def job_span(job, now):
     """Measure from creation. A queued job can already have a started_at timestamp."""
     complete = job["status"] == "completed"
     if not complete and (job.get("completed_at") is not None or job.get("conclusion") is not None):
-        return ""
+        return None
     try:
         start = timestamp(job.get("created_at"))
         end = timestamp(job.get("completed_at")) if complete else now
     except ValueError:
-        return ""
+        return None
     if end < start or end > now:
+        return None
+    return start, end
+
+
+def job_timing(job, now):
+    span = job_span(job, now)
+    if not span:
         return ""
+    start, end = span
+    complete = job["status"] == "completed"
     label = "creation to completion" if complete else "since job creation"
     total = f"  {label} · {duration(start, end)}\n"
     if job["status"] in WAITING:
@@ -184,6 +193,23 @@ def gate_timings(steps, now, running):
 def active_step(steps, gates=GATES):
     return next((gates.get(step["name"], "setup or cleanup") for step in steps
                  if step["status"] == "in_progress"), "between steps")
+
+
+def runner_label(job):
+    return {
+        ("macos-15",): "macos-15",
+        ("macos-15-intel",): "macos-15-intel",
+    }.get(tuple(job["labels"]), "unrecognized runner label")
+
+
+def pending_reference(number, latest, attempt, timing_at):
+    reference = f"#{number}"
+    if (timing_at is None or latest is None or latest["run_attempt"] != attempt
+            or latest["status"] not in WAITING):
+        return reference
+    span = job_span(latest, timing_at)
+    age = f", age {duration(*span)}" if span else ""
+    return f"{reference} (attempt {attempt}, {runner_label(latest)}{age})"
 
 
 def pending_stage(jobs, attempt):
@@ -309,10 +335,7 @@ def summarize(data, run_id, head=None, *, timing_at=None, require_fresh=False):
         return prerequisite(jobs, run_id, head)
     job, = ios
     sha, job_id, attempt = identity(job, run_id, head)
-    runner = {
-        ("macos-15",): "macos-15",
-        ("macos-15-intel",): "macos-15-intel",
-    }.get(tuple(job["labels"]), "unrecognized runner label")
+    runner = runner_label(job)
     prefix = (f"https://github.com/sunveda/health-app/actions/runs/{run_id}/job/{job_id}\n"
               f"Head {sha} · iOS attempt {attempt} · {runner}\n")
     status = job["status"]
@@ -467,7 +490,7 @@ def main(argv=None):
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
-                        help="Show iOS job age or lifetime and available stage durations")
+                        help="Show iOS job and stage timings and include queued attempts in the PR summary")
     parser.add_argument("--runner-note", action="store_true",
                         help="Check the newest iOS cancellation without steps for a runner assignment failure")
     parser.add_argument("--counts", action="store_true",
@@ -590,7 +613,8 @@ def check_run(args, *, pending=None, output=None, errors=None):
             stage = pending_stage(jobs["jobs"], attempt) if ios_code == 3 else "waiting for Android"
             if android_code == ios_code == 3:
                 stage += " and Android"
-            pending.setdefault(stage, []).append(f"#{args.pr}")
+            reference = pending_reference(args.pr, latest, attempt, timing_at)
+            pending.setdefault(stage, []).append(reference)
         print(f"Health App PR #{args.pr}", file=output)
     print(message, file=output)
     return code

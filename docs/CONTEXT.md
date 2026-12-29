@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#213](https://github.com/sunveda/health-app/pull/213), [S15 queue checks](development.md#check-a-hosted-ios-run) show the current attempt, requested macOS label and verified job age together for each waiting PR with `--timings`.
+
 - After [#212](https://github.com/sunveda/health-app/pull/212), the [S7 offline exercise](wellness-baseline.md#try-the-japanese-purpose-explanations) rehearses a timed-out read and an explicit retry without changing access.
 
 - After [#211](https://github.com/sunveda/health-app/pull/211), the [S8 offline transfer exercise](clinical-baseline.md#check-cleanup-without-repeating-removal) distinguishes missed cleanup from a lost success reply through a read-only check. No device files, credentials or services.
