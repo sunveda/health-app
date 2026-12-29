@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#210](https://github.com/sunveda/health-app/pull/210), the [mobile CI checker](development.md#check-a-hosted-ios-run) traces reused simulator results to their original job with `--counts --history`. Ambiguous evidence withholds counts. The native workflows are unchanged.
+
 - After [#209](https://github.com/sunveda/health-app/pull/209), the [S7 offline exercise](wellness-baseline.md) lets reviewers revoke one pending Android read and restore access before delivery. The obsolete result stays hidden. No device access.
 
 - After [#208](https://github.com/sunveda/health-app/pull/208), the [S9 offline storyboard](expense-preview.md#compare-a-retry-with-the-previous-attempt) distinguishes a changed year, lines or desk during a reviewed retry. No real destination or native integration.

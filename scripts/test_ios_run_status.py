@@ -199,12 +199,36 @@ class RunStatusTests(unittest.TestCase):
             self.both([self.job, job], "--android-counts", code=code)
         counts.assert_not_called()
 
+    @patch("ios_run_status.test_counts", return_value="32 verified")
+    def test_carried_ios_requires_exactly_one_original_with_identical_stage_times(self, counts):
+        original = dict(self.timed(self.job), id=50, run_attempt=1, started_at="2026-01-01T00:00:01Z")
+        retry = dict(original, id=56, run_attempt=2, created_at="2026-01-01T00:01:00Z")
+        jobs = [retry, self.mobile()]
+        self.both(jobs, "--counts", code=2)
+        self.both(jobs + [original], "--history", "--require-fresh", "--counts", code=2)
+        changed = original["steps"].copy()
+        changed[0] = dict(changed[0], started_at="2026-01-01T00:00:02Z")
+        for prior in (dict(original, steps=changed), dict(original, conclusion="failure"),
+                      dict(original, created_at=None), dict(original, started_at=None)):
+            self.both(jobs + [prior], "--history", "--counts", code=2)
+        for invalid in (None, "invalid", "2026-01-01T00:00:11Z"):
+            self.both([dict(retry, started_at=invalid), self.mobile(), dict(original, started_at=invalid)],
+                      "--history", "--counts", code=2)
+        third = dict(retry, run_attempt=3, id=58)
+        ambiguous = [original, dict(original, run_attempt=2, id=55), third, dict(self.mobile(), run_attempt=3)]
+        self.both(ambiguous, "--history", "--counts", code=2)
+        counts.assert_not_called()
+        text = self.both(jobs + [original], "--history", "--counts")
+        self.assertIn("Original iOS attempt 1 · https://github.com/sunveda/health-app/actions/runs/42/job/50", text)
+        self.assertIn("32 verified", text)
+        counts.assert_called_once_with(50)
+
     @patch("ios_run_status.subprocess.run")
     def test_counts_only_reads_the_newest_verified_attempt(self, run):
         old = dict(self.job, id=45, run_attempt=1)
         log = self.log(b"private-host\x1b[31m", b"iOS simulator tests: 32 passed, 0 failed, 0 skipped.",
                        b"HealthAppTests: 18 passed.", b"HealthAppUITests: 14 passed.")
-        run.side_effect = [subprocess.CompletedProcess([], 0, json.dumps(dict(total_count=2, jobs=[self.job, old]))),
+        run.side_effect = [subprocess.CompletedProcess([], 0, json.dumps(dict(total_count=2, jobs=[self.timed(self.job), old]))),
                            subprocess.CompletedProcess([], 0, log)]
         out = io.StringIO()
         with redirect_stdout(out):
@@ -232,7 +256,7 @@ class RunStatusTests(unittest.TestCase):
     @patch("ios_run_status.subprocess.run")
     @patch("ios_run_status.read_jobs")
     def test_missing_or_contradictory_counts_are_unverifiable_without_disclosing_log_text(self, read, run):
-        read.return_value = self.data
+        read.return_value = dict(total_count=1, jobs=[self.timed(self.job)])
         summary = b"iOS simulator tests: 3 passed, 0 failed, 0 skipped."
         unit, ui = b"HealthAppTests: 2 passed.", b"HealthAppUITests: 1 passed."
         for lines in [(summary, unit), (summary, unit, ui, ui), (summary, ui, unit),
@@ -615,7 +639,7 @@ class RunStatusTests(unittest.TestCase):
     @patch("ios_run_status.read_jobs")
     @patch("ios_run_status.read_metadata")
     def test_pr_new_attempt_or_head_never_prints_a_stale_success(self, read, jobs, counts):
-        jobs.return_value = self.data
+        jobs.return_value = dict(total_count=1, jobs=[self.timed(self.job)])
         counts.return_value = "private counts"
         for end in [[{"number": 17, "head": {"sha": "b"*40}}],
                     self.pr_metadata(run_attempt=3), self.pr_metadata(id=43)]:
@@ -649,7 +673,7 @@ class RunStatusTests(unittest.TestCase):
         resolve.side_effect = [first, first, second, second]
         queued = dict(self.job, id=57, run_id=43, head_sha="b"*40, run_attempt=1,
                       status="queued", conclusion=None, steps=[])
-        jobs.side_effect = [self.data, dict(total_count=1, jobs=[queued])]
+        jobs.side_effect = [dict(total_count=1, jobs=[self.timed(self.job)]), dict(total_count=1, jobs=[queued])]
         counts.return_value = "Verified test totals"
         with redirect_stdout(io.StringIO()) as out:
             self.assertEqual(main(["--pr", "17", "--pr", "18", "--counts"]), 3)
