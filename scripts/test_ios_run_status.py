@@ -420,6 +420,51 @@ class RunStatusTests(unittest.TestCase):
         self.assertIn("no recorded steps", text)
         self.assertNotIn("capacity", text)
 
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_timed_queue_summary_uses_only_latest_verified_waits(self, resolve, read):
+        def current(number, head):
+            return number + 100, "a"*40, 2
+        resolve.side_effect = current
+        def jobs(run_id, *, history):
+            self.assertTrue(history)
+            old = dict(self.job, run_id=run_id, run_attempt=1, id=40, labels=["macos-15"],
+                       conclusion="cancelled", steps=[], created_at="2026-12-27T23:00:00Z")
+            queued = dict(self.job, run_id=run_id, status="queued", conclusion=None, steps=[],
+                          created_at="2026-12-28T00:00:01Z", started_at="2026-12-28T00:02:00Z")
+            if run_id == 118:
+                queued.update(labels=["private-label"], created_at="2099-01-01T00:00:00Z")
+            if run_id == 119:
+                queued.update(status="in_progress", steps=[dict(name="Set up job", status="in_progress")])
+            return dict(total_count=2, jobs=[queued, old])
+        read.side_effect = jobs
+        with patch("ios_run_status.datetime", wraps=datetime) as clock, redirect_stdout(io.StringIO()) as out:
+            clock.now.return_value = datetime(2026, 12, 28, 0, 2, 9, tzinfo=timezone.utc)
+            self.assertEqual(main(["--pr","17","--pr","18","--pr","19","--history","--timings"]),3)
+        report = out.getvalue()
+        summary = report.split("Health App iOS summary")[1]
+        self.assertIn("waiting for iOS to start · #17 (attempt 2, macos-15-intel, age 2m 08s), "
+                      "#18 (attempt 2, unrecognized runner label)", summary)
+        self.assertIn("setup or cleanup · #19", summary)
+        self.assertNotIn("#19 (", summary)
+        self.assertNotIn("attempt 1", summary)
+        self.assertNotIn("private-label", report)
+        self.assertEqual(read.call_count, 3)
+        self.assertEqual(resolve.call_count, 6)
+
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_changed_attempt_discards_the_timed_queue_detail(self, resolve, read):
+        first = (42, "a"*40, 2)
+        resolve.side_effect = [first, (42,"a"*40,3), first, first]
+        waiting = dict(self.job, status="waiting", conclusion=None, steps=[], labels=["macos-15"])
+        read.return_value = dict(total_count=1, jobs=[waiting])
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["--pr","17","--pr","18","--timings"]),2)
+        self.assertIn("Unverified · #17", out.getvalue())
+        self.assertNotIn("#17 (", out.getvalue())
+        self.assertIn("#18 (attempt 2, macos-15)", out.getvalue())
+
     def test_waiting_uses_creation_even_when_started_is_populated(self):
         now = datetime(2026, 12, 28, 0, 2, 9, tzinfo=timezone.utc)
         for status in ("queued", "waiting", "pending", "requested", "in_progress"):
