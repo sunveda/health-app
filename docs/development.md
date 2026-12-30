@@ -243,6 +243,16 @@ To recheck one required regression on a fresh simulator run, use the exact case 
 python3 scripts/ios_run_status.py --pr 247 --require-case 'WellnessSampleTests/testChangingDayRequiresANewReadAndDistinguishesZero()'
 ~~~
 
+Repeat the flag to check multiple distinct cases in one read per iOS job. For example, check both the expense preview and the day change in the same run.
+
+~~~sh
+python3 scripts/ios_run_status.py --pr 249 \
+  --require-case 'ExpenseWalkthroughTests/testReadySampleCanCancelOpenAndDismissPreview()' \
+  --require-case 'WellnessSampleTests/testChangingDayRequiresANewReadAndDistinguishesZero()'
+~~~
+
+Unknown, repeated or ambiguous identifiers stop the check before lookup. The checker prints the requested passes in argument order only after verifying the entire suite.
+
 This implies `--counts` and requires a fresh iOS result. A successful result must match the current checked-in unit and UI case lists, bundle totals, simulator configuration and inventory step timestamps. An older suite, missing case, carried iOS result or ambiguous log returns 2, unless another platform failed. Pending jobs remain pending. The checker only prints a pass for a checked-in case. Use ordinary `--counts` for historical suites with a different case list.
 
 When both simulator execution and inventory fail, `--counts` also checks the latest attempt for a complete failure summary. It reports only required case identifiers from the local verification script. It requires a fresh execution, ordered gates, a verified simulator, no skips and a full match between individual results and bundle totals. A changed inventory, a missing log or conflicting evidence leaves case details unverified. A failed job still exits with status 1. No log lines or assertion messages are printed.

@@ -44,6 +44,31 @@ class RunStatusTests(unittest.TestCase):
             log.reset_mock()
 
     @patch("ios_run_status.job_log")
+    def test_multiple_regressions_share_one_verified_inventory_in_requested_order(self, log):
+        from ios_run_status import required_simulator_cases
+        cases = required_simulator_cases()
+        names = [cases[i][1].decode() for i in (-1, 0, 1)]
+        args = [arg for name in names for arg in ("--require-case", name)]
+        log.return_value = self.passed_log()
+        out = self.both([self.timed(self.job), self.mobile()], *args)
+        self.assertEqual([line for line in out.splitlines() if line.startswith("Required simulator case passed")],
+                         ["Required simulator case passed · " + name for name in names])
+        log.assert_called_once_with(56)
+        log.return_value = log.return_value.replace(names[-1].encode(), b"unverified")
+        out = self.both([self.timed(self.job), self.mobile()], *args, code=2)
+        self.assertNotIn("Required simulator case passed", out)
+        self.assertNotIn("unverified", out)
+
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.required_simulator_cases")
+    def test_ambiguous_case_across_bundles_never_triggers_a_lookup(self, required, read):
+        required.return_value = [(b"HealthAppTests", b"Shared/testExample()"),
+                                 (b"HealthAppUITests", b"Shared/testExample()")]
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["42", "--require-case", "Shared/testExample()"])
+        read.assert_not_called()
+
+    @patch("ios_run_status.job_log")
     def test_require_case_rejects_incomplete_or_mixed_suites_even_with_passing_totals(self, log):
         from ios_run_status import required_simulator_cases
         good = self.passed_log()
@@ -75,7 +100,7 @@ class RunStatusTests(unittest.TestCase):
     def test_require_case_rejects_unrecognized_and_repeated_cases_before_lookup(self, read):
         from ios_run_status import required_simulator_cases
         flag = ["--require-case", required_simulator_cases()[0][1].decode()]
-        for args in (["--require-case", "private"], flag + flag):
+        for args in (["--require-case", "private"], flag + flag, flag + ["--require-case", "private"]):
             err = io.StringIO()
             with redirect_stderr(err), self.assertRaises(SystemExit):
                 main(["42", *args])
