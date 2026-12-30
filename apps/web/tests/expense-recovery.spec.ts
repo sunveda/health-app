@@ -127,10 +127,10 @@ test("the full scenario labels wrap at double text size and arrow keys reset a p
 	});
 	const scenarios = page.getByRole("group", { name: "通信のシナリオ" });
 	const options = scenarios.getByRole("radio");
-	await expect(options).toHaveCount(5);
+	await expect(options).toHaveCount(6);
 	await expect(options.first()).toBeChecked();
 	const labels = scenarios.locator("label span");
-	await expect(labels).toHaveCount(5);
+	await expect(labels).toHaveCount(6);
 	for (const label of await labels.all()) {
 		const fits = await label.evaluate(
 			(el) =>
@@ -513,7 +513,7 @@ test("reset, a different scenario and reload forget the retry comparison", async
 	}
 });
 
-for (const scenario of ["wrong-year", "wrong-desk"]) {
+for (const scenario of ["wrong-year", "wrong-desk", "wrong-version"]) {
 	test(`a mismatched receipt stays unresolved through pause and a fresh lookup for ${scenario}`, async ({
 		page,
 	}) => {
@@ -562,3 +562,86 @@ for (const scenario of ["wrong-year", "wrong-desk"]) {
 		).toBe(320);
 	});
 }
+
+test("revising equal totals invalidates confirmation and shows what changed before retry", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 780 });
+	await page.locator('input[value="rejected"]').check();
+	await send(page);
+	await button(page, "明細に戻る").click();
+	const corrected = page.getByRole("radio", { name: "訂正後の明細" });
+	const original = page.getByRole("radio", { name: "元の明細" });
+	await button(page, "内容を確認しました").click();
+	const oldSend = await button(page, "送信を試す").elementHandle();
+	await corrected.check();
+	await oldSend?.evaluate((el) => el.dispatchEvent(new Event("click")));
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await expect(page.locator("#consultation dd")).toHaveText([
+		"16,000円",
+		"4,000円",
+	]);
+	await expect(page.locator("#total dd")).toHaveText("12,000円");
+	await expect(panel(page)).toHaveAccessibleDescription(
+		/訂正後の明細.*前回は.*元の明細.*変更点は明細の版です/,
+	);
+	await button(page, "内容を確認しました").click();
+	await original.check();
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await expect(page.locator("#consultation dd")).toHaveText([
+		"15,000円",
+		"3,000円",
+	]);
+	await expect(page.locator("#counts")).toHaveText("送信操作 1回　照会 0回");
+	await corrected.check();
+	await send(page);
+	await expect(page.locator("#events li").last()).toContainText(
+		"訂正後の明細受付済みです",
+	);
+	await expect(page.locator("#counts")).toHaveText("送信操作 2回　照会 0回");
+	await button(page, "見本をリセット").click();
+	await expect(original).toBeChecked();
+	await expect(page.locator("#correction")).toBeHidden();
+	await expect(page.locator("#consultation dd")).toHaveText([
+		"15,000円",
+		"3,000円",
+	]);
+});
+
+test("same desk and year cannot resolve a corrected bill using its original receipt", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 780 });
+	await page.locator('input[value="wrong-version"]').check();
+	await page.locator('input[value="2025"]').check();
+	await page.locator('input[value="corrected"]').check();
+	await expect(page.locator("#prescription dd")).toHaveText([
+		"5,500円",
+		"1,500円",
+		"4,000円",
+		"9,000円",
+		"1,000円",
+		"8,000円",
+	]);
+	await send(page);
+	await button(page, "受付状況を照会").click();
+	await button(page, "もう一度照会").click();
+	await expect(panel(page)).toHaveAccessibleName("受付記録が一致しません");
+	await expect(page.locator("#events")).not.toContainText(/元の明細|DEMO-/);
+	await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+	await button(page, "見本を再開する").click();
+	await expect(page.locator('input[value="original"]')).toBeDisabled();
+	await expect(page.locator('input[value="corrected"]')).toBeChecked();
+	await expect(panel(page)).toHaveAccessibleDescription(
+		/2025年分.*訂正後の明細.*再送せず/,
+	);
+	await expect(panel(page).getByRole("button")).toHaveCount(1);
+	await button(page, "もう一度照会").click();
+	await expect(panel(page)).toHaveAccessibleDescription(
+		/訂正後の明細.*DEMO-001/,
+	);
+	await expect(page.locator("#counts")).toHaveText("送信操作 1回　照会 3回");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+});

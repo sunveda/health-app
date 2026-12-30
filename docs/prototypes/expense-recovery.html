@@ -56,6 +56,7 @@
     <label><input type="radio" name="scenario" value="rejected" autocomplete="off"><span>受付先から断られる</span></label>
     <label><input type="radio" name="scenario" value="wrong-year" autocomplete="off"><span>別の対象年の受付記録が返る</span></label>
     <label><input type="radio" name="scenario" value="wrong-desk" autocomplete="off"><span>別の送信先の受付記録が返る</span></label>
+    <label><input type="radio" name="scenario" value="wrong-version" autocomplete="off"><span>別の版の受付記録が返る</span></label>
   </fieldset>
   <fieldset id="year">
     <legend>対象年（見本）</legend>
@@ -64,18 +65,24 @@
   </fieldset>
   <article aria-labelledby="bill">
     <h2 id="bill"></h2>
+    <fieldset id="version">
+      <legend>明細の版（見本）</legend>
+      <label><input type="radio" name="version" value="original" autocomplete="off" checked><span>元の明細</span></label>
+      <label><input type="radio" name="version" value="corrected" autocomplete="off"><span>訂正後の明細</span></label>
+    </fieldset>
+    <p id="correction" hidden>最初の明細の支払額と補てん額をそれぞれ1,000円増やしました。集計対象額は変わりません。</p>
     <div id="consultation">
       <p>明細 SYNTH-LINE-001</p>
       <dl>
-        <div><dt>支払額</dt><dd>15,000円</dd></div>
-        <div><dt>補てん額</dt><dd>3,000円</dd></div>
+        <div><dt>支払額</dt><dd data-original="15,000" data-corrected="16,000">15,000円</dd></div>
+        <div><dt>補てん額</dt><dd data-original="3,000" data-corrected="4,000">3,000円</dd></div>
       </dl>
     </div>
     <div id="prescription" hidden>
       <p>明細 SYNTH-LINE-012</p>
       <dl>
-        <div><dt>支払額</dt><dd>4,500円</dd></div>
-        <div><dt>補てん額</dt><dd>500円</dd></div>
+        <div><dt>支払額</dt><dd data-original="4,500" data-corrected="5,500">4,500円</dd></div>
+        <div><dt>補てん額</dt><dd data-original="500" data-corrected="1,500">500円</dd></div>
         <div><dt>集計対象額</dt><dd>4,000円</dd></div>
       </dl>
       <p>明細 SYNTH-LINE-013</p>
@@ -91,7 +98,7 @@
       <label><input type="radio" name="desk" value="A" autocomplete="off" checked><span>テスト用の受付窓口 A</span></label>
       <label><input type="radio" name="desk" value="B" autocomplete="off"><span>テスト用の受付窓口 B</span></label>
     </fieldset>
-    <p>対象年や送信先を変更した場合は、もう一度明細を確認してください。</p>
+    <p>対象年、明細の版、送信先を変更した場合は、もう一度明細を確認してください。</p>
     <div>計算ルール　synthetic-expenses-v1</div>
   </article>
   <section tabindex="-1" aria-labelledby="heading" aria-describedby="message">
@@ -113,7 +120,24 @@
   const panel = document.querySelector('section');
   const destination = $('destination');
   const year = $('year');
-  let attempts, lookups, receipt, desk, taxYear, retry;
+  const version = $('version');
+  let attempts, lookups, receipt, desk, taxYear, retry, revision;
+  function selectVersion(value) {
+    revision = value;
+    version.querySelector('[value="' + revision + '"]').checked = true;
+    $('correction').hidden = revision !== 'corrected';
+    for (const amount of document.querySelectorAll('[data-original]')) {
+      amount.textContent = amount.dataset[revision] + '円';
+    }
+  }
+  version.onchange = () => {
+    if (document.hidden || $('exercise').hidden || version.disabled) {
+      selectVersion(revision);
+      return;
+    }
+    selectVersion(version.querySelector(':checked').value);
+    show('review', false);
+  };
   function selectYear(value) {
     taxYear = value;
     year.querySelector('[value="' + taxYear + '"]').checked = true;
@@ -152,26 +176,31 @@
     rejected: ['受け付けられませんでした', '受付先が今回の依頼を断りました。内容を確認してから再送できます。', ['明細に戻る', 'review']],
     done: ['受付済みです', '受付番号（見本） DEMO-001。再送は不要です。'],
   };
-  function lookup(reviewedYear, reviewedDesk) {
+  function lookup(reviewedYear, reviewedDesk, reviewedVersion) {
     if (lookups === 1) return 'offline';
     // Only the missing-request fixture confirms absence. A different receipt proves neither outcome.
     if (!receipt) return 'absent';
     const reply = { ...receipt };
     if (lookups === 2 && receipt.scenario === 'wrong-year') reply.year = receipt.year === '2024' ? '2025' : '2024';
     if (lookups === 2 && receipt.scenario === 'wrong-desk') reply.desk = receipt.desk === 'A' ? 'B' : 'A';
-    return reply.year === reviewedYear && reply.desk === reviewedDesk ? 'done' : 'mismatch';
+    if (lookups === 2 && receipt.scenario === 'wrong-version') {
+      reply.version = receipt.version === 'original' ? 'corrected' : 'original';
+    }
+    return reply.year === reviewedYear && reply.desk === reviewedDesk && reply.version === reviewedVersion
+      ? 'done' : 'mismatch';
   }
   function record(operation, number, reviewedDesk, state) {
     // Log only the visible outcome. A lost reply reveals nothing about the receipt.
     const entry = document.createElement('li');
     const action = document.createElement('strong');
-    action.textContent = taxYear + '年分　' + operation + ' ' + number + '回目　窓口 ' + reviewedDesk;
+    action.textContent = taxYear + '年分　' + operation + ' ' + number + '回目　窓口 ' + reviewedDesk +
+      (revision === 'corrected' ? '　訂正後の明細' : '');
     entry.append(action, screens[state][0]);
     $('events').append(entry);
     $('history').hidden = false;
     // A missing reply is not evidence that another send is allowed.
     retry = state === 'rejected' || state === 'absent'
-      ? { desk: reviewedDesk, year: taxYear, result: screens[state][0] } : null;
+      ? { desk: reviewedDesk, year: taxYear, version: revision, result: screens[state][0] } : null;
     show(state);
   }
   function show(state, focus = true) {
@@ -180,16 +209,20 @@
     $('heading').textContent = title;
     const reviewedDesk = desk;
     const reviewedYear = taxYear;
-    year.disabled = destination.disabled = state !== 'review' && state !== 'confirm';
-    $('message').textContent = reviewedYear + '年分　送信先　テスト用の受付窓口 ' + reviewedDesk + '。' + message;
+    const reviewedVersion = revision;
+    const billLabel = revision === 'corrected' ? '訂正後の明細' : '元の明細';
+    version.disabled = year.disabled = destination.disabled = state !== 'review' && state !== 'confirm';
+    $('message').textContent = reviewedYear + '年分　送信先　テスト用の受付窓口 ' + reviewedDesk + '。' + billLabel + '。' + message;
     const comparison = $('retry');
     comparison.hidden = !retry || (state !== 'review' && state !== 'confirm');
     comparison.textContent = '';
     if (!comparison.hidden) {
       const changes = [];
       if (retry.year !== reviewedYear) changes.push('対象年と明細');
+      if (retry.version !== reviewedVersion) changes.push('明細の版');
       if (retry.desk !== reviewedDesk) changes.push('送信先');
-      comparison.textContent = '前回は' + retry.year + '年分、窓口 ' + retry.desk + '。' + retry.result + '。' +
+      comparison.textContent = '前回は' + retry.year + '年分、窓口 ' + retry.desk + '、' +
+        (retry.version === 'corrected' ? '訂正後の明細' : '元の明細') + '。' + retry.result + '。' +
         (changes.length ? '今回の変更点は' + changes.join('、') + 'です。'
           : '対象年、明細、送信先は前回と同じです。');
     }
@@ -203,8 +236,10 @@
       button.onclick = () => {
         if (!button.isConnected || document.hidden || $('exercise').hidden) return;
         if (next === 'send') {
-          if (reviewedDesk !== desk || destination.querySelector(':checked')?.value !== reviewedDesk ||
+          if (reviewedVersion !== revision || version.querySelector(':checked')?.value !== reviewedVersion ||
+              reviewedDesk !== desk || destination.querySelector(':checked')?.value !== reviewedDesk ||
               reviewedYear !== taxYear || year.querySelector(':checked')?.value !== reviewedYear) {
+            selectVersion(revision);
             selectYear(taxYear);
             selectDesk(desk);
             show('review');
@@ -213,14 +248,14 @@
           attempts++;
           const first = attempts === 1;
           const scenario = $('scenario').querySelector(':checked').value;
-          if (!first || ['accepted', 'wrong-year', 'wrong-desk'].includes(scenario)) {
-            receipt = { desk: reviewedDesk, year: reviewedYear, scenario };
+          if (!first || ['accepted', 'wrong-year', 'wrong-desk', 'wrong-version'].includes(scenario)) {
+            receipt = { desk: reviewedDesk, year: reviewedYear, version: reviewedVersion, scenario };
           }
           const result = first ? (scenario === 'rejected' ? 'rejected' : 'unknown') : 'done';
           record('送信', attempts, reviewedDesk, result);
         } else if (next === 'lookup') {
           lookups++;
-          record('照会', lookups, reviewedDesk, lookup(reviewedYear, reviewedDesk));
+          record('照会', lookups, reviewedDesk, lookup(reviewedYear, reviewedDesk, reviewedVersion));
         } else show(next);
       };
       $('actions').append(button);
@@ -234,6 +269,7 @@
     $('history').hidden = true;
     attempts = lookups = 0;
     receipt = retry = null;
+    selectVersion('original');
     selectYear('2024');
     selectDesk('A');
     show('review', focus);
@@ -248,7 +284,7 @@
       $('history').open = false;
       exercise.hidden = true;
       $('actions').replaceChildren();
-      year.disabled = destination.disabled = $('scenario').disabled = $('reset').disabled = true;
+      version.disabled = year.disabled = destination.disabled = $('scenario').disabled = $('reset').disabled = true;
       paused.hidden = false;
     }
     if (!document.hidden) $('resume').focus();
@@ -258,6 +294,7 @@
     paused.hidden = true;
     $('scenario').disabled = $('reset').disabled = false;
     exercise.hidden = false;
+    selectVersion(revision);
     selectYear(taxYear);
     selectDesk(desk);
     show(resumeState);
