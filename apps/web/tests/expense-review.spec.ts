@@ -751,3 +751,68 @@ test("recovers the original lines after two removals without replaying deleted e
   await expect(ack).toHaveCount(0);
   expect(calls).toEqual([]);
 });
+
+test("cancel keeps edits and reset restores the chosen sample without changing year", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/expenses");
+  const choose = page.getByRole("combobox", {
+    name: "サンプルを選択",
+    exact: true,
+  });
+  const id = "SYNTH-CASE-mixed-documented-and-review";
+  await choose.selectOption(id);
+  const year = page.getByRole("combobox", { name: "対象年", exact: true });
+  const selected = await year.inputValue();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const calls: string[] = [];
+  page.on("request", (req) => calls.push(req.url()));
+  const changes = page.locator(".sample-changes");
+  const reset = changes.getByRole("button", {
+    name: "すべての変更を取り消す",
+    exact: true,
+  });
+  const dialog = page.getByRole("dialog", {
+    name: "元のサンプルに戻しますか？",
+  });
+  const keep = dialog.getByRole("button", { name: "編集を続ける" });
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  await page
+    .getByRole("button", { name: "明細を取り除く（SYNTH-LINE-005）" })
+    .click();
+  await ack.check();
+  await changes.locator("summary").press("Enter");
+  for (const cancel of ["escape", "keep"]) {
+    await reset.press("Enter");
+    await expect(keep).toBeFocused();
+    await expect(dialog.getByRole("heading")).toBeInViewport({ ratio: 1 });
+    await expect(keep).toBeInViewport({ ratio: 1 });
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    if (cancel === "escape") await page.keyboard.press("Escape");
+    else await keep.press("Enter");
+    await expect(reset).toBeFocused();
+    await expect(ack).toBeChecked();
+    await expect(
+      page.getByRole("button", { name: /取り消して明細を戻す/ }),
+    ).toBeVisible();
+  }
+  await reset.press("Enter");
+  await dialog
+    .getByRole("button", { name: "元のサンプルに戻す", exact: true })
+    .press("Enter");
+  await expect(page.getByRole("region", { name: "集計結果" })).toBeFocused();
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: /取り消して明細を戻す/ }),
+  ).toHaveCount(0);
+  await expect(changes).toHaveCount(0);
+  await expect(ack).toHaveCount(0);
+  await expect(year).toHaveValue(selected);
+  await expect(choose).toHaveValue(id);
+  expect(calls).toEqual([]);
+});

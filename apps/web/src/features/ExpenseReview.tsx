@@ -242,11 +242,21 @@ function SampleChanges({
   changes,
   disabled,
   onRestore,
+  onReset,
 }: {
+  onReset: () => void;
   changes: ReturnType<typeof changedLines>;
   disabled: boolean;
   onRestore: (id: string, type: "restoreLine" | "restoreRemoved") => void;
 }) {
+  const confirmReset = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const prompt = useId();
+  const consequence = useId();
+  function keepChanges() {
+    confirmReset.current?.close();
+    trigger.current?.focus();
+  }
   if (!changes.length) return null;
   const categoryName = (key: string) =>
     Object.hasOwn(labels.category, key)
@@ -259,6 +269,43 @@ function SampleChanges({
         元の内容から現在の内容への変更を示します。集計額が変わらない場合も表示します。
         削除した明細を復元すると、編集前のサンプルの値に戻ります。
       </p>
+      <button
+        className="secondary"
+        type="button"
+        ref={trigger}
+        disabled={disabled}
+        onClick={() => confirmReset.current?.showModal()}
+      >
+        すべての変更を取り消す
+      </button>
+      <dialog
+        className="sample-reset"
+        ref={confirmReset}
+        aria-labelledby={prompt}
+        aria-describedby={consequence}
+        onCancel={(event) => {
+          event.preventDefault();
+          keepChanges();
+        }}
+      >
+        <h2 id={prompt}>元のサンプルに戻しますか？</h2>
+        <p id={consequence}>
+          明細の変更{changes.length}件と確認状態をリセットします。
+        </p>
+        <button type="button" className="secondary" onClick={keepChanges}>
+          編集を続ける
+        </button>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            confirmReset.current?.close();
+            onReset();
+          }}
+        >
+          元のサンプルに戻す
+        </button>
+      </dialog>
       <ul>
         {changes.map(({ id, before, after }) => {
           const restoreLabel = after
@@ -335,6 +382,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
   const acknowledgement = useRef<HTMLInputElement>(null);
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const titleId = useId();
+  const summaryId = useId();
   const removalId = useId();
   const linePrefix = useId();
   const focusAfterChange = useRef<string | null>(null);
@@ -382,7 +430,12 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
   );
   return (
     <>
-      <section className="summary" aria-label="集計結果">
+      <section
+        id={summaryId}
+        tabIndex={-1}
+        className="summary"
+        aria-label="集計結果"
+      >
         <span>{preview.taxYear}年分</span>
         <h2>{original.titleJa}</h2>
         <div aria-live="polite" aria-atomic="true">
@@ -418,6 +471,10 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
       <SampleChanges
         changes={changedLines(original.lines, state.scenario.lines)}
         disabled={!!editor || state.step === "preview"}
+        onReset={() => {
+          focusAfterChange.current = summaryId;
+          dispatch({ type: "resetSample" });
+        }}
         onRestore={(id, type) => {
           focusAfterChange.current = `${linePrefix}${id}category`;
           dispatch({ type, id });

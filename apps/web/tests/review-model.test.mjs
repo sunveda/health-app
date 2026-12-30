@@ -419,3 +419,34 @@ test("recover removed sample lines independently in original order before additi
   assert.equal(rejected.error, "subtotal");
   assert.equal(rejected.scenario, full);
 });
+
+test("reset restores the selected case and clears edits, removal undo and acknowledgement", () => {
+  const original = expenseCases.find((s) =>
+    s.id.endsWith("mixed-documented-and-review"),
+  );
+  const [first, second] = original.lines;
+  const extra = { ...first, id: "SYNTH-LINE-WEB-1" };
+  const state = {
+    scenario: { ...original, lines: [{ ...first, amountJpy: 22 }, extra] },
+    removed: { index: 1, line: second },
+    step: "acknowledged",
+  };
+  const reset = (s) => updateReview(s, { type: "resetSample" });
+  const result = reset(state);
+  assert.deepEqual(result, { scenario: original, step: "review" });
+  assert.equal(state.scenario.lines[0].amountJpy, 22);
+  assert.equal(updateReview(result, { type: "undoRemove" }), result);
+  assert.equal(updateReview(result, { type: "open" }), result);
+  const empty = expenseCases.find((s) => s.id.endsWith("-empty"));
+  assert.deepEqual(
+    reset({ step: "review", scenario: { ...empty, lines: [extra] } }),
+    { step: "review", scenario: empty },
+  );
+  for (const blocked of [
+    result,
+    { ...state, step: "preview" },
+    { ...state, editor: { kind: "add" } },
+    { ...state, scenario: { ...state.scenario, taxYear: 0 } },
+  ])
+    assert.equal(reset(blocked), blocked);
+});
