@@ -167,6 +167,14 @@ The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It c
 
 ### Check a hosted iOS run
 
+To check the newest open Health App PRs without first looking up their numbers, run:
+
+```bash
+python3 scripts/ios_run_status.py --recent-open 5 --parallel --history --both-platforms --counts --android-counts
+```
+
+Choose 1–10 requests. This includes drafts in creation order, newest first. A push to an older PR does not move it into the list. Use an explicit `--pr` for that case. The checker pins each selected number and head, checks its Native CI run and rechecks the open list before showing results. A change to the selection or any selected commit discards the batch and exits 2. An empty or unreadable list also exits 2. If fewer requests are open, the summary covers only those returned. Job observations can still be taken at different times. This command is read-only and never requests a retry.
+
 Check several reviews with `python3 scripts/ios_run_status.py --pr 185 --pr 186 --pr 187 --timings --counts`. Each PR uses its own current head and attempt. The command checks them in order and continues past a failed, waiting or unverifiable run. The final summary groups PR numbers by result. Under **In progress**, it separates shared contracts, jobs waiting to start and active iOS stages such as simulator tests. Only the latest verified attempt contributes to these groups, even with `--history`. These are individual observations taken at different times. A newer push requires another check.
 
 **Job finalization** means one known checkout, Java or Gradle cleanup step or GitHub’s final step is active after all required platform gates succeeded. Java and Gradle cleanup apply only to Android. The job remains pending until GitHub reports its conclusion. Unknown cleanup steps and missing or conflicting gate evidence retain the generic label. Use `--both-platforms --timings` to see each platform separately.

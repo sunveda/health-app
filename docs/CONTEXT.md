@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#235](https://github.com/sunveda/health-app/pull/235), the [S15 mobile checker](development.md#check-a-hosted-ios-run) can select recent open requests and withhold results if their heads or membership change. No change to CI triggers or platform permissions.
+
 - After [#234](https://github.com/sunveda/health-app/pull/234), the [S15 mobile checker](development.md#check-a-hosted-ios-run) can retain Android image download evidence while a retry is pending or successful. The latest attempt still determines the verdict.
 
 - After [#233](https://github.com/sunveda/health-app/pull/233), the [S22 portal check](web-screens.md) also covers keyboard navigation between tabs and from Home into the expense sample. The destination receives focus without changing the synthetic workflow.
