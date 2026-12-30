@@ -287,6 +287,53 @@ class RunStatusTests(unittest.TestCase):
                                 closing(self.mobile(), name)], code=3)
             self.assertEqual(result.count("job finalization"), 2)
 
+    def test_cleanup_times_use_the_active_step_and_leave_both_platforms_pending(self):
+        now = datetime(2026, 1, 1, 0, 1, 16, tzinfo=timezone.utc)
+        for job, step, runner in (
+            (self.job, "Complete job", ", macos-15-intel"),
+            (self.mobile(), "Post Set up Gradle", ""),
+        ):
+            active = dict(name=step, status="in_progress", started_at="2026-01-01T00:00:09Z")
+            running = dict(self.timed(job), status="in_progress", completed_at=None, conclusion=None)
+            steps = running["steps"]
+            running["steps"] = steps + [active]
+            self.assertEqual(pending_reference(17, running, 2, now),
+                             f"#17 (attempt 2{runner}, stage elapsed 1m 07s)")
+            for invalid in (steps[1:] + [active], steps + [active, active],
+                            steps + [dict(active, started_at="2026-01-01T00:00:05Z")],
+                            steps + [dict(active, name="private action")],
+                            [dict(steps[0], conclusion="failure"), *steps[1:], active]):
+                self.assertEqual(pending_reference(17, dict(running, steps=invalid), 2, now), "#17")
+
+    def test_conflicting_cleanup_steps_do_not_create_elapsed_times(self):
+        active = dict(name="Complete job", status="in_progress", started_at="2026-01-01T00:00:09Z")
+        job = self.timed(self.job)
+        steps = job["steps"]
+        for extra in ([active, dict(active, name="Post Check out repository")],
+                      [dict(active, started_at=None)], [dict(active, conclusion="failure")]):
+            running = dict(job, steps=steps+extra, status="in_progress", conclusion=None, completed_at=None)
+            report = self.both([running, self.mobile()], "--timings", code=3)
+            self.assertNotIn("job completion ·", report)
+            self.assertNotIn("checkout cleanup ·", report)
+
+    def test_cleanup_times_show_only_known_steps_after_successful_platform_gates(self):
+        def finished(job, name):
+            return self.timed(dict(job, steps=job["steps"] + [
+                dict(name=name, status="completed", conclusion="success")]))
+
+        ios = finished(self.job, "Complete job")
+        android = finished(self.mobile(), "Post Set up Java")
+        report = self.both([ios, android], "--timings")
+        self.assertIn("job completion · 0m 01s", report)
+        self.assertIn("Java cleanup · 0m 01s", report)
+        self.assertNotIn("cleanup ·", self.both([ios, android]))
+        self.assertNotIn("Java cleanup", self.both([finished(self.job, "Post Set up Java"),
+                                                   self.mobile()], "--timings"))
+        for step in (dict(ios["steps"][-1], started_at="2026-01-01T00:00:02Z"),
+                     dict(ios["steps"][-1], completed_at="2026-01-01T00:00:12Z")):
+            bad = dict(ios, steps=ios["steps"][:-1]+[step])
+            self.assertNotIn("job completion", self.both([bad, android], "--timings"))
+
     def test_uncertain_post_steps_do_not_imply_all_required_gates_passed(self):
         step = dict(name="Complete job", status="in_progress", conclusion=None)
         for steps in (self.steps[1:] + [step], self.steps + [step, self.steps[0]],
