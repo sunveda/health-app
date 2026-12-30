@@ -158,6 +158,74 @@ test("reload discards an open edited preview and requires a new acknowledgement"
   await expect(acknowledgement).toHaveCount(0);
 });
 
+test("reviews applied changes with equal totals and clears them on sample switch", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/expenses");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const choose = page.getByRole("combobox", {
+    name: "サンプルを選択",
+    exact: true,
+  });
+  await choose.selectOption("SYNTH-CASE-mixed-documented-and-review");
+  const changes = page
+    .locator("details")
+    .filter({ hasText: "元のサンプルからの変更" });
+  await expect(changes).toHaveCount(0);
+  const calls: string[] = [];
+  page.on("request", (req) => calls.push(req.url()));
+  const recording = page
+    .getByRole("article")
+    .filter({ hasText: "SYNTH-LINE-005" })
+    .getByRole("checkbox");
+  await recording.check();
+  const acknowledgement = page.getByRole("checkbox", {
+    name: "注意事項を理解しました",
+  });
+  await acknowledgement.check();
+  await page
+    .getByRole("button", { name: "金額を編集（SYNTH-LINE-004）" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("支払額（円）").fill("6300");
+  await dialog.getByLabel("補填額（円）").fill("300");
+  await dialog.getByRole("button", { name: "金額を反映" }).click();
+  await expect(page.getByRole("region", { name: "集計結果" })).toContainText(
+    "15,000",
+  );
+  await expect(acknowledgement).not.toBeChecked();
+  const toggle = changes.locator("summary");
+  await expect(toggle).toContainText("2件");
+  await toggle.press("Enter");
+  const items = changes.getByRole("listitem");
+  await expect(items).toHaveCount(2);
+  await expect(items.first()).toContainText("￥6,200 から ￥6,300 へ");
+  await expect(items.first()).toContainText("￥200 から ￥300 へ");
+  await expect(items.last()).toContainText("なし から あり へ");
+  await expect(items.last()).not.toContainText("支払額");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page
+    .getByRole("button", { name: "明細を取り除く（SYNTH-LINE-004）" })
+    .click();
+  await expect(items.first()).toContainText("削除 · SYNTH-LINE-004");
+  await expect(items.first()).toContainText("￥6,200");
+  await expect(items.first()).not.toContainText("￥6,300");
+  await page.getByRole("button", { name: /取り消して明細を戻す/ }).click();
+  await expect(items.first()).toContainText("￥6,200 から ￥6,300 へ");
+  await recording.uncheck();
+  await expect(toggle).toContainText("1件");
+  await choose.selectOption("SYNTH-CASE-empty");
+  await expect(changes).toHaveCount(0);
+  expect(calls).toEqual([]);
+});
+
 test("corrects an over-reimbursed sample, discards uncommitted yen, and resets on reload", async ({
   page,
 }) => {
@@ -310,6 +378,15 @@ test("enters synthetic expense lines from an empty case and previews their contr
   await expect(preview).toContainText("5,000");
   await expect(preview.getByRole("listitem")).toHaveCount(2);
   await preview.getByRole("button", { name: "プレビューを閉じる" }).click();
+  const changes = page
+    .locator("details")
+    .filter({ hasText: "元のサンプルからの変更" });
+  await changes.locator("summary").press("Enter");
+  await expect(changes.getByRole("listitem")).toHaveCount(2);
+  await expect(changes.getByRole("listitem").first()).toContainText(
+    "追加 · SYNTH-LINE-WEB-1",
+  );
+  await expect(changes.getByRole("listitem").first()).toContainText("￥4,000");
   const addedLine = "SYNTH-LINE-WEB-2";
   await ack.check();
   await page

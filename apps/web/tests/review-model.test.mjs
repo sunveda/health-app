@@ -2,7 +2,44 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluateSyntheticPreview } from "@health-app/expense-domain/synthetic-expense-preview";
 import { expenseCases } from "@health-app/expense-domain/synthetic-expense-cases";
-import { updateReview } from "../src/features/review-model.mts";
+import { changedLines, updateReview } from "../src/features/review-model.mts";
+
+test("compares the applied inputs by ID in sample order even when the total is unchanged", () => {
+  const original = expenseCases.find((s) =>
+    s.id.endsWith("mixed-documented-and-review"),
+  );
+  const [first, second] = original.lines;
+  const modified = {
+    ...first,
+    amountJpy: first.amountJpy + 1,
+    reimbursedJpy: first.reimbursedJpy + 1,
+  };
+  const current = { ...original, lines: [second, modified] };
+  assert.equal(
+    evaluateSyntheticPreview(original).eligibleAmountJpy,
+    evaluateSyntheticPreview(current).eligibleAmountJpy,
+  );
+  assert.deepEqual(changedLines(original.lines, current.lines), [
+    { id: first.id, before: first, after: modified },
+  ]);
+  assert.deepEqual(changedLines(original.lines, [second, { ...first }]), []);
+  for (const change of [
+    { documented: !second.documented },
+    { category: "cosmetic" },
+    { reimbursedJpy: second.reimbursedJpy + 1 },
+    { amountJpy: second.amountJpy + 1 },
+  ]) {
+    const next = { ...second, ...change };
+    assert.deepEqual(changedLines(original.lines, [first, next]), [
+      { id: second.id, before: second, after: next },
+    ]);
+  }
+  const added = { ...first, id: "SYNTH-LINE-WEB-3" };
+  assert.deepEqual(changedLines(original.lines, [second, added]), [
+    { id: first.id, before: first, after: undefined },
+    { id: added.id, before: undefined, after: added },
+  ]);
+});
 
 test("documenting a mixed case recalculates and any subsequent edit expires acknowledgement", () => {
   const original = expenseCases.find((s) =>

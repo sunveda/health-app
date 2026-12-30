@@ -170,6 +170,20 @@ dd {
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--line);
 }
+.sample-changes summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 2.75rem;
+  align-content: center;
+}
+.sample-changes ul {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 0;
+}
+.sample-changes li + li {
+  margin-top: 1.25rem;
+}
 .line {
   border-top: 1px solid var(--line);
   padding: 0.9rem 0;
