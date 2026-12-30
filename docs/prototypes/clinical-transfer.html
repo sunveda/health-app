@@ -61,7 +61,12 @@
       <button id="cleanup-missed">削除の依頼が届かない状態を試す</button>
       <button id="cleanup-lost">削除後に応答を失う状態を試す</button>
     </div>
-    <button id="cleanup-check" hidden>再送せずに削除結果を確認する</button>
+    <div id="cleanup-checks" hidden>
+      <button id="cleanup-check">再送せずに削除結果を確認する</button>
+      <button id="cleanup-hold">削除結果の応答を保留する</button>
+    </div>
+    <button id="cleanup-deliver" hidden>保留した削除結果を受け取る</button>
+    <p id="cleanup-note" aria-live="polite"></p>
   </section>
 </main>
 <script>
@@ -82,7 +87,18 @@
   // The reviewer may finish cleanup after the original upload permission expires.
   const uncertain = document.getElementById('uncertain');
   const checkCleanup = document.getElementById('cleanup-check');
+  const cleanupChecks = document.getElementById('cleanup-checks');
+  const holdCleanup = document.getElementById('cleanup-hold');
+  const deliverCleanup = document.getElementById('cleanup-deliver');
+  const cleanupNote = document.getElementById('cleanup-note');
+  let heldCleanup = null;
   let removed = false;
+  function clearHeldCleanup() {
+    heldCleanup = null;
+    holdCleanup.disabled = false;
+    deliverCleanup.hidden = true;
+    cleanupNote.textContent = '';
+  }
   function retryCleanup() {
     interrupt.disabled = true;
     remove.disabled = false;
@@ -106,17 +122,41 @@
     interrupt.disabled = remove.disabled = true;
     uncertain.hidden = true;
     state.textContent = '削除結果を確認できません。再送せずに結果を確認してください。';
-    checkCleanup.hidden = false;
+    cleanupChecks.hidden = false;
     checkCleanup.focus();
   }
   document.getElementById('cleanup-missed').onclick = () => missingCleanupReply(false);
   document.getElementById('cleanup-lost').onclick = () => missingCleanupReply(true);
-  checkCleanup.onclick = () => {
-    checkCleanup.hidden = true;
-    if (removed) showRemoved();
+  function applyCleanupResult(complete) {
+    cleanupChecks.hidden = true;
+    if (complete) showRemoved();
     else {
       uncertain.hidden = false;
       retryCleanup();
+    }
+  }
+  holdCleanup.onclick = () => {
+    heldCleanup = { complete: removed, current: true };
+    holdCleanup.disabled = true;
+    deliverCleanup.hidden = false;
+    cleanupNote.textContent = '確認の応答を保留しました。削除の依頼は再送していません。';
+    deliverCleanup.focus();
+  };
+  checkCleanup.onclick = () => {
+    if (heldCleanup) {
+      heldCleanup.current = false;
+      cleanupNote.textContent = '新しく確認したため、保留中の応答は使用しません。';
+    }
+    applyCleanupResult(removed);
+  };
+  deliverCleanup.onclick = () => {
+    if (!heldCleanup) return;
+    const reply = heldCleanup;
+    clearHeldCleanup();
+    if (reply.current) applyCleanupResult(reply.complete);
+    else {
+      cleanupNote.textContent = '古い削除結果を破棄しました。';
+      (cleanupChecks.hidden ? (remove.disabled ? finish : remove) : checkCleanup).focus();
     }
   };
   const discard = document.getElementById('discard');
@@ -168,6 +208,7 @@
   }
   sizes.onchange = supersedeLookup;
   function changeSession(label, away) {
+    clearHeldCleanup();
     retireLookup();
     authorized = false;
     sessionChanged = true;

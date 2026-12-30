@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#217](https://github.com/sunveda/health-app/pull/217), the [S8 offline transfer exercise](clinical-baseline.md#rehearse-a-delayed-cleanup-result) discards a delayed cleanup reply after a newer check or session change. No upload or storage service.
+
 - After [#216](https://github.com/sunveda/health-app/pull/216), [S15 multi-PR checks](development.md#check-a-hosted-ios-run) distinguish time in the active iOS stage from time waiting for a runner.
 
 - After [#215](https://github.com/sunveda/health-app/pull/215), the [S7 offline exercise](wellness-baseline.md#try-the-japanese-purpose-explanations) lets reviewers cancel a pending read and deliver its late reply without changing grants or replacing a newer result.
