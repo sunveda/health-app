@@ -1,4 +1,4 @@
-"""Stage the Gradle-managed SDK images before running any Android tests."""
+"""Stage the Gradle-managed SDK images and native runtime before running any Android tests."""
 
 import os
 from pathlib import Path
@@ -15,14 +15,16 @@ BACKOFF = (30, 90, 180)
 # that would start with less than 90 seconds left to resolve the image.
 LATEST_RETRY_START = 510
 THROTTLED = re.compile(
-    r"Could not GET 'https://[^'\r\n]+/android-all-instrumented-[\w.-]+\.jar'\. "
+    r"Could not GET 'https://[^'\r\n]+/(?:android-all-instrumented-[\w.-]+|"
+    r"nativeruntime-dist-compat-\d+(?:\.\d+)+)\.jar'\. "
     r"Received status code 429 from server:"
 )
 
 
 def image_rate_limited(output):
-    return (f"Execution failed for task '{TASK}'" in output
-            and THROTTLED.search(output) is not None)
+    staging_failure = (f"Execution failed for task '{TASK}'" in output or
+                       f"Could not determine the dependencies of task '{TASK}'" in output)
+    return staging_failure and THROTTLED.search(output) is not None
 
 
 def finish(code, attempts, outcome):

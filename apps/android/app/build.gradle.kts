@@ -75,8 +75,19 @@ run {
         androidImage("16-robolectric-13921718-i7")
     } else null
 
+    // Match the native distribution resolved by Robolectric 4.16.1 on the
+    // debug test runtime classpath. Warm Gradle's cache before any tests.
+    val nativeRuntime = configurations.detachedConfiguration(
+        dependencies.create("org.robolectric:nativeruntime-dist-compat:1.0.18")
+    ).apply {
+        isTransitive = false
+    }
+
     val imageDirectory = layout.buildDirectory.dir("robolectric-images")
     val prepareRobolectricImages = tasks.register<Sync>("prepareRobolectricImages") {
+        // Only the SDK images belong in Robolectric's offline directory.
+        inputs.files(nativeRuntime).withPropertyName("robolectricNativeRuntime")
+            .withPathSensitivity(PathSensitivity.NAME_ONLY)
         from(testImage)
         compileImage?.let { from(it) }
         into(imageDirectory)
