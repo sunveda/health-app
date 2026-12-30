@@ -11,6 +11,8 @@ import subprocess
 import sys
 from time import sleep
 
+from ios_test_summary import is_runner_timeout
+
 
 GATES = {
     "Generate Xcode project": "project generation",
@@ -884,7 +886,7 @@ def parse_cases(script):
     return cases
 
 
-def ui_startup_timeout(lines, required):
+def ui_startup_timeout(lines, required, log, job):
     """A single runner failure can leave every UI case without a result."""
     units = sum(bundle == b"HealthAppTests" for bundle, _ in required)
     if not 0 < units < len(required):
@@ -899,7 +901,18 @@ def ui_startup_timeout(lines, required):
     for bundle, name in required:
         status = b"passed." if bundle == b"HealthAppTests" else b"did not pass."
         expected.append(bundle + b" / " + name + b": " + status)
-    return lines == [*expected, b"Simulator test tree contains a failure."]
+    expected.append(b"Simulator test tree contains a failure.")
+    if lines == expected:
+        return True
+    # Older verifiers did not emit the startup marker for an AX notification timeout.
+    # Require the same complete inventory and one exact xcodebuild failure block.
+    if lines != expected[:1] + expected[2:]:
+        return False
+    start, runner, end = b"Testing failed:", b"\tHealthAppUITests-Runner ", b"** TEST EXECUTE FAILED **"
+    block = inventory_lines(log, (start, runner, end), job, "Run iOS simulator tests")
+    return (len(block) == 3 and block[0] == start and block[2] == end
+            and block[1].startswith(runner)
+            and is_runner_timeout(block[1][1:].decode("ascii"), wrapped_only=True))
 
 
 def failed_simulator_inventory(job, suite_head=None):
@@ -922,8 +935,9 @@ def failed_simulator_inventory(job, suite_head=None):
         required = required_simulator_cases(suite_head)
         failure = b"Simulator test tree contains a failure."
         prefixes = SIMULATOR_PREFIXES + (b"XCTest UI runner",)
-        lines = inventory_lines(job_log(job["id"]), prefixes, job, "Verify simulator test results")
-        if ui_startup_timeout(lines, required):
+        log = job_log(job["id"])
+        lines = inventory_lines(log, prefixes, job, "Verify simulator test results")
+        if ui_startup_timeout(lines, required, log, job):
             return "\nXCTest timed out loading Accessibility during UI runner startup." + unknown
         if len(lines) != len(required) + 5 or lines[1] != SIMULATOR_SELECTION or lines[-1] != failure:
             return unknown
