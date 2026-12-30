@@ -363,6 +363,39 @@ def android_download_note(job):
         return unknown
 
 
+RECOVERY = {
+    b"Verified the mirrored API 35 image. Retrying staging.": "API 35 mirror verified",
+    b"No verified mirror image available. Keeping normal backoff.": "mirror unavailable",
+    **{f"Robolectric image request rate limited. Retrying in {delay}s.".encode(): "rate-limit backoff"
+       for delay in (30, 90, 180)},
+}
+RECOVERY_UNKNOWN = "\nCould not verify Android image recovery details."
+
+
+def android_recovery(source, log):
+    """Only summarize fixed helper messages from a verified successful staging step."""
+    try:
+        step, = [s for s in source["steps"] if s["name"] == "Stage Robolectric test images"]
+        start, end = timestamp(step["started_at"]), timestamp(step["completed_at"])
+        if not timestamp(source["created_at"]) <= timestamp(source["started_at"]) <= start:
+            return RECOVERY_UNKNOWN
+        found = {}
+        for line in log.splitlines():
+            stamp, _, text = line.partition(b" ")
+            if text not in RECOVERY:
+                continue
+            match = re.fullmatch(rb"([0-9T:-]{19})(?:\.[0-9]+)?Z", stamp)
+            if match and start <= timestamp(match[1].decode("ascii") + "Z") <= end:
+                found[RECOVERY[text]] = None
+        if "API 35 mirror verified" in found and "mirror unavailable" in found:
+            return RECOVERY_UNKNOWN
+        if found:
+            return "\nAndroid image staging passed · " + " and ".join(found) + "."
+        return ""
+    except (ValueError, KeyError, TypeError):
+        return RECOVERY_UNKNOWN
+
+
 def earlier_android_download(jobs, run_id, attempt):
     """History already checked each job's workflow, run, commit and unique ID."""
     earlier = [j for j in jobs if j["name"] == "Android build and test"
@@ -442,17 +475,26 @@ def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, hist
     code, message = verified_pass(job, ANDROID_GATES, prefix +
                                   "passed tests, inventory, samples, manifest and APK/App Bundle checks.",
                                   require_fresh)
-    if code or not counts:
+    if code or not (counts or download_note):
         return code, message
     try:
         source = count_source(job, jobs if history else [], ANDROID_GATES)
-        summary = android_counts(source["id"])
+        log = job_log(source["id"])
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-        return 2, message + "\nCannot verify Android counts. Include --history for a carried result."
+        if counts:
+            return 2, message + "\nCannot verify Android counts. Include --history for a carried result."
+        return 0, message + RECOVERY_UNKNOWN
     if source is not job:
         message += (f"\nOriginal Android attempt {source['run_attempt']} · "
                     f"https://github.com/sunveda/health-app/actions/runs/{run_id}/job/{source['id']}")
-    return 0, message + "\n" + summary
+    if download_note:
+        message += android_recovery(source, log)
+    if counts:
+        try:
+            message += "\n" + android_counts(log)
+        except ValueError:
+            return 2, message + "\nCannot verify Android counts."
+    return 0, message
 
 
 def count_source(job, jobs, gates):
@@ -615,11 +657,11 @@ def job_log(job_id):
     return result.stdout
 
 
-def inventory_lines(job_id, prefixes):
+def inventory_lines(log, prefixes):
     """Select timestamped verifier lines without printing any log content."""
     # Ignore unrelated build output. Reject duplicate, malformed or inconsistent summaries.
     lines = []
-    for raw in job_log(job_id).splitlines():
+    for raw in log.splitlines():
         stamp, _, text = raw.partition(b" ")
         if not text.startswith(prefixes):
             continue
@@ -629,8 +671,8 @@ def inventory_lines(job_id, prefixes):
     return lines
 
 
-def android_counts(job_id):
-    line, = inventory_lines(job_id, (b"Android debug tests",))
+def android_counts(log):
+    line, = inventory_lines(log, (b"Android debug tests",))
     match = re.fullmatch(rb"Android debug tests passed ([1-9][0-9]{0,6}) cases, "
                          rb"including all ([1-9][0-9]{0,6}) required cases\.", line)
     if not match:
@@ -642,7 +684,7 @@ def android_counts(job_id):
 
 
 def test_counts(job_id):
-    lines = inventory_lines(job_id, (b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:"))
+    lines = inventory_lines(job_log(job_id), (b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:"))
     pattern = (rb"iOS simulator tests: ([1-9][0-9]{0,6}) passed, 0 failed, 0 skipped\.\n"
                rb"HealthAppTests: ([1-9][0-9]{0,6}) passed\.\n"
                rb"HealthAppUITests: ([1-9][0-9]{0,6}) passed\.")
@@ -686,7 +728,7 @@ def main(argv=None):
     parser.add_argument("--counts", action="store_true",
                         help="Read the verified simulator log for the latest successful iOS result")
     parser.add_argument("--android-download-note", action="store_true",
-                        help="Check a failed Android step for a Robolectric Maven 429, including a prior failure with --history")
+                        help="Check Robolectric staging recovery or a failed download limit, including a prior failure with --history")
     parser.add_argument("--android-counts", action="store_true",
                         help="Read verified Android inventory totals with --both-platforms")
     parser.add_argument("--head", action="append", metavar="SHA", help="Expected full lowercase commit SHA for a single target")
