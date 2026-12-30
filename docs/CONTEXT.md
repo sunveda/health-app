@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-31)
 
+- After [#279](https://github.com/sunveda/health-app/pull/279), [iOS history](development.md#check-a-hosted-ios-run) compares first-attempt setup with recovery from an unassigned runner. The elapsed time includes any gap before a retry. It does not determine the test verdict.
+
 - After [#278](https://github.com/sunveda/health-app/pull/278), [Native CI](development.md#check-a-hosted-ios-run) requests Intel first on draft PRs. The first iOS attempts for #274–277 each expired without a runner. The draft job still needs to pass every iOS gate.
 
 ## 2026-12-30

@@ -322,6 +322,28 @@ def pending_reference(number, latest, attempt, timing_at):
     return f"{reference} (attempt {attempt}{runner}{detail})"
 
 
+def setup_reference(number, latest, attempt, unassigned, now):
+    """Elapsed time, including any gap between an unassigned job and the retry."""
+    if not latest or latest["run_attempt"] != attempt or attempt not in (1, 2):
+        return None
+    span = job_span(latest, now)
+    began = setup_start(latest, *span) if span else None
+    if not began:
+        return None
+    prefix = f"#{number} ({runner_label(latest)}, "
+    current = duration(span[0], began)
+    if attempt == 1:
+        return prefix + current + " on first attempt)"
+    if (not unassigned or unassigned["run_attempt"] != 1
+            or unassigned.get("runner_id") != 0 or unassigned.get("runner_name") != ""):
+        return None
+    prior = job_span(unassigned, now)
+    if not prior or prior[1] > span[0]:
+        return None
+    return (prefix + f"{duration(prior[0], began)} total, {duration(*prior)} before cancellation, "
+            f"{duration(prior[1], span[0])} between jobs, {current} on retry)")
+
+
 def pending_stage(jobs, attempt):
     """Only called after verifying this PR's current pending attempt."""
     for job in jobs:
@@ -1210,6 +1232,10 @@ def check_run(args, *, details=None, output=None, errors=None):
             report_error("Cannot confirm the same PR head and Native CI attempt. Check again.")
             return 2
         if details is not None:
+            if args.history and args.runner_note and timing_at and ios_code != 2:
+                setup = setup_reference(args.pr, latest, attempt, unassigned, timing_at)
+                if setup:
+                    details.setdefault("First iOS job creation to setup", []).append(setup)
             if delay_before_setup:
                 reference = f"#{args.pr} (attempt {attempt}, {delay_before_setup} before setup)"
                 details.setdefault("iOS macOS arm64 capacity notice", []).append(reference)
