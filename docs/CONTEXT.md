@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-31)
 
+- [#281’s first simulator run](https://github.com/sunveda/health-app/actions/runs/52781461967/job/163371419081) timed out waiting for an accessibility notification before UI cases ran. The local and CI summaries now recognize both XCTest startup messages. The [run checker](development.md) preserves the failed status and leaves the inventory unverified.
+
 - After [#281](https://github.com/sunveda/health-app/pull/281), readers can clear a [paused receipt exercise](expense-preview.md#resume-the-receipt-exercise) without reopening its details. The confirmation concerns only the in-memory sample.
 
 - After [#280](https://github.com/sunveda/health-app/pull/280), the [offline receipt example](expense-preview.md#resume-the-receipt-exercise) lets a reader hide the sample with a button or Escape. Resuming a confirmation requires fresh review. No real sends or persistence.

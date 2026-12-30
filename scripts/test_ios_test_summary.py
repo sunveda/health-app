@@ -34,9 +34,15 @@ class TestSummaryTests(unittest.TestCase):
         detail = ("The test runner failed to initialize for UI testing. "
                   "(Underlying Error: Timed out while loading Accessibility.)")
         full = "HealthAppUITests-Runner (11614) encountered an error (" + detail + ")"
+        ax = detail.replace("while loading Accessibility.", "waiting for AX loaded notification")
+        wrapped = full.replace(detail, ax)
         expected = "XCTest UI runner timed out loading Accessibility during startup."
         for summary_text, tree_text, match in [
             (full, None, True), (None, detail, True), (full, full, True),
+            (ax, None, True), (wrapped, wrapped, True), (None, ax, True),
+            ("private " + ax, wrapped + "\nprivate", False),
+            ("Timed out waiting for AX loaded notification", wrapped.replace("11614", "１１６１４"), False),
+            (ax.replace("AX", "AXS"), wrapped.replace("HealthAppUI", "OtherUI"), False),
             ("private " + full, detail + " /private/path", False),
             ("Timed out while loading Accessibility.", full.replace("11614", "private"), False),
             (["private"], {"name": full}, False),

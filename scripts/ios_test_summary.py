@@ -27,18 +27,29 @@ def failure_nodes(tree):
             yield node
 
 
+def is_runner_timeout(text, *, wrapped_only=False):
+    """Accept only complete XCTest diagnoses from the Health App UI runner."""
+    if not isinstance(text, str):
+        return False
+    wrapped = re.fullmatch(r"HealthAppUITests-Runner \([0-9]{1,10}\) encountered an error \((.+)\)", text)
+    if wrapped_only and not wrapped:
+        return False
+    detail = wrapped[1] if wrapped else text
+    return detail in (
+        "The test runner failed to initialize for UI testing. "
+        "(Underlying Error: Timed out while loading Accessibility.)",
+        "The test runner failed to initialize for UI testing. "
+        "(Underlying Error: Timed out waiting for AX loaded notification)",
+    )
+
+
 def report_runner_timeout(summary, tree, output):
     """Recognize a specific XCTest initialization failure without echoing logs."""
     failures = summary.get("testFailures")
     texts = [node.get("name") for node in failure_nodes(tree)]
     if isinstance(failures, list):
         texts.extend(item.get("failureText") for item in failures if isinstance(item, dict))
-    detail = ("The test runner failed to initialize for UI testing. "
-              "(Underlying Error: Timed out while loading Accessibility.)")
-    wrapped = re.compile(
-        r"HealthAppUITests-Runner \([0-9]{1,10}\) encountered an error \(" + re.escape(detail) + r"\)"
-    )
-    if any(isinstance(text, str) and (text == detail or wrapped.fullmatch(text)) for text in texts):
+    if any(is_runner_timeout(text) for text in texts):
         print("XCTest UI runner timed out loading Accessibility during startup.", file=output)
 
 

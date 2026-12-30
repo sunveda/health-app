@@ -279,6 +279,41 @@ class RunStatusTests(unittest.TestCase):
         self.assertNotIn("Failed simulator run", out)
 
     @patch("ios_run_status.job_log")
+    def test_older_ax_timeout_requires_exact_execution_and_matching_failed_inventory(self, log):
+        reported = b"\tHealthAppUITests-Runner (13370) encountered an error (" \
+                   b"The test runner failed to initialize for UI testing. " \
+                   b"(Underlying Error: Timed out waiting for AX loaded notification))"
+        started, ended = b"Testing failed:", b"** TEST EXECUTE FAILED **"
+        block = self.log(started, reported, ended, second=4)
+        complete = self.startup_log()
+        entries = complete.splitlines(keepends=True)
+        prior = b"".join(entries[:1] + entries[2:])
+        log.return_value = block + prior
+        out = self.both([self.failed_execution(), self.mobile()], "--counts", code=1)
+        self.assertIn("XCTest timed out loading Accessibility during UI runner startup.", out)
+        self.assertIn("Could not verify the failed simulator inventory.", out)
+        self.assertNotIn("13370", out)
+        self.assertNotIn("AX loaded", out)
+        self.assertNotIn("Required cases without", out)
+
+        for altered in (
+            block.replace(b":04.", b":03.") + prior,
+            block + block + prior, self.log(reported, second=4) + prior,
+            self.log(ended, reported, started, second=4) + prior,
+            block.replace(b"13370", b"private") + prior,
+            block.replace(reported, reported + b" private") + prior,
+            block + prior.replace(b"1 failed", b"2 failed"),
+            block + prior.replace(b": did not pass.", b": passed.", 1),
+            block + prior.replace(b"0 skipped", b"1 skipped"),
+            block + prior.replace(b"Verified", b"Missing"),
+            block + complete.replace(b"startup.", b"startup. private"),
+        ):
+            log.return_value = altered
+            out = self.both([self.failed_execution(), self.mobile()], "--counts", code=1)
+            self.assertNotIn("Accessibility", out)
+            self.assertIn("Could not verify the failed simulator inventory.", out)
+
+    @patch("ios_run_status.job_log")
     def test_startup_diagnostic_requires_one_exact_marker_and_the_full_expected_suite(self, log):
         data = self.startup_log()
         marker = data.splitlines(keepends=True)[1]
