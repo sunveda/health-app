@@ -261,6 +261,16 @@ Unknown, repeated or ambiguous identifiers stop the check before lookup. The che
 
 This implies `--counts` and requires a fresh iOS result. A successful result must match the current checked-in unit and UI case lists, bundle totals, simulator configuration and inventory step timestamps. An older suite, missing case, carried iOS result or ambiguous log returns 2, unless another platform failed. Pending jobs remain pending. The checker only prints a pass for a checked-in case. Use ordinary `--counts` for totals alone.
 
+Use `--all-cases-at-head` to verify every required simulator case for each pinned commit. This checks the complete unit and UI lists in a fresh passing job against the manifest in local Git history. It also verifies the selected simulator, configuration and totals. A successful check prints **Full simulator inventory verified** and the commit. A pending run keeps its pending status. A carried iOS pass, a missing local manifest or a different case with the same totals leaves the run unverified.
+
+For example, the following checks the 35 cases required by #265 and the 36 required by #266. It reads GitHub Actions without starting either job.
+
+~~~sh
+python3 scripts/ios_run_status.py --history --parallel --all-cases-at-head \
+  --pr 265@cb9c982618ffe3a8945372b51dd9fd18d952eff3 \
+  --pr 266@00f3f504eb7559d7fb454f79d52fb21e907637d9
+~~~
+
 To verify the same regression across PRs that added tests, pin each head and use `--cases-at-head`. For example, #256 added a same-day reopening case after #255.
 
 ~~~sh

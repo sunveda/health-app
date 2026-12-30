@@ -747,7 +747,7 @@ def test_counts(source, required_cases=(), *, suite_head=None):
     if total != unit + ui:
         raise ValueError("Inconsistent counts")
     summary = f"Latest simulator run · {unit} unit and {ui} UI tests passed ({total} total)."
-    if not required_cases:
+    if not required_cases and suite_head is None:
         return summary
     required = required_simulator_cases(suite_head)
     unit_count = sum(bundle == b"HealthAppTests" for bundle, _ in required)
@@ -911,7 +911,13 @@ def main(argv=None):
                         help="Require a fresh passing iOS inventory. Repeat for distinct checked-in cases.")
     parser.add_argument("--cases-at-head", action="store_true",
                         help="Check --require-case against each explicitly pinned PR suite in local Git history")
+    parser.add_argument("--all-cases-at-head", action="store_true",
+                        help="Verify the complete fresh iOS test list at each explicitly pinned PR head")
     args = parser.parse_args(argv)
+    if args.all_cases_at_head:
+        if args.require_case or args.cases_at_head:
+            parser.error("Choose either --all-cases-at-head or named case verification.")
+        args.counts = True
     if args.require_case:
         try:
             required = required_simulator_cases()
@@ -935,6 +941,8 @@ def main(argv=None):
         args.pr = [n for n, _ in args.pr]
         if pins and (args.head is not None or len(pins) != len(args.pr)):
             parser.error("Pin every distinct PR with NUMBER@SHA and omit --head.")
+    if args.all_cases_at_head and not (args.pr and (pins or args.head)):
+        parser.error("Use --all-cases-at-head with explicitly pinned PRs.")
     if args.cases_at_head and not (args.require_case and args.pr and (pins or args.head)):
         parser.error("Use --cases-at-head with --require-case and explicitly pinned PRs.")
     if args.android_download_note and not args.both_platforms:
@@ -1085,7 +1093,7 @@ def check_run(args, *, details=None, output=None, errors=None):
             if delay_before_setup:
                 message += (f"\niOS attempt {latest['run_attempt']} · GitHub posted a macOS arm64 capacity "
                             f"notice. {delay_before_setup} before setup. Cause of the wait unverified.")
-    suite_head = args.head if args.cases_at_head else None
+    suite_head = args.head if args.cases_at_head or args.all_cases_at_head else None
     if (args.counts and code == 1 and latest and
             (not args.history or latest["run_attempt"] == max(job["run_attempt"] for job in jobs["jobs"]))):
         message += failed_simulator_inventory(latest, suite_head)
@@ -1093,11 +1101,13 @@ def check_run(args, *, details=None, output=None, errors=None):
         # summarize_history has already verified every attempt and its newest verdict.
         try:
             source = count_source(latest, jobs["jobs"] if args.history else [], GATES)
-            if args.require_case and source is not latest:
+            if (args.require_case or suite_head) and source is not latest:
                 raise ValueError("Carried simulator result")
-            if args.require_case:
-                counts = test_counts(source, args.require_case, suite_head=suite_head)
-                if suite_head:
+            if args.require_case or suite_head:
+                counts = test_counts(source, args.require_case or (), suite_head=suite_head)
+                if args.all_cases_at_head:
+                    counts += f"\nFull simulator inventory verified · {suite_head}"
+                elif suite_head:
                     counts += f"\nSimulator suite · {suite_head}"
             else:
                 counts = test_counts(source)
@@ -1107,7 +1117,10 @@ def check_run(args, *, details=None, output=None, errors=None):
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             problem = ("Cannot verify a fresh passing inventory for the required simulator case."
                        if args.require_case else "Cannot verify simulator counts. Include --history for a carried result.")
-            if suite_head:
+            if args.all_cases_at_head:
+                problem = ("Cannot verify a fresh passing simulator suite. "
+                           "Check the pinned inventory in local Git history and the latest iOS job.")
+            elif suite_head:
                 problem += " Check the pinned suite in local Git history and the requested cases."
             if not android_message:
                 if not args.pr:

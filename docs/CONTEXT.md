@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#266](https://github.com/sunveda/health-app/pull/266), the [S15 checker](development.md#check-a-hosted-ios-run) can verify every required iOS case at each pinned commit with `--all-cases-at-head`. The test list grew from 35 to 36 cases. A passing total alone cannot verify the individual tests.
+
 - After [#265](https://github.com/sunveda/health-app/pull/265), [S15 iOS checks](development.md#ios-macos) cover heart rate retries with sharing withheld and with no records. Both scenarios must keep the previous synthetic pulse hidden and show the same empty result. The suite requires 19 unit and 17 UI cases.
 
 - After [#264](https://github.com/sunveda/health-app/pull/264), [local iOS checks](development.md) also identify the known XCTest Accessibility startup timeout on the failed-build path. The summary and test tree can supply the diagnosis independently. The original build status is preserved.
