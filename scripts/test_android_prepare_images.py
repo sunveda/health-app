@@ -47,6 +47,23 @@ class ImagePreparation(unittest.TestCase):
     def test_retry_only_preparation_then_stop(self):
         self.check_sequence([attempt(), attempt(0, "BUILD SUCCESSFUL")], 0, [30])
 
+    def test_native_runtime_429_retries_only_while_staging(self):
+        failure = MESSAGE.replace("android-all-instrumented-15-robolectric-13954326-i7",
+                                  "nativeruntime-dist-compat-1.0.18")
+        self.check_sequence([attempt(1, failure), attempt(0, "ok")], 0, [30])
+        resolving = failure.replace("Execution failed for task",
+                                    "Could not determine the dependencies of task")
+        self.check_sequence([attempt(1, resolving), attempt(0, "ok")], 0, [30])
+        for other in [
+            failure.replace("prepareRobolectricImages", "testDebugUnitTest"),
+            failure.replace("429", "403"),
+            failure.replace(".jar", ".pom"),
+            failure.replace("compat-1.0.18", "compat-extra-1.0.18"),
+            failure.replace("Could not GET", "Could not HEAD"),
+        ]:
+            with self.subTest(other=other):
+                self.check_sequence([attempt(1, other)], 1, [])
+
     def test_persistent_throttle_fails(self):
         self.check_sequence([attempt()] * 4, 1, [30, 90, 180])
         text = self.summary.read_text()
