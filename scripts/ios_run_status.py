@@ -966,6 +966,21 @@ def failed_simulator_inventory(job, suite_head=None):
         return unknown
 
 
+def prior_simulator_note(jobs, suite_head):
+    """Describe one earlier failed simulator execution without changing the current verdict."""
+    current = max(job["run_attempt"] for job in jobs)
+    failed = max((job for job in jobs
+                  if job["name"] == "iOS build and test" and job["run_attempt"] < current
+                  and job["status"] == "completed" and job["conclusion"] == "failure"
+                  and failed_gates(job["steps"], GATES) == ["simulator tests", "test inventory"]),
+                 key=lambda job: job["run_attempt"], default=None)
+    if failed is None:
+        return ""
+    note = failed_simulator_inventory(failed, suite_head)
+    return "".join(f"\nEarlier iOS attempt {failed['run_attempt']} · {line}"
+                   for line in note.splitlines() if line)
+
+
 def pr_target(value):
     number, separator, head = value.partition("@")
     if (not re.fullmatch("[0-9]+", number) or int(number) < 1 or
@@ -996,6 +1011,8 @@ def main(argv=None):
                         help="Check step-free iOS cancellation and, with --timings, current macOS capacity notices")
     parser.add_argument("--counts", action="store_true",
                         help="Read the latest simulator inventory, including verified cases without a pass")
+    parser.add_argument("--prior-simulator-note", action="store_true",
+                        help="With --history, diagnose the most recent earlier failed simulator suite")
     parser.add_argument("--generator-note", action="store_true",
                         help="Check the latest failed iOS project generation for a connection timeout")
     parser.add_argument("--android-download-note", action="store_true",
@@ -1043,6 +1060,8 @@ def main(argv=None):
         parser.error("Use --all-cases-at-head with explicitly pinned PRs.")
     if args.cases_at_head and not (args.require_case and args.pr and (pins or args.head)):
         parser.error("Use --cases-at-head with --require-case and explicitly pinned PRs.")
+    if args.prior_simulator_note and not args.history:
+        parser.error("Use --prior-simulator-note with --history.")
     if args.android_download_note and not args.both_platforms:
         parser.error("Use --android-download-note with --both-platforms.")
     if args.android_counts_at_head:
@@ -1199,6 +1218,8 @@ def check_run(args, *, details=None, output=None, errors=None):
                 message += (f"\niOS attempt {latest['run_attempt']} · GitHub posted a macOS arm64 capacity "
                             f"notice. {delay_before_setup} before setup. Cause of the wait unverified.")
     suite_head = args.head if args.cases_at_head or args.all_cases_at_head else None
+    if args.prior_simulator_note:
+        message += prior_simulator_note(jobs["jobs"], suite_head)
     if (args.counts and code == 1 and latest and
             (not args.history or latest["run_attempt"] == max(job["run_attempt"] for job in jobs["jobs"]))):
         message += failed_simulator_inventory(latest, suite_head)
