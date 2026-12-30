@@ -40,6 +40,10 @@ For web acceptance, use WCAG 2.2 AA as the proposed target. Check text contrast 
 
 Record the spoken label, value, focus destination and last reachable control for each step. A control fails if VoiceOver skips it, the tab bar covers its value or activating it opens another tab. Keep results from the [compact simulator procedure](development.md#ios-macos) separate from physical observations. The Release build must omit the sample paths. Repeat the four-tab and large-text checks above on that build.
 
+## Offline Settings purpose review
+
+At 320 CSS pixels with 200% text, open the [Japanese purpose list](prototypes/privacy-purposes.html). Tab through all six headings. Enter opens the focused description. Confirm that the current limits remain readable alongside the proposed purpose and the long engineering code wraps. Space closes the last item. Leave the page and return. The descriptions should be closed and the unconfigured consent notice should remain visible. Native language and assistive technology review are pending.
+
 ## Offline wellness choices at large text sizes
 
 Open the [Japanese S7 example](prototypes/wellness-purpose.html) at 320 CSS pixels. Double the text size. Check that all six scenario labels and four date labels are readable before selection, including the end of Android：どちらも未許可. Each group has a single tab stop. The checked radio and keyboard focus should both be visible.
