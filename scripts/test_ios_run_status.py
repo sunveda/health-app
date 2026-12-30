@@ -120,6 +120,49 @@ class RunStatusTests(unittest.TestCase):
         recent.assert_not_called()
         check.assert_not_called()
 
+    @patch("ios_run_status.check_run")
+    @patch("ios_run_status.recent_open")
+    def test_all_cases_require_explicit_distinct_pins_without_named_cases(self, recent, check):
+        from ios_run_status import required_simulator_cases
+        pin = "2@" + "a"*40
+        for args in (["--recent-open", "2"], ["42", "--head", "a"*40], ["--pr", "2"],
+                     ["--pr", pin, "--pr", "3"], ["--pr", pin, "--pr", pin],
+                     ["--pr", pin, "--require-case", required_simulator_cases()[0][1].decode()]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["--all-cases-at-head", *args])
+        check.assert_not_called()
+        recent.assert_not_called()
+
+    @patch("ios_run_status.resolve_pr", return_value=(42, "a"*40, 2))
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.job_log")
+    @patch("ios_run_status.subprocess.run")
+    def test_full_inventory_needs_matching_fresh_names_even_with_green_totals(self, git, log, read, resolve):
+        from ios_run_status import required_simulator_cases
+        git.return_value.stdout = Path(__file__).with_name("verify_ios_results.sh").read_bytes()
+        args = ["--pr", "42", "--head", "a"*40, "--history", "--all-cases-at-head"]
+        job = dict(self.timed(self.job), head_sha="a"*40)
+        read.return_value = dict(total_count=1, jobs=[job])
+        good = self.passed_log()
+        first = required_simulator_cases()[0][1]
+        for invalid in (good.replace(first, b"private"), good.replace(b"Verified", b"Missing")):
+            log.return_value = invalid
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(out):
+                self.assertEqual(main(args), 2)
+            self.assertIn("Cannot verify a fresh passing simulator suite", out.getvalue())
+            self.assertNotIn("private", out.getvalue())
+            self.assertNotIn("Full simulator inventory verified", out.getvalue())
+        log.reset_mock()
+        original = dict(job, id=50, run_attempt=1, started_at="2026-01-01T00:00:01Z")
+        carried = dict(original, id=56, run_attempt=2, created_at="2026-01-01T00:01:00Z")
+        for jobs, status in (([carried, original], 2),
+                             ([dict(job, status="queued", conclusion=None, steps=[])], 3)):
+            read.return_value = dict(total_count=len(jobs), jobs=jobs)
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(out):
+                self.assertEqual(main(args), status, out.getvalue())
+            self.assertNotIn("Full simulator inventory verified", out.getvalue())
+        log.assert_not_called()
+
     @patch("ios_run_status.subprocess.run")
     def test_pinned_suite_reads_an_exact_local_blob_and_rejects_malformed_cases(self, git):
         from ios_run_status import required_simulator_cases
@@ -161,6 +204,13 @@ class RunStatusTests(unittest.TestCase):
         git.side_effect = lambda cmd, **kw: subprocess.CompletedProcess(
             cmd, 0, stdout=old if cmd[-1].startswith("a"*40) else script)
         pins = ["--pr", "42@" + "a"*40, "--pr", "43@" + "b"*40, "--parallel"]
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            self.assertEqual(main([*pins, "--all-cases-at-head"]), 0)
+        self.assertIn("Passed · #42, #43", out.getvalue())
+        for sha in ("a"*40, "b"*40):
+            self.assertIn("Full simulator inventory verified · " + sha, out.getvalue())
+        self.assertNotIn("Required simulator case passed", out.getvalue())
+        self.assertEqual(log.call_count, 2)
         for case, code in ((cases[0], 0), (cases[-1], 2)):
             with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
                 self.assertEqual(main([*pins, "--cases-at-head", "--require-case", case[1].decode()]), code)
