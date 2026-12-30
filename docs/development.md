@@ -161,6 +161,10 @@ Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storag
 
 ## 3. CI jobs
 
+Native CI and Web CI pin each action to a full commit. For an upgrade, check the release tag, the exact commit’s `action.yml` runtime and the inputs used here. Both workflows use Node 24 actions. The Android project keeps Temurin 17 and the repository Gradle wrapper. Only setup-gradle manages the Gradle user home cache, with the basic provider and read-only access on pull requests. The web build keeps Node 22, Corepack and the frozen pnpm lockfile. Automatic npm caching is disabled.
+
+Checkout does not persist credentials. Verify the full-history whitespace check, both mobile packages and web gates on the same pull request head. Check job annotations for runtime fallback warnings even on a passing run.
+
 The contracts job fetches the history for the whitespace check. It compares the PR base with the tested merge commit, or the previous tip of `main` with the new tip for a push. This covers changes across multiple commits, including on a clean checkout. For the first push to a new branch the baseline is the empty tree. If a previous commit is unavailable, the check fails.
 
 The iOS workflow runs `scripts/generate_ios_project_ci.sh` from `apps/ios`. It checks the SHA-256 of the official [XcodeGen 2.49.1 universal archive](https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1) before extraction and removes the temporary generator after use. This avoids a Homebrew source build on Intel. For upgrades, update the release version and the published digest for `xcodegen.zip` together and verify both runner architectures. The local verifier uses this installer only with `--pinned-generator`.
