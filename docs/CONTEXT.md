@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#258](https://github.com/sunveda/health-app/pull/258), [S15 Android tests](development.md) check system Back from a synthetic expense preview and from an acknowledged review. They require a fresh confirmation and preserve the year filter. [#258 Android](https://github.com/sunveda/health-app/actions/runs/52729292963/job/163194636935) passed all 36 cases and release package checks.
+
 - After [#257](https://github.com/sunveda/health-app/pull/257), [S15 Android checks](development.md) require a fresh read when switching metrics on the same sample day, including after closing the purpose dialog. [#256 iOS](https://github.com/sunveda/health-app/actions/runs/52725236624/job/163180987714) passed 19 unit and 15 UI tests including same-day reopening, and both package checks.
 
 - After [#256](https://github.com/sunveda/health-app/pull/256), the [S15 run checker](development.md) can verify shared iOS regressions across explicitly pinned PRs with different suites. Use `--cases-at-head` for the 33-case and 34-case suites. The default still requires the whole current suite. The new reopening check passed locally on #256 with all 19 unit and 15 UI cases. Hosted results must be checked separately.
