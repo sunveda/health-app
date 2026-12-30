@@ -399,6 +399,16 @@ RATE_LIMIT = re.compile(
 )
 
 
+NATIVE_VERIFIED = b"Verified the mirrored native runtime. Retrying staging."
+
+
+def log_instant(stamp):
+    match = re.fullmatch(rb"([0-9T:-]{19})(?:\.([0-9]+))?Z", stamp)
+    if match:
+        # Actions can emit more than six digits. Keep ordering within a second.
+        return timestamp(match[1].decode("ascii") + "Z"), (match[2] or b"").rstrip(b"0")
+
+
 def android_download_note(job):
     """Match only a known Maven JAR in the failed stage of this exact job."""
     unknown = "\nCould not verify Android download details."
@@ -415,19 +425,36 @@ def android_download_note(job):
                 <= timestamp(job["completed_at"])):
             return unknown
         hits = set()
+        verified = None
+        repeated = False
         for line in job_log(job["id"]).splitlines():
+            stamp, _, text = line.partition(b" ")
             match = RATE_LIMIT.fullmatch(line)
-            if match and start <= timestamp(match[1].decode("ascii") + "Z") <= end:
-                hits.add("native runtime" if match[2] == b"nativeruntime-dist-compat" else "SDK image")
+            if not match and text != NATIVE_VERIFIED:
+                continue
+            instant = log_instant(stamp)
+            if not instant or not start <= instant[0] <= end:
+                continue
+            if text == NATIVE_VERIFIED:
+                if step["name"] == gates[0]:
+                    verified = instant
+                continue
+            native = match[2] == b"nativeruntime-dist-compat"
+            hits.add("native runtime" if native else "SDK image")
+            if native and match[3] == b"1.0.18" and verified and instant > verified:
+                repeated = True
         if hits:
             return ("\nMaven Central HTTP 429 recorded for the Robolectric "
-                    + " and ".join(sorted(hits)) + " during " + ANDROID_GATES[step["name"]] + ".")
+                    + " and ".join(sorted(hits)) + " during " + ANDROID_GATES[step["name"]] + "."
+                    + ("\nNative runtime request rate limited after mirror verification." if repeated else ""))
         return "\nNo matching Robolectric download limit found in the failed stage."
     except (OSError, subprocess.SubprocessError, KeyError, ValueError, TypeError):
         return unknown
 
 
 RECOVERY = {
+    NATIVE_VERIFIED: "native runtime mirror verified",
+    b"No verified mirror artifact available. Keeping normal backoff.": "mirror artifact unavailable",
     b"Verified the mirrored API 35 image. Retrying staging.": "API 35 mirror verified",
     b"No verified mirror image available. Keeping normal backoff.": "mirror unavailable",
     **{f"Robolectric image request rate limited. Retrying in {delay}s.".encode(): "rate-limit backoff"
@@ -448,8 +475,8 @@ def android_recovery(source, log):
             stamp, _, text = line.partition(b" ")
             if text not in RECOVERY:
                 continue
-            match = re.fullmatch(rb"([0-9T:-]{19})(?:\.[0-9]+)?Z", stamp)
-            if match and start <= timestamp(match[1].decode("ascii") + "Z") <= end:
+            instant = log_instant(stamp)
+            if instant and start <= instant[0] <= end:
                 found[RECOVERY[text]] = None
         if "API 35 mirror verified" in found and "mirror unavailable" in found:
             return RECOVERY_UNKNOWN

@@ -868,6 +868,37 @@ class RunStatusTests(unittest.TestCase):
         self.assertIn("Could not verify", self.both(jobs, flag, code=1))
 
     @patch("ios_run_status.job_log")
+    def test_staging_reports_only_a_later_rate_limit_for_the_verified_native_version(self, log):
+        job = dict(self.timed(self.mobile()), conclusion="failure", started_at="2026-01-01T00:00:00Z")
+        job["steps"][0]["conclusion"] = "failure"
+        marker = b"2026-01-01T00:00:01.100Z Verified the mirrored native runtime. Retrying staging."
+        hit = (b"2026-01-01T00:00:01.200Z > Could not GET 'https://repo.maven.apache.org/maven2/"
+               b"org/robolectric/nativeruntime-dist-compat/1.0.18/nativeruntime-dist-compat-1.0.18.jar'. "
+               b"Received status code 429 from server: Too Many Requests")
+        note = "Native runtime request rate limited after mirror verification."
+        for first, second, expected in [
+            (marker, hit, True),
+            (marker + b" private", hit, False),
+            (marker, hit.replace(b".200", b".099"), False),
+            (marker, hit.replace(b".200", b".1"), False),
+            (marker, hit.replace(b"1.0.18", b"1.0.19"), False),
+            (marker, hit.replace(b"00:00:01", b"00:00:03"), False),
+            (hit, marker, False),
+        ]:
+            log.return_value = first + b"\n" + second
+            text = self.both([self.job, job], "--android-download-note", code=1)
+            self.assertEqual(note in text, expected)
+            self.assertNotIn("private", text)
+
+    @patch("ios_run_status.job_log")
+    def test_successful_native_staging_identifies_the_current_helper_messages(self, log):
+        job = dict(self.timed(self.mobile()), started_at="2026-01-01T00:00:00Z")
+        log.return_value = (b"2026-01-01T00:00:01Z Verified the mirrored native runtime. Retrying staging.\n"
+                            b"2026-01-01T00:00:02Z No verified mirror artifact available. Keeping normal backoff.")
+        report = self.both([self.job, job], "--android-download-note")
+        self.assertIn("native runtime mirror verified and mirror artifact unavailable", report)
+
+    @patch("ios_run_status.job_log")
     def test_android_staging_download_limit_keeps_failed_exit_status(self, log):
         job = dict(self.timed(self.mobile()), conclusion="failure", started_at="2026-01-01T00:00:00Z")
         job["steps"][0]["conclusion"] = "failure"
