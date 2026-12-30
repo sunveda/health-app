@@ -721,6 +721,36 @@ def inventory_lines(log, prefixes, source, step_name):
     return lines
 
 
+def generator_note(jobs):
+    """Report the latest verified project-generation failure without changing the verdict."""
+    name = "Generate Xcode project"
+    unknown = "\nCould not verify XcodeGen download details."
+    try:
+        failed = [job for job in jobs if job["name"] == "iOS build and test"
+                  and job["status"] == "completed" and job["conclusion"] == "failure"
+                  and any(s["name"] == name and s["conclusion"] == "failure" for s in job["steps"])]
+        if not failed:
+            return ""
+        job = max(failed, key=lambda j: j["run_attempt"])
+        step, = [s for s in job["steps"] if s["name"] == name]
+        if step["status"] != "completed" or not (
+                timestamp(job["created_at"]) <= timestamp(job["started_at"])
+                <= timestamp(step["started_at"]) <= timestamp(step["completed_at"])
+                <= timestamp(job["completed_at"])):
+            return unknown
+        # Require the connection timeout and the final failing exit. A retried
+        # download can time out and then fail for a completely different reason.
+        prefixes = (b"curl: (28)", b"##[error]Process completed with exit code ")
+        lines = inventory_lines(job_log(job["id"]), prefixes, job, name)
+        if (len(lines) >= 2 and lines[-1] == b"##[error]Process completed with exit code 28."
+                and all(re.fullmatch(rb"curl: \(28\) Connection timed out after [0-9]+ milliseconds", line)
+                        for line in lines[:-1])):
+            return f"\niOS attempt {job['run_attempt']} · XcodeGen connection timeout during project generation."
+        return "\nNo matching connection timeout verified for XcodeGen."
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError, TypeError):
+        return unknown
+
+
 def required_android_count(head):
     """Compare only a known verifier with a literal list of recognized test names."""
     path = Path(__file__).resolve().with_name("android_test_summary.py")
@@ -930,6 +960,8 @@ def main(argv=None):
                         help="Check step-free iOS cancellation and, with --timings, current macOS capacity notices")
     parser.add_argument("--counts", action="store_true",
                         help="Read the latest simulator inventory, including verified cases without a pass")
+    parser.add_argument("--generator-note", action="store_true",
+                        help="Check the latest failed iOS project generation for a connection timeout")
     parser.add_argument("--android-download-note", action="store_true",
                         help="Check Robolectric staging recovery or a failed download limit, including a prior failure with --history")
     parser.add_argument("--android-counts-at-head", action="store_true",
@@ -1118,6 +1150,8 @@ def check_run(args, *, details=None, output=None, errors=None):
         report_error("Cannot verify iOS status. Check gh access, the Native CI run and expected head.")
         return 2
     unassigned = delay_before_setup = None
+    if args.generator_note:
+        message += generator_note(jobs["jobs"])
     if args.runner_note:
         note, unassigned = runner_note(jobs["jobs"])
         message += note

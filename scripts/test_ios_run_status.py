@@ -397,6 +397,49 @@ class RunStatusTests(unittest.TestCase):
         self.assertEqual(self.paired_retry(lambda jobs: jobs, 2, first_android=[
             self.mobile(), dict(self.mobile(), id=123)])[0], 1)
 
+    def generator_failure(self, **changes):
+        job = self.timed(dict(self.job, conclusion="failure"))
+        job["started_at"] = job["created_at"]
+        job["steps"][0]["conclusion"] = "failure"
+        for step in job["steps"][1:]:
+            step["conclusion"] = "skipped"
+        return dict(job, **changes)
+
+    @patch("ios_run_status.job_log")
+    def test_generator_timeout_needs_both_signals_in_the_failed_step(self, log):
+        flag = "--generator-note"
+        timeout = b"curl: (28) Connection timed out after 15001 milliseconds"
+        exit_line = b"##[error]Process completed with exit code 28."
+        jobs = [self.generator_failure(), self.mobile()]
+        self.both(jobs, code=1)
+        self.both([self.job, self.mobile()], flag)
+        log.assert_not_called()
+        log.return_value = self.log(timeout, b"private", timeout, exit_line, second=2)
+        self.assertIn("iOS attempt 2 · XcodeGen connection timeout", self.both(jobs, flag, code=1))
+        log.assert_called_once_with(56)
+        for lines in [(timeout,), (exit_line,), (exit_line, timeout), (timeout + b" private", exit_line),
+                      (timeout, exit_line, exit_line), (timeout, exit_line.replace(b"28", b"22"))]:
+            log.return_value = self.log(*lines, second=1)
+            self.assertNotIn("XcodeGen connection timeout", self.both(jobs, flag, code=1))
+        log.return_value = self.log(timeout, exit_line, second=3)
+        self.assertNotIn("XcodeGen connection timeout", self.both(jobs, flag, code=1))
+
+    @patch("ios_run_status.job_log")
+    def test_generator_history_keeps_new_verdict_and_redacts_missing_logs(self, log):
+        earlier = self.generator_failure(run_attempt=1, id=17)
+        jobs = [earlier, self.job, self.mobile()]
+        log.return_value = self.log(b"curl: (28) Connection timed out after 15000 milliseconds",
+                                    b"##[error]Process completed with exit code 28.", second=1)
+        flags = ("--generator-note", "--history")
+        self.assertIn("iOS attempt 1 · XcodeGen connection timeout", self.both(jobs, *flags))
+        log.assert_called_once_with(17)
+        log.side_effect = OSError("private")
+        self.assertIn("Could not verify XcodeGen", self.both(jobs, *flags))
+        log.reset_mock()
+        earlier["started_at"] = earlier["completed_at"]
+        self.assertIn("Could not verify XcodeGen", self.both(jobs, *flags))
+        log.assert_not_called()
+
     def mobile(self):
         steps = [dict(name=name, status="completed", conclusion="success") for name in ANDROID_GATES]
         return dict(self.job, id=57, name="Android build and test", steps=steps)
