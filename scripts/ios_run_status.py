@@ -332,6 +332,24 @@ def android_download_note(job):
         return unknown
 
 
+def earlier_android_download(jobs, run_id, attempt):
+    """History already checked each job's workflow, run, commit and unique ID."""
+    earlier = [j for j in jobs if j["name"] == "Android build and test"
+               and j["run_attempt"] < attempt]
+    failure = max((j for j in earlier if j.get("status") == "completed"
+                   and j.get("conclusion") == "failure"), key=lambda j: j["run_attempt"], default=None)
+    if not failure:
+        return ""
+    number = failure["run_attempt"]
+    if sum(j["run_attempt"] == number for j in earlier) != 1:
+        return ""
+    note = android_download_note(failure)
+    if not note:
+        return ""
+    url = f"https://github.com/sunveda/health-app/actions/runs/{run_id}/job/{failure['id']}"
+    return f"Earlier Android attempt {number} · {url}{note}\n\n"
+
+
 def failed_gates(steps, gates):
     return [gates[s["name"]] for s in steps if s["name"] in gates
             and s["conclusion"] in ("failure", "timed_out")]
@@ -364,6 +382,11 @@ def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, hist
         raise ValueError("Invalid Android job")
     prefix = (f"https://github.com/sunveda/health-app/actions/runs/{run_id}/job/{job_id}\n"
               f"Android attempt {attempt} · ")
+    if history and download_note and (
+        (status in (*WAITING, "in_progress") and result is None)
+        or (status == "completed" and result == "success")
+    ):
+        prefix = earlier_android_download(jobs, run_id, attempt) + prefix
     if timing_at is not None:
         durations = job_timing(job, timing_at)
         if status not in WAITING:
@@ -599,7 +622,7 @@ def main(argv=None):
     parser.add_argument("--counts", action="store_true",
                         help="Read the verified simulator log for the latest successful iOS result")
     parser.add_argument("--android-download-note", action="store_true",
-                        help="Check a failed Android step for a Robolectric Maven 429 with --both-platforms")
+                        help="Check a failed Android step for a Robolectric Maven 429, including a prior failure with --history")
     parser.add_argument("--android-counts", action="store_true",
                         help="Read verified Android inventory totals with --both-platforms")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
