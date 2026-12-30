@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#259](https://github.com/sunveda/health-app/pull/259), [S15 iOS checks](development.md) cover separate reads for two metrics on November 3. They use synthetic values only. [#259 Android](https://github.com/sunveda/health-app/actions/runs/52731557737/job/163202312918) passed all 37 required tests.
+
 - After [#258](https://github.com/sunveda/health-app/pull/258), [S15 Android tests](development.md) check system Back from a synthetic expense preview and from an acknowledged review. They require a fresh confirmation and preserve the year filter. [#258 Android](https://github.com/sunveda/health-app/actions/runs/52729292963/job/163194636935) passed all 36 cases and release package checks.
 
 - After [#257](https://github.com/sunveda/health-app/pull/257), [S15 Android checks](development.md) require a fresh read when switching metrics on the same sample day, including after closing the purpose dialog. [#256 iOS](https://github.com/sunveda/health-app/actions/runs/52725236624/job/163180987714) passed 19 unit and 15 UI tests including same-day reopening, and both package checks.

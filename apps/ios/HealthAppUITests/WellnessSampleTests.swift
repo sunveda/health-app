@@ -288,6 +288,62 @@ final class WellnessSampleTests: XCTestCase {
         XCTAssertFalse(retried.exists)
     }
 
+    func testSwitchingMetricsOnSameDayRequiresSeparateReads() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons.matching(identifier: "Health").firstMatch.tap()
+        app.buttons["wellness-sample-entry"].tap()
+        tapRow("一部の期間のみ", in: app)
+        choosePeriod("11月3日", in: app)
+
+        let steps = app.staticTexts["11月3日：600歩"]
+        let pulse = app.staticTexts["11月3日：72回/分"]
+        let empty = app.staticTexts["この期間に表示できるデータはありません"]
+        let retry = app.buttons["もう一度読み取る（見本）"]
+        let close = app.buttons["閉じる"]
+        let readPulse = app.buttons["架空の心拍数を表示"]
+        let readSteps = app.buttons["架空の歩数を表示"]
+
+        func openPurpose(_ metric: String, read: XCUIElement, other: XCUIElement) {
+            XCTAssertTrue(app.navigationBars["健康データ（見本）"].waitForExistence(timeout: 5))
+            tapRow("wellness-purpose-" + metric, in: app)
+            app.reveal(read)
+            XCTAssertFalse(other.exists)
+            XCTAssertFalse(steps.exists)
+            XCTAssertFalse(pulse.exists)
+            XCTAssertFalse(empty.exists)
+            XCTAssertFalse(retry.exists)
+        }
+
+        openPurpose("心拍数", read: readPulse, other: readSteps)
+        app.tapRow(readPulse)
+        XCTAssertTrue(pulse.waitForExistence(timeout: 5))
+        XCTAssertFalse(steps.exists)
+        tapRow("空の読み取り結果で更新する（見本）", in: app)
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(pulse.exists)
+        app.tapRow(close)
+
+        openPurpose("歩数", read: readSteps, other: readPulse)
+        app.tapRow(close)
+        openPurpose("歩数", read: readSteps, other: readPulse)
+        app.tapRow(readSteps)
+        XCTAssertTrue(steps.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["11月2日：0歩"].exists)
+        XCTAssertFalse(pulse.exists)
+        XCTAssertFalse(empty.exists)
+        app.tapRow(close)
+
+        openPurpose("心拍数", read: readPulse, other: readSteps)
+        app.tapRow(readPulse)
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(pulse.exists)
+        app.tapRow(retry)
+        XCTAssertTrue(pulse.waitForExistence(timeout: 5))
+        XCTAssertFalse(empty.exists)
+        XCTAssertFalse(steps.exists)
+    }
+
     func testChangingDayRequiresANewReadAndDistinguishesZero() {
         let app = XCUIApplication()
         app.launch()
