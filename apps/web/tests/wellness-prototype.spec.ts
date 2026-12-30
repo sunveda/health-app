@@ -1006,3 +1006,67 @@ for (const scenario of ["ios-limited", "android-both"]) {
 		expect(await grants.textContent()).toEqual(original);
 	});
 }
+
+for (const stage of ["showing", "holding", "paused"]) {
+	test(
+		"restart clears the " +
+			stage +
+			" exercise and returns focus to the initial scenario",
+		async ({ page }) => {
+			await page.setViewportSize({ width: 320, height: 780 });
+			await choice(page, "android-both").check();
+			await choice(page, "3").check();
+			await read(page, "心拍数");
+			await expect(page.locator("#observations")).toContainText("72回/分");
+			if (stage !== "showing")
+				await page.getByRole("button", { name: holdRead }).click();
+			if (stage === "paused") {
+				await page.locator("#pause").click();
+				await page.locator('[data-metric="steps"]').selectOption("allow");
+				await page.locator('[data-metric="heart-rate"]').selectOption("revoke");
+			}
+			await page
+				.getByRole("button", { name: "見本を最初からやり直す" })
+				.press("Enter");
+			await expect(choice(page, "ios-empty")).toBeFocused();
+			await expect(choice(page, "ios-empty")).toBeChecked();
+			await expect(choice(page, "all")).toBeChecked();
+			await expect(page.locator("#paused")).toBeHidden();
+			await expect(page.locator("#delayed")).toBeHidden();
+			await expect(page.locator("#result")).toBeHidden();
+			for (const id of [
+				"observations",
+				"current-grants",
+				"held-actions",
+				"delivery-notice",
+				"read-actions",
+				"read-period",
+				"access-title",
+				"grant",
+			])
+				await expect(page.locator("#" + id)).toBeEmpty();
+			for (const metric of ["steps", "heart-rate"])
+				await expect(
+					page.locator('[data-metric="' + metric + '"]'),
+				).toHaveValue("keep");
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBe(320);
+			await page
+				.locator("#deliver")
+				.evaluate((el) => (el as HTMLButtonElement).click());
+			await page
+				.locator("#resume")
+				.evaluate((el) => (el as HTMLButtonElement).click());
+			await expect(result(page)).toHaveCount(0);
+			await read(page, "心拍数");
+			await expect(page.locator("#observations")).toContainText(
+				"表示できるデータはありません",
+			);
+			await choice(page, "android-none").check();
+			await expect(page.locator("#current-grants")).toHaveText(
+				"現在の読み取り許可（見本）：なし",
+			);
+		},
+	);
+}
