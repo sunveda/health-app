@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#223](https://github.com/sunveda/health-app/pull/223), the [S15 mobile check](development.md#check-a-hosted-ios-run) can show separate iOS and Android waits for the same PR. The command stays read-only and preserves the combined verdict.
+
 - After [#222](https://github.com/sunveda/health-app/pull/222), reviewers can restart the [S7 offline exercise](wellness-baseline.md#try-the-japanese-purpose-explanations) from the active or paused screen. Reset clears sample permissions, dates and pending replies without a device read.
 
 - After [#221](https://github.com/sunveda/health-app/pull/221), the [S7 offline purpose exercise](wellness-baseline.md#try-the-japanese-purpose-explanations) can simulate Android read access gained or lost while paused. Neither change starts a read. Device adapters remain off.

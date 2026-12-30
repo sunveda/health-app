@@ -173,6 +173,8 @@ To compare queued iOS jobs, use `python3 scripts/ios_run_status.py --pr 212 --pr
 
 Use `python3 scripts/ios_run_status.py --pr 198 --pr 199 --parallel --both-platforms --counts` to require Android alongside iOS. Android must have one successful image staging, build, test inventory, debug sample, release manifest and APK/AAB verification step apiece. This uses the same job metadata, with no Android log access or retry. If Android fails while iOS is testing, the PR appears under **Failed** with the active simulator stage indented below it. Likewise, an Android wait can appear under **Failed** or **Unverified** while iOS has already finished. A pending check never overrides the combined verdict or exit code.
 
+Add `--timings` to a multi-PR `--both-platforms` check to see Android and iOS waits on separate lines. If iOS is queued while Android builds, the same PR appears once in the verdict and under each pending platform. Android queue age starts at job creation. An active Android stage shows its own elapsed time only for a single recognized step with consistent timing. This reuses the current attempt metadata without reading more logs or requesting a retry. Omit `--timings` for the compact summary.
+
 The combined result covers mobile checks only. Check the web and shared gates separately before merge.
 
 Only the latest iOS attempt is paired with Android, even with `--history`. An absent Android job once iOS is listed, a different attempt or incomplete coverage cannot pass. While shared contracts are the only job, the prerequisite status still applies. The timing, counts and runner annotation flags refer to iOS. Omit `--both-platforms` to keep the iOS-only verdict.
