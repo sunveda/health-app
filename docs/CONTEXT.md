@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#250](https://github.com/sunveda/health-app/pull/250), the [S15 browser check](web-screens.md) follows every keyboard link in the header at 320 pixels with double text size on each portal screen.
+
 - After [#249](https://github.com/sunveda/health-app/pull/249), [S15 iOS checks](development.md#ios-macos) cover returning to a synthetic expense review from Settings after acknowledgement and during preview. The same sample requires fresh confirmation.
 
 - After [#248](https://github.com/sunveda/health-app/pull/248), [S15 regression checks](development.md#check-a-hosted-ios-run) can require a named test on a fresh hosted simulator run. [#247](https://github.com/sunveda/health-app/actions/runs/52708965345/job/163126352316) passed the day-change test and all 33 required cases.
