@@ -694,9 +694,10 @@ def android_counts(log, source):
     return f"Android debug tests · {total} passed, including all {required} required cases."
 
 
-def test_counts(source):
+def test_counts(source, required_case=None):
     prefixes = (b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:")
-    lines = inventory_lines(job_log(source["id"]), prefixes, source, "Verify simulator test results")
+    log = job_log(source["id"])
+    lines = inventory_lines(log, prefixes, source, "Verify simulator test results")
     pattern = (rb"iOS simulator tests: ([1-9][0-9]{0,6}) passed, 0 failed, 0 skipped\.\n"
                rb"HealthAppTests: ([1-9][0-9]{0,6}) passed\.\n"
                rb"HealthAppUITests: ([1-9][0-9]{0,6}) passed\.")
@@ -706,7 +707,24 @@ def test_counts(source):
     total, unit, ui = map(int, match.groups())
     if total != unit + ui:
         raise ValueError("Inconsistent counts")
-    return f"Latest simulator run · {unit} unit and {ui} UI tests passed ({total} total)."
+    summary = f"Latest simulator run · {unit} unit and {ui} UI tests passed ({total} total)."
+    if not required_case:
+        return summary
+    required = required_simulator_cases()
+    unit_count = sum(bundle == b"HealthAppTests" for bundle, _ in required)
+    if unit != unit_count or total != len(required) or required_case not in required:
+        raise ValueError("Different simulator suite")
+    actual = inventory_lines(log, SIMULATOR_PREFIXES, source, "Verify simulator test results")
+    expected = [lines[0], SIMULATOR_SELECTION, *lines[1:]]
+    expected.extend(bundle + b" / " + name + b": passed." for bundle, name in required)
+    if actual != expected:
+        raise ValueError("Unverified simulator cases")
+    return summary + "\nRequired simulator case passed · " + required_case[1].decode("ascii")
+
+
+SIMULATOR_SELECTION = b"Verified the selected iOS simulator and test configuration."
+SIMULATOR_PREFIXES = (b"iOS simulator tests:", b"HealthAppTests", b"HealthAppUITests",
+                      b"Verified the selected iOS", b"Simulator test tree")
 
 
 def required_simulator_cases():
@@ -740,12 +758,9 @@ def failed_simulator_inventory(job):
                 return unknown
             previous = timestamp(step["completed_at"])
         required = required_simulator_cases()
-        verified = b"Verified the selected iOS simulator and test configuration."
         failure = b"Simulator test tree contains a failure."
-        prefixes = (b"iOS simulator tests:", b"HealthAppTests", b"HealthAppUITests",
-                    b"Verified the selected iOS", b"Simulator test tree")
-        lines = inventory_lines(job_log(job["id"]), prefixes, job, "Verify simulator test results")
-        if len(lines) != len(required) + 5 or lines[1] != verified or lines[-1] != failure:
+        lines = inventory_lines(job_log(job["id"]), SIMULATOR_PREFIXES, job, "Verify simulator test results")
+        if len(lines) != len(required) + 5 or lines[1] != SIMULATOR_SELECTION or lines[-1] != failure:
             return unknown
         total = re.fullmatch(rb"iOS simulator tests: (\d{1,7}) passed, ([1-9]\d{0,6}) failed, 0 skipped\.", lines[0])
         if not total:
@@ -807,7 +822,17 @@ def main(argv=None):
     parser.add_argument("--android-counts", action="store_true",
                         help="Read verified Android inventory totals with --both-platforms")
     parser.add_argument("--head", action="append", metavar="SHA", help="Expected full lowercase commit SHA for a single target")
+    parser.add_argument("--require-case", action="append", metavar="CLASS/TEST()",
+                        help="Require a fresh passing iOS inventory including one checked-in case")
     args = parser.parse_args(argv)
+    if args.require_case:
+        try:
+            case, = args.require_case
+            args.require_case, = [entry for entry in required_simulator_cases()
+                                  if entry[1].decode("ascii") == case]
+        except (OSError, ValueError):
+            parser.error("Choose one exact required iOS test from scripts/verify_ios_results.sh.")
+        args.counts = True
     if args.head:
         if len(args.head) != 1:
             parser.error("Specify --head once or use --pr NUMBER@SHA for each PR.")
@@ -943,12 +968,15 @@ def check_run(args, *, details=None, output=None, errors=None):
         # summarize_history has already verified every attempt and its newest verdict.
         try:
             source = count_source(latest, jobs["jobs"] if args.history else [], GATES)
-            counts = test_counts(source)
+            if args.require_case and source is not latest:
+                raise ValueError("Carried simulator result")
+            counts = test_counts(source, args.require_case) if args.require_case else test_counts(source)
             if source is not latest:
                 message += (f"\nOriginal iOS attempt {source['run_attempt']} · "
                             f"https://github.com/sunveda/health-app/actions/runs/{args.run_id}/job/{source['id']}")
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-            problem = "Cannot verify simulator counts. Include --history for a carried result."
+            problem = ("Cannot verify a fresh passing inventory for the required simulator case."
+                       if args.require_case else "Cannot verify simulator counts. Include --history for a carried result.")
             if not android_message:
                 if not args.pr:
                     print(message, file=output)
