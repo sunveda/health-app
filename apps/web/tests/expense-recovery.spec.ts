@@ -127,10 +127,10 @@ test("the full scenario labels wrap at double text size and arrow keys reset a p
 	});
 	const scenarios = page.getByRole("group", { name: "通信のシナリオ" });
 	const options = scenarios.getByRole("radio");
-	await expect(options).toHaveCount(6);
+	await expect(options).toHaveCount(8);
 	await expect(options.first()).toBeChecked();
 	const labels = scenarios.locator("label span");
-	await expect(labels).toHaveCount(6);
+	await expect(labels).toHaveCount(8);
 	for (const label of await labels.all()) {
 		const fits = await label.evaluate(
 			(el) =>
@@ -513,13 +513,20 @@ test("reset, a different scenario and reload forget the retry comparison", async
 	}
 });
 
-for (const scenario of ["wrong-year", "wrong-desk", "wrong-version"]) {
+for (const scenario of [
+	"wrong-year",
+	"wrong-desk",
+	"wrong-version",
+	"wrong-request",
+	"wrong-rules",
+]) {
 	test(`a mismatched receipt stays unresolved through pause and a fresh lookup for ${scenario}`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 320, height: 780 });
 		await page.locator(`input[value="${scenario}"]`).check();
 		await page.locator('input[value="2025"]').check();
+		await page.locator('input[value="corrected"]').check();
 		await page.locator('input[value="B"]').check();
 		await send(page);
 		await button(page, "受付状況を照会").press("Enter");
@@ -528,20 +535,23 @@ for (const scenario of ["wrong-year", "wrong-desk", "wrong-version"]) {
 		await expect(panel(page)).toBeFocused();
 		await expect(panel(page)).toHaveAccessibleName("受付記録が一致しません");
 		await expect(panel(page)).toHaveAccessibleDescription(
-			/2025年分.*窓口 B.*再送せず/,
+			/2025年分.*窓口 B.*訂正後の明細.*再送せず/,
 		);
 		await expect(panel(page).getByRole("button")).toHaveCount(1);
 		await expect(page.locator("#history")).not.toContainText(
 			/DEMO-|2024年分|窓口 A|受付済みです|受付記録はありません/,
 		);
 		await expect(page.locator("#events li")).toHaveCount(3);
+		await expect(page.locator("#exercise")).not.toContainText(
+			/DEMO-|synthetic-expenses-v2/,
+		);
 		await expect(page.locator("#retry")).toBeHidden();
 		await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
 		await expect(panel(page)).toHaveCount(0);
 		await button(page, "見本を再開する").click();
 		await expect(panel(page)).toHaveAccessibleName("受付記録が一致しません");
 		for (const radio of await page
-			.locator("#year input, #destination input")
+			.locator("#year input, #version input, #destination input")
 			.all()) {
 			await expect(radio).toBeDisabled();
 		}
@@ -553,7 +563,7 @@ for (const scenario of ["wrong-year", "wrong-desk", "wrong-version"]) {
 		await button(page, "もう一度照会").click();
 		await expect(panel(page)).toHaveAccessibleName("受付済みです");
 		await expect(panel(page)).toHaveAccessibleDescription(
-			/2025年分.*窓口 B.*DEMO-001/,
+			/2025年分.*窓口 B.*訂正後の明細.*DEMO-001/,
 		);
 		await expect(page.locator("#counts")).toHaveText("送信操作 1回　照会 3回");
 		await expect(page.locator("#events li")).toHaveCount(4);

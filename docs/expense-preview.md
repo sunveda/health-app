@@ -67,7 +67,7 @@ On iOS and Android, select **要確認の明細のみ表示** in a case with bot
 
 Open the [receipt recovery storyboard](prototypes/expense-recovery.html) in a browser from a local checkout. It opens with the documented 2024 consultation and a fictional destination. No data leaves the page. Choose **内容を確認しました** to review the proposed action, then **キャンセル** to return or **送信を試す** to simulate it.
 
-Under **通信のシナリオ**, compare the three choices without opening a menu. At 320 CSS pixels and 200% text size, each full label should wrap within the screen. Use arrow keys to change the selection. Focus should stay on the new option and any previous confirmation should disappear.
+Under **通信のシナリオ**, compare the eight choices without opening a menu. At 320 CSS pixels and 200% text size, each full label should wrap within the screen. Use arrow keys to change the selection. Focus should stay on the new option and any previous confirmation should disappear.
 
 | Scenario | What to check |
 | --- | --- |
@@ -77,8 +77,10 @@ Under **通信のシナリオ**, compare the three choices without opening a men
 | 別の対象年の受付記録が返る | The second lookup returns a receipt for the other sample year. Both totals are equal. Keep the status unresolved. |
 | 別の送信先の受付記録が返る | The second lookup returns a receipt for a different desk. Keep the original desk locked and offer only another lookup. |
 | 別の版の受付記録が返る | The receipt matches the year and desk but refers to the other version of the bill. Keep the status unresolved. |
+| 別の送信の受付記録が返る | Another send has identical details, including the calculation rules. Its receipt cannot resolve this request. |
+| 別の計算ルールの受付記録が返る | Only the calculation rules differ. Do not show a receipt or offer a resend. |
 
-For any mismatched receipt, verify that no receipt number or details from the unrelated record appear, including in history. Pause and resume. The reviewed year, bill version and desk remain fixed. A third lookup returns the matching sample receipt. Confirm one send and three lookups. Only an explicit absence for the reviewed request allows a fresh submission after an uncertain result. The exercise uses synthetic year, version and desk mismatches and makes no identity or delivery claims.
+For any mismatched receipt, verify that no receipt number or details from the unrelated record appear, including in history. Pause and resume. The reviewed year, bill version and desk remain fixed. A third lookup returns the matching sample receipt. Confirm one send and three lookups. Only an explicit absence for the reviewed request allows a fresh submission after an uncertain result. The exercise compares the request, year, bill version, desk and calculation rules. Request numbers belong to a single in-memory exercise. The exercise makes no identity or delivery claims.
 
 The first two scenarios deliberately show the same uncertain outcome until the destination replies. Check that focus moves to the result and that the result offers only a lookup while delivery is uncertain. The counters count simulated attempts and lookups. Changing the scenario, resetting or reloading starts an independent exercise and discards all page state. Use the separate restart rehearsal below to check persistence. This design example does not select a destination for Q7 or implement an app export.
 
