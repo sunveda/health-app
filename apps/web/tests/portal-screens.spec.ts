@@ -125,3 +125,48 @@ test("each portal document opens locally with the expected tab and response poli
 	}
 	expect(unexpected).toEqual([]);
 });
+
+test("client navigation places focus in the destination without refocusing on local edits", async ({
+	page,
+}) => {
+	const nextKey = await navigationKey(page);
+	await page.goto("/");
+	const content = page.getByRole("main");
+	const nav = page.getByRole("navigation");
+	await expect(content).not.toBeFocused();
+	for (const [path, heading] of [
+		screens[1],
+		screens[4],
+		screens[3],
+		screens[0],
+	]) {
+		const tab = nav.locator('a[href="' + path + '"]');
+		await tab.focus();
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(path);
+		await expect(tab).toHaveAttribute("aria-current", "page");
+		await expect(content).toBeFocused();
+		await expect(
+			content.getByRole("heading", { level: 1, name: heading, exact: true }),
+		).toBeInViewport();
+		if (path !== "/settings") {
+			await page.keyboard.press(nextKey);
+			await expect(content.locator(":focus")).toHaveCount(1);
+		}
+	}
+	const example = content.getByRole("link", { name: "医療費サンプルを開く" });
+	await expect(example).toBeFocused();
+	await page.keyboard.press("Enter");
+	await expect(page).toHaveURL("/expenses");
+	await expect(content).toBeFocused();
+	const select = page.getByRole("combobox", {
+		name: "サンプルを選択",
+		exact: true,
+	});
+	await select.focus();
+	await select.selectOption("SYNTH-CASE-empty");
+	await expect(
+		page.getByText("このサンプルには明細がありません。"),
+	).toBeVisible();
+	await expect(select).toBeFocused();
+});

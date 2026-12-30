@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#233](https://github.com/sunveda/health-app/pull/233), the [S22 portal check](web-screens.md) also covers keyboard navigation between tabs and from Home into the expense sample. The destination receives focus without changing the synthetic workflow.
+
 - After [#232](https://github.com/sunveda/health-app/pull/232), the [S22 portal check](web-screens.md) exercises the skip link on all five synthetic pages. The main region receives keyboard focus without adding a regular tab stop.
 
 - After [#231](https://github.com/sunveda/health-app/pull/231), the [S15 mobile summary](development.md#check-a-hosted-ios-run) separates verified hosted runner cancellations from later iOS retry results. CI scheduling is unchanged.
