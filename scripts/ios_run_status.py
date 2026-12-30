@@ -491,7 +491,7 @@ def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, hist
         message += android_recovery(source, log)
     if counts:
         try:
-            message += "\n" + android_counts(log)
+            message += "\n" + android_counts(log, source)
         except ValueError:
             return 2, message + "\nCannot verify Android counts."
     return 0, message
@@ -657,22 +657,32 @@ def job_log(job_id):
     return result.stdout
 
 
-def inventory_lines(log, prefixes):
-    """Select timestamped verifier lines without printing any log content."""
+def inventory_lines(log, prefixes, source, step_name):
+    """Only accept counts during the verified execution's inventory step."""
+    step, = [s for s in source["steps"] if s["name"] == step_name]
+    # Job metadata has whole-second precision. Include the entire final second
+    # even when a fast verifier started and finished within that same second.
+    previous = timestamp(step["started_at"])
+    end = timestamp(step["completed_at"])
     # Ignore unrelated build output. Reject duplicate, malformed or inconsistent summaries.
     lines = []
     for raw in log.splitlines():
         stamp, _, text = raw.partition(b" ")
         if not text.startswith(prefixes):
             continue
-        if not re.fullmatch(rb"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z", stamp):
+        match = re.fullmatch(rb"([0-9T:-]{19})(?:\.[0-9]+)?Z", stamp)
+        if not match:
             raise ValueError("Malformed timestamp")
+        instant = timestamp(match[1].decode("ascii") + "Z")
+        if not previous <= instant <= end:
+            raise ValueError("Unverified inventory time")
+        previous = instant
         lines.append(text)
     return lines
 
 
-def android_counts(log):
-    line, = inventory_lines(log, (b"Android debug tests",))
+def android_counts(log, source):
+    line, = inventory_lines(log, (b"Android debug tests",), source, "Verify Android debug test results")
     match = re.fullmatch(rb"Android debug tests passed ([1-9][0-9]{0,6}) cases, "
                          rb"including all ([1-9][0-9]{0,6}) required cases\.", line)
     if not match:
@@ -683,8 +693,9 @@ def android_counts(log):
     return f"Android debug tests · {total} passed, including all {required} required cases."
 
 
-def test_counts(job_id):
-    lines = inventory_lines(job_log(job_id), (b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:"))
+def test_counts(source):
+    prefixes = (b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:")
+    lines = inventory_lines(job_log(source["id"]), prefixes, source, "Verify simulator test results")
     pattern = (rb"iOS simulator tests: ([1-9][0-9]{0,6}) passed, 0 failed, 0 skipped\.\n"
                rb"HealthAppTests: ([1-9][0-9]{0,6}) passed\.\n"
                rb"HealthAppUITests: ([1-9][0-9]{0,6}) passed\.")
@@ -865,7 +876,7 @@ def check_run(args, *, details=None, output=None, errors=None):
         # summarize_history has already verified every attempt and its newest verdict.
         try:
             source = count_source(latest, jobs["jobs"] if args.history else [], GATES)
-            counts = test_counts(source["id"])
+            counts = test_counts(source)
             if source is not latest:
                 message += (f"\nOriginal iOS attempt {source['run_attempt']} · "
                             f"https://github.com/sunveda/health-app/actions/runs/{args.run_id}/job/{source['id']}")

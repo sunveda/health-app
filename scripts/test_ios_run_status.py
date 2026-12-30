@@ -361,8 +361,36 @@ class RunStatusTests(unittest.TestCase):
         self.assertIn("Could not verify Android download details", self.both(previous + latest, *flags))
 
     @staticmethod
-    def log(*lines):
-        return b"".join(b"2026-12-28T04:42:44.000Z " + line + b"\r\n" for line in lines)
+    def log(*lines, second=3):
+        stamp = f"2026-01-01T00:00:{second:02d}.1234567Z ".encode()
+        return b"".join(stamp + line + b"\r\n" for line in lines)
+
+    @patch("ios_run_status.job_log")
+    def test_android_counts_require_the_inventory_second_even_for_fast_steps(self, log):
+        job = self.timed(self.mobile())
+        stage = job["steps"][2]
+        stage["completed_at"] = stage["started_at"]
+        jobs = [self.job, job]
+        line = b"Android debug tests passed 31 cases, including all 31 required cases."
+        for second in (2, 4):
+            log.return_value = self.log(line, second=second)
+            self.assertIn("Cannot verify Android counts", self.both(jobs, "--android-counts", code=2))
+        log.return_value = self.log(line, second=3)
+        self.assertIn("31 passed", self.both(jobs, "--android-counts"))
+
+    @patch("ios_run_status.job_log")
+    def test_simulator_inventory_lines_must_be_ordered_and_inside_the_original_step(self, log):
+        first = dict(self.timed(self.job), id=50, run_attempt=1, started_at="2026-01-01T00:00:01Z")
+        retry = dict(first, id=56, run_attempt=2, created_at="2026-01-01T00:01:00Z")
+        jobs = [first, retry, self.mobile()]
+        lines = [b"iOS simulator tests: 3 passed, 0 failed, 0 skipped.",
+                 b"HealthAppTests: 2 passed.", b"HealthAppUITests: 1 passed."]
+        for seconds in [(4, 5, 6), (5, 6, 7), (6, 5, 6), (5, 6, 5), (5, 6, 60)]:
+            log.return_value = b"".join(self.log(line, second=s) for line, s in zip(lines, seconds))
+            self.assertIn("Cannot verify simulator counts", self.both(jobs, "--history", "--counts", code=2))
+        log.return_value = self.log(lines[0], second=5) + self.log(*lines[1:], second=6)
+        self.assertIn("2 unit and 1 UI", self.both(jobs, "--history", "--counts"))
+        self.assertEqual([call.args for call in log.call_args_list], [(50,)] * 6)
 
     @patch("ios_run_status.subprocess.run")
     def test_android_counts_are_opt_in_and_require_exact_verifier_output(self, run):
@@ -467,13 +495,13 @@ class RunStatusTests(unittest.TestCase):
         text = self.both(jobs + [original], "--history", "--counts")
         self.assertIn("Original iOS attempt 1 · https://github.com/sunveda/health-app/actions/runs/42/job/50", text)
         self.assertIn("32 verified", text)
-        counts.assert_called_once_with(50)
+        counts.assert_called_once_with(original)
 
     @patch("ios_run_status.subprocess.run")
     def test_counts_only_reads_the_newest_verified_attempt(self, run):
         old = dict(self.job, id=45, run_attempt=1)
         log = self.log(b"private-host\x1b[31m", b"iOS simulator tests: 32 passed, 0 failed, 0 skipped.",
-                       b"HealthAppTests: 18 passed.", b"HealthAppUITests: 14 passed.")
+                       b"HealthAppTests: 18 passed.", b"HealthAppUITests: 14 passed.", second=5)
         run.side_effect = [subprocess.CompletedProcess([], 0, json.dumps(dict(total_count=2, jobs=[self.timed(self.job), old]))),
                            subprocess.CompletedProcess([], 0, log)]
         out = io.StringIO()
@@ -510,7 +538,7 @@ class RunStatusTests(unittest.TestCase):
                       (summary.replace(b"0 skipped", b"1 skipped"), unit, ui),
                       (summary, unit, ui + b"private"), (summary, unit, ui.replace(b"1", b"0")), None]:
             if lines:
-                run.return_value.stdout = self.log(b"private", *lines)
+                run.return_value.stdout = self.log(b"private", *lines, second=5)
             else:
                 run.side_effect = subprocess.TimeoutExpired("private", 30)
             out = io.StringIO()
@@ -1141,7 +1169,7 @@ class RunStatusTests(unittest.TestCase):
         self.assertEqual([call.args for call in resolve.call_args_list],
                          [(17, None), (17, first[1]), (18, None), (18, second[1])])
         self.assertEqual([call.args for call in jobs.call_args_list], [(42,), (43,)])
-        counts.assert_called_once_with(56)
+        counts.assert_called_once_with(self.timed(self.job))
         self.assertIn("In progress · #18", out.getvalue())
         self.assertIn("  waiting for iOS to start · #18", out.getvalue())
         self.assertIn("Passed · #17", out.getvalue())
