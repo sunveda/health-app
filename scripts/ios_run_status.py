@@ -196,6 +196,46 @@ def job_timing(job, now):
             + f"  {tail} · {duration(began, end)}\n")
 
 
+# GitHub cleanup is optional. It must never become part of the required test gates.
+FINAL_STEPS = {"Post Check out repository": "checkout cleanup", "Complete job": "job completion"}
+ANDROID_FINAL_STEPS = {"Post Set up Gradle": "Gradle cleanup", "Post Set up Java": "Java cleanup",
+                       **FINAL_STEPS}
+
+
+def final_steps(gates):
+    return ANDROID_FINAL_STEPS if gates is ANDROID_GATES else FINAL_STEPS
+
+
+def timed_stages(steps, gates, span):
+    """Only time cleanup recorded after every required step succeeded in this job."""
+    closing = final_steps(gates)
+    if not span or not any(step["name"] in closing for step in steps) or missing_gate(steps, gates):
+        return gates
+    end = span[0]
+    try:
+        for step in steps:
+            if step["name"] in gates:
+                start = timestamp(step.get("started_at"))
+                finish = timestamp(step.get("completed_at"))
+                if not span[0] <= start <= finish <= span[1]:
+                    return gates
+                end = max(end, finish)
+    except ValueError:
+        return gates
+    stages = dict(gates)
+    running = sum(step.get("status") == "in_progress" for step in steps)
+    for step in steps:
+        name = step["name"]
+        if name not in closing or (step.get("status") == "in_progress" and running != 1):
+            continue
+        try:
+            if timestamp(step.get("started_at")) >= end:
+                stages[name] = closing[name]
+        except ValueError:
+            continue
+    return stages
+
+
 def gate_timings(job, now, gates):
     """Show only known stages. Timing metadata never determines the job verdict."""
     steps = job["steps"]
@@ -206,7 +246,7 @@ def gate_timings(job, now, gates):
     if "created_at" in job and not span:
         return ""
     lines = []
-    for name, label in gates.items():
+    for name, label in timed_stages(steps, gates, span).items():
         matches = [step for step in steps if step["name"] == name]
         if len(matches) != 1:
             continue
@@ -235,10 +275,7 @@ def active_step(steps, gates=GATES):
         return "between steps"
     step = running[0]
     name = step["name"]
-    closing = {"Complete job", "Post Check out repository"}
-    if gates is ANDROID_GATES:
-        closing.update({"Post Set up Gradle", "Post Set up Java"})
-    if (name in closing and len(running) == 1 and step.get("conclusion") is None
+    if (name in final_steps(gates) and len(running) == 1 and step.get("conclusion") is None
             and step.get("completed_at") is None and sum(s["name"] == name for s in steps) == 1
             and not missing_gate(steps, gates)):
         return "job finalization" if gates is ANDROID_GATES else "iOS job finalization"
@@ -264,7 +301,8 @@ def pending_reference(number, latest, attempt, timing_at):
     elif latest["status"] == "in_progress" and span:
         # A job can spend time waiting before the test stage actually starts.
         active = [step for step in latest["steps"] if step["status"] == "in_progress"]
-        if len(active) != 1 or active[0]["name"] not in gates:
+        if (len(active) != 1
+                or active[0]["name"] not in timed_stages(latest["steps"], gates, span)):
             return reference
         step = active[0]
         if (step.get("completed_at") is not None or step.get("conclusion") is not None
