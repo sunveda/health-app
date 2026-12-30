@@ -92,6 +92,8 @@
   <p>この画面から離れると、読み取り結果と確認中のダイアログは閉じます。</p>
   <button type="button" id="pause">表示を一時停止する</button>
   </div>
+  <p id="restart-note">最初からやり直すと、見本の読み取り許可、対象期間、保留中の結果も初期状態に戻ります。端末の設定は変わりません。</p>
+  <button type="button" id="restart" aria-describedby="restart-note">見本を最初からやり直す</button>
 </main>
 <dialog id="steps" aria-labelledby="steps-title" aria-describedby="steps-purpose">
   <h2 id="steps-title">歩数の利用目的</h2>
@@ -387,10 +389,24 @@
     result.focus();
   }
 
-  fixture.querySelector('input').checked = true;
-  period.querySelector('input').checked = true;
+  function startScenario() {
+    fixture.querySelector('input').checked = true;
+    period.querySelector('input').checked = true;
+    resetScenario();
+  }
+
+  document.getElementById('restart').addEventListener('click', () => {
+    if (document.hidden) return;
+    // Discard dialogs, callbacks and staged permission changes before showing defaults.
+    pause();
+    startScenario();
+    returnAccess.hidden = true;
+    paused.hidden = true;
+    exercise.hidden = false;
+    choice(fixture).focus();
+  });
   period.addEventListener('change', clearResult);
-  resetScenario();
+  startScenario();
   fixture.addEventListener('change', resetScenario);
   for (const button of document.querySelectorAll('button[data-read]')) {
     button.addEventListener('click', () => {
