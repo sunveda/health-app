@@ -68,7 +68,16 @@ final class PortalStatusTests: XCTestCase {
         select("Settings", title: "Settings")
         let consent = app.staticTexts["Consent and connected sources"]
         app.reveal(consent)
+        checkDisabled("Consent store")
+        checkDisabled("Crash reporting")
+        checkDisabled("Telemetry")
         app.reveal(app.staticTexts["Crash reporting and telemetry are not configured and do not send events."])
+        checkDisabled("Health data source")
+        checkDisabled("Wellness sync")
+        checkDisabled("Pipeline")
+        checkDisabled("Upload")
+        checkDisabled("Validation")
+        checkDisabled("Quarantine")
         checkDisabled("NFC", last: true)
         reachEnd(consent, top: true)
 

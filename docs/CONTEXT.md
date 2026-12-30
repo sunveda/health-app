@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#245](https://github.com/sunveda/health-app/pull/245), the [S15 navigation tests](development.md) check ten disabled service labels and values in Settings on both platforms. They use the existing synthetic builds and request no permissions.
+
 - After [#244](https://github.com/sunveda/health-app/pull/244), [S15 counts](development.md#check-a-hosted-ios-run) require timestamped output within each platform’s inventory step. Carried results use the original step. [#243](https://github.com/sunveda/health-app/actions/runs/52702174604) passed 19 iOS unit, 14 UI and 31 Android tests.
 
 - After [#243](https://github.com/sunveda/health-app/pull/243), [S15 mobile status](development.md#check-a-hosted-ios-run) can report successful Robolectric staging after a mirror check or retry. Carried jobs require the original execution for this evidence.
