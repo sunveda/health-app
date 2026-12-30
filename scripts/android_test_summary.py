@@ -37,6 +37,7 @@ REQUIRED = {
     "features.WellnessSampleScreenTest#readAccessChangesFromTheHealthTab",
     "features.WellnessSampleScreenTest#scenarioShowsCurrentGrantsAfterReturningAndResetsWhenReopened",
     "features.WellnessSampleScreenTest#restoringInterruptedStepsNeedsAnotherReadAndKeepsTheSelectedDay",
+    "features.WellnessSampleScreenTest#sameDaySwitchRequiresANewReadForZeroStepsAndEmptyHeartRate",
     "features.WellnessSampleScreenTest#changingTheDayShowsOnlyThatDaysRecordsAndPreservesMetricAccess",
     "features.WellnessSampleTest#missingAccessAndInterruptedReadRequireAnExplicitReadAfterGrant",
     "features.WellnessSampleTest#startingWithoutAccessAllowsEitherMetricToBeGrantedIndependently",

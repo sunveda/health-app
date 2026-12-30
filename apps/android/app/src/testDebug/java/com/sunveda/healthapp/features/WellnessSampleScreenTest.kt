@@ -209,6 +209,55 @@ class WellnessSampleScreenTest {
     }
 
     @Test
+    fun sameDaySwitchRequiresANewReadForZeroStepsAndEmptyHeartRate() {
+        fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun tap(label: String) = compose.onNodeWithText(label).performClick()
+        val day = compose.onNodeWithText("対象期間：2026年11月2日")
+        val zero = compose.onNodeWithText("11月2日：0歩")
+        val empty = compose.onNodeWithText("この期間に表示できるデータはありません")
+        val later = compose.onNodeWithText("11月3日：72回/分")
+        fun expectNoResult() {
+            day.assertExists()
+            zero.assertDoesNotExist()
+            empty.assertDoesNotExist()
+            later.assertDoesNotExist()
+            compose.onNodeWithText("読み取り中の権限取り消しを試す").assertDoesNotExist()
+        }
+
+        visitTab("Health")
+        go("健康データの読み取り（見本）")
+        go("両方を許可")
+        go("対象期間：2026年11月1日〜3日")
+        tap("11月2日")
+        go("歩数の利用目的")
+        tap("架空の歩数を表示")
+        zero.assertExists()
+        empty.assertDoesNotExist()
+
+        go("シナリオに戻る")
+        expectNoResult()
+        go("心拍数の利用目的")
+        tap("架空の心拍数を表示")
+        day.assertExists()
+        empty.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        zero.assertDoesNotExist()
+        later.assertDoesNotExist()
+
+        go("シナリオに戻る")
+        expectNoResult()
+        go("歩数の利用目的")
+        tap("閉じる")
+        expectNoResult()
+        compose.onNodeWithText("現在の読み取り許可（見本）：歩数・心拍数").assertExists()
+        go("歩数の利用目的")
+        tap("架空の歩数を表示")
+        day.assertExists()
+        zero.assertExists()
+        empty.assertDoesNotExist()
+        compose.onNodeWithText("11月3日：600歩").assertDoesNotExist()
+    }
+
+    @Test
     fun changingTheDayShowsOnlyThatDaysRecordsAndPreservesMetricAccess() {
         fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
         fun tap(label: String) = compose.onNodeWithText(label).performClick()
