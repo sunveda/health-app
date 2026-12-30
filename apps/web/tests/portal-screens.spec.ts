@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { navigationKey } from "./navigation-key";
 
 const screens = [
 	["/", "ホーム", "ホーム", "home"],
@@ -12,6 +13,7 @@ test("each portal document opens locally with the expected tab and response poli
 	page,
 	baseURL,
 }, info) => {
+	const nextKey = await navigationKey(page);
 	const unexpected: string[] = [];
 	const nonces = new Set<string>();
 	page.on("pageerror", () => unexpected.push("page error"));
@@ -105,6 +107,19 @@ test("each portal document opens locally with the expected tab and response poli
 					fullPage: true,
 					animations: "disabled",
 				});
+			}
+			const skip = page.getByRole("link", { name: "本文へ移動" });
+			await page.keyboard.press(nextKey);
+			await expect(skip).toBeFocused();
+			await expect(skip).toBeInViewport();
+			await page.keyboard.press("Enter");
+			const content = page.getByRole("main");
+			await expect(content).toBeFocused();
+			await expect(content).toHaveAttribute("tabindex", "-1");
+			await expect(content.getByRole("heading", { level: 1 })).toBeInViewport();
+			if (name !== "settings") {
+				await page.keyboard.press(nextKey);
+				await expect(content.locator(":focus")).toHaveCount(1);
 			}
 		});
 	}

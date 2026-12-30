@@ -237,6 +237,9 @@ dialog::backdrop {
 .skip:focus {
   top: 0.4rem;
 }
+main:focus-visible {
+  outline-offset: -4px;
+}
 @media (max-width: 25rem) {
   nav {
     gap: 0;

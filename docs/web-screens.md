@@ -17,4 +17,6 @@ The normal browser suite runs these checks without saving images. With capture e
 | 医療費サンプル | Ten synthetic cases available. Opening the page downloads nothing | `expenses.png` |
 | 設定 | Identity and privacy services unconfigured, card reading unavailable | `settings.png` |
 
+On each page, press Tab to reveal **本文へ移動**, then Enter to move focus to the main content. The focus outline sits inside the viewport. The next Tab reaches a control within the content on screens with interactive examples. Settings has no such control. The browser check uses the keyboard navigation mode detected for each browser.
+
 The test checks Japanese headings, navigation, viewport width and the existing response policy on each direct visit. The browser blocks and reports unexpected origins, API requests and non-GET requests. Use the separate [clinical exercise](clinical-baseline.md) and [expense walkthrough](expense-preview.md) to check actions after the initial load. These checks do not establish release or hosting approval.

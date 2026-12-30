@@ -19,7 +19,9 @@ export default async function Layout({ children }: { children: ReactNode }) {
           <div className="brand">健康ポータル</div>
           <Navigation />
         </header>
-        <main id="content">{children}</main>
+        <main id="content" tabIndex={-1}>
+          {children}
+        </main>
       </body>
     </html>
   );
