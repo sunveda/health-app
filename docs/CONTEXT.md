@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#249](https://github.com/sunveda/health-app/pull/249), [S15 iOS checks](development.md#ios-macos) cover returning to a synthetic expense review from Settings after acknowledgement and during preview. The same sample requires fresh confirmation.
+
 - After [#248](https://github.com/sunveda/health-app/pull/248), [S15 regression checks](development.md#check-a-hosted-ios-run) can require a named test on a fresh hosted simulator run. [#247](https://github.com/sunveda/health-app/actions/runs/52708965345/job/163126352316) passed the day-change test and all 33 required cases.
 
 - After [#247](https://github.com/sunveda/health-app/pull/247), the [S15 run checker](development.md#check-a-hosted-ios-run) can identify required simulator cases without a pass on a verified failed inventory. On [#245](https://github.com/sunveda/health-app/actions/runs/52706194155/job/163117234511) it reports the day-change test, 32 passes and one failure.

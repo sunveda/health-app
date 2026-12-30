@@ -315,6 +315,27 @@ final class ExpenseWalkthroughTests: XCTestCase {
         app.tapRow(acknowledge)
         app.tapRow(app.buttons["確認を取り消す"])
         XCTAssertFalse(open.exists)
+
+        func returnFromSettings(file: StaticString = #filePath, line: UInt = #line) {
+            let settings = app.buttons.matching(identifier: "Settings").firstMatch
+            XCTAssertTrue(settings.waitForExistence(timeout: 5), file: file, line: line)
+            settings.tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), file: file, line: line)
+            app.buttons.matching(identifier: "Expenses").firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5), file: file, line: line)
+            XCTAssertTrue(app.staticTexts["集計額　20,000円"].exists, file: file, line: line)
+            app.reveal(acknowledge)
+            XCTAssertTrue(acknowledge.isHittable, file: file, line: line)
+            XCTAssertFalse(app.buttons["確認を取り消す"].exists, file: file, line: line)
+            XCTAssertFalse(open.exists, file: file, line: line)
+            XCTAssertFalse(app.navigationBars["出力プレビュー（見本）"].exists, file: file, line: line)
+            XCTAssertFalse(app.buttons["プレビューを閉じる"].exists, file: file, line: line)
+        }
+
+        app.tapRow(acknowledge)
+        app.reveal(open)
+        XCTAssertTrue(open.isHittable)
+        returnFromSettings()
         app.tapRow(acknowledge)
         app.tapRow(open)
         XCTAssertTrue(app.navigationBars["出力プレビュー（見本）"].waitForExistence(timeout: 5))
@@ -323,6 +344,10 @@ final class ExpenseWalkthroughTests: XCTestCase {
         XCTAssertTrue(included.exists)
         XCTAssertTrue(app.staticTexts["集計対象額　20,000円"].exists)
         XCTAssertFalse(excluded.exists)
+        returnFromSettings()
+        app.tapRow(acknowledge)
+        app.tapRow(open)
+        XCTAssertTrue(app.navigationBars["出力プレビュー（見本）"].waitForExistence(timeout: 5))
         app.tapRow(app.buttons["プレビューを閉じる"])
         XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5))
         XCTAssertFalse(open.exists)
