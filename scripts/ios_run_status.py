@@ -275,7 +275,43 @@ def verified_pass(job, gates, message, require_fresh):
     return 0, message + " Verified fresh execution."
 
 
-def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, history=False):
+RATE_LIMIT = re.compile(
+    rb"([0-9T:-]{19})(?:\.[0-9]+)?Z +> Could not GET "
+    rb"'https://repo\.maven\.apache\.org/maven2/org/robolectric/"
+    rb"(nativeruntime-dist-compat|android-all-instrumented)/([a-zA-Z0-9._-]+)/\2-\3\.jar'\. "
+    rb"Received status code 429 from server: Too Many Requests"
+)
+
+
+def android_download_note(job):
+    """Match only a known Maven JAR in the failed stage of this exact job."""
+    unknown = "\nCould not verify Android download details."
+    try:
+        gates = ("Stage Robolectric test images", "Build and test Android app")
+        failures = [s for s in job["steps"] if s["name"] in gates and s["conclusion"] == "failure"]
+        if not failures:
+            return ""
+        step, = failures
+        if step["status"] != "completed" or sum(s["name"] == step["name"] for s in job["steps"]) != 1:
+            return unknown
+        start, end = timestamp(step["started_at"]), timestamp(step["completed_at"])
+        if not (timestamp(job["created_at"]) <= timestamp(job["started_at"]) <= start <= end
+                <= timestamp(job["completed_at"])):
+            return unknown
+        hits = set()
+        for line in job_log(job["id"]).splitlines():
+            match = RATE_LIMIT.fullmatch(line)
+            if match and start <= timestamp(match[1].decode("ascii") + "Z") <= end:
+                hits.add("native runtime" if match[2] == b"nativeruntime-dist-compat" else "SDK image")
+        if hits:
+            return ("\nMaven Central HTTP 429 recorded for the Robolectric "
+                    + " and ".join(sorted(hits)) + " during " + ANDROID_GATES[step["name"]] + ".")
+        return "\nNo matching Robolectric download limit found in the failed stage."
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError, TypeError):
+        return unknown
+
+
+def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, history=False, download_note=False):
     sha, ios_id, attempt = identity(ios, run_id, None)
     matches = [j for j in jobs if j["name"] == "Android build and test"
                and j["run_attempt"] == attempt]
@@ -297,7 +333,8 @@ def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, hist
     if result in UNSUCCESSFUL:
         failed = [ANDROID_GATES[s["name"]] for s in steps if s["name"] in ANDROID_GATES
                   and s["conclusion"] in ("failure", "timed_out")]
-        return 1, prefix + result + (" · " + ", ".join(failed) if failed else "") + "."
+        note = android_download_note(job) if download_note and result == "failure" else ""
+        return 1, prefix + result + (" · " + ", ".join(failed) if failed else "") + "." + note
     if result != "success":
         return 2, prefix + "unverified result."
     missing = missing_gate(steps, ANDROID_GATES)
@@ -447,17 +484,21 @@ def runner_note(jobs):
     return unknown
 
 
-def inventory_lines(job_id, prefixes):
-    """Select timestamped verifier lines without printing any log content."""
+def job_log(job_id):
     result = subprocess.run(
         # Build logs contain ANSI sequences. Keep bytes in the pipe and never echo them.
         ["gh", "api", "--method", "GET", "--hostname", "github.com", "--allow-escape-sequences",
          f"repos/sunveda/health-app/actions/jobs/{job_id}/logs"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, check=True,
     )
+    return result.stdout
+
+
+def inventory_lines(job_id, prefixes):
+    """Select timestamped verifier lines without printing any log content."""
     # Ignore unrelated build output. Reject duplicate, malformed or inconsistent summaries.
     lines = []
-    for raw in result.stdout.splitlines():
+    for raw in job_log(job_id).splitlines():
         stamp, _, text = raw.partition(b" ")
         if not text.startswith(prefixes):
             continue
@@ -513,10 +554,14 @@ def main(argv=None):
                         help="Check the newest iOS cancellation without steps for a runner assignment failure")
     parser.add_argument("--counts", action="store_true",
                         help="Read the verified simulator log for the latest successful iOS result")
+    parser.add_argument("--android-download-note", action="store_true",
+                        help="Check a failed Android step for a Robolectric Maven 429 with --both-platforms")
     parser.add_argument("--android-counts", action="store_true",
                         help="Read verified Android inventory totals with --both-platforms")
     parser.add_argument("--head", help="Expected full lowercase commit SHA")
     args = parser.parse_args(argv)
+    if args.android_download_note and not args.both_platforms:
+        parser.error("Use --android-download-note with --both-platforms.")
     if args.android_counts and not args.both_platforms:
         parser.error("Use --android-counts with --both-platforms.")
     targets = args.pr or [args.run_id]
@@ -591,7 +636,8 @@ def check_run(args, *, pending=None, output=None, errors=None):
             if latest["run_attempt"] == newest:
                 android_code, android_message = android_status(
                     jobs["jobs"], args.run_id, latest, require_fresh=args.require_fresh,
-                    counts=args.android_counts, history=args.history)
+                    counts=args.android_counts, history=args.history,
+                    download_note=args.android_download_note)
             elif not args.history:
                 raise ValueError("Missing latest iOS attempt")
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
