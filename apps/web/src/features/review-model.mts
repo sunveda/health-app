@@ -4,7 +4,10 @@ import {
   type SyntheticExpenseLine,
 } from "@health-app/expense-domain/synthetic-expense-preview";
 
-import labels from "@health-app/expense-domain/synthetic-labels-ja.json" with { type: "json" };
+import { expenseCases } from "@health-app/expense-domain/synthetic-expense-cases";
+import labels from "@health-app/expense-domain/synthetic-labels-ja.json" with {
+  type: "json",
+};
 
 export interface ReviewState {
   readonly scenario: SyntheticExpenseCase;
@@ -17,6 +20,7 @@ export type ReviewAction =
   | { type: "document"; id: string; documented: boolean }
   | { type: "category"; id: string; category: string }
   | { type: "removeLine" | "editAmounts"; id: string }
+  | { type: "restoreLine"; id: string }
   | { type: "undoRemove" }
   | { type: "addLine" }
   | {
@@ -113,6 +117,7 @@ export function updateReview(
   if (
     action.type === "createLine" ||
     action.type === "applyAmounts" ||
+    action.type === "restoreLine" ||
     action.type === "document" ||
     action.type === "category"
   ) {
@@ -151,7 +156,16 @@ export function updateReview(
       const line = scenario.lines.find((item) => item.id === action.id);
       if (!line) return state;
       let updated: SyntheticExpenseLine;
-      if (action.type === "category") {
+      if (action.type === "restoreLine") {
+        const original = expenseCases
+          .find(
+            (sample) =>
+              sample.id === scenario.id && sample.taxYear === scenario.taxYear,
+          )
+          ?.lines.find((item) => item.id === line.id);
+        if (!original || !changedLines([original], [line]).length) return state;
+        updated = original;
+      } else if (action.type === "category") {
         if (
           !Object.hasOwn(labels.category, action.category) ||
           line.category === action.category

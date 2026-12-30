@@ -240,8 +240,12 @@ export function ExpenseReview({
 
 function SampleChanges({
   changes,
+  disabled,
+  onRestore,
 }: {
   changes: ReturnType<typeof changedLines>;
+  disabled: boolean;
+  onRestore: (id: string) => void;
 }) {
   if (!changes.length) return null;
   const categoryName = (key: string) =>
@@ -296,6 +300,17 @@ function SampleChanges({
                     ),
                 )}
               </dl>
+              {before && after && (
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-label={`元の明細に戻す（${id}）`}
+                  disabled={disabled}
+                  onClick={() => onRestore(id)}
+                >
+                  元の明細に戻す
+                </button>
+              )}
             </li>
           );
         })}
@@ -316,11 +331,12 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
   const titleId = useId();
   const removalId = useId();
   const linePrefix = useId();
-  const focusAfterRemoval = useRef<string | null>(null);
+  const focusAfterChange = useRef<string | null>(null);
   useEffect(() => {
-    if (focusAfterRemoval.current) {
-      document.getElementById(focusAfterRemoval.current)?.focus();
-      focusAfterRemoval.current = null;
+    if (focusAfterChange.current) {
+      if (!state.error)
+        document.getElementById(focusAfterChange.current)?.focus();
+      focusAfterChange.current = null;
     }
   });
   const removed = state.removed;
@@ -395,6 +411,11 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
       </section>
       <SampleChanges
         changes={changedLines(original.lines, state.scenario.lines)}
+        disabled={!!editor || state.step === "preview"}
+        onRestore={(id) => {
+          focusAfterChange.current = `${linePrefix}${id}category`;
+          dispatch({ type: "restoreLine", id });
+        }}
       />
       <section className="card">
         <h2>明細</h2>
@@ -460,7 +481,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
               id={removalId + line.lineId}
               aria-label={`明細を取り除く（${line.lineId}）`}
               onClick={() => {
-                focusAfterRemoval.current = removalId;
+                focusAfterChange.current = removalId;
                 dispatch({ type: "removeLine", id: line.lineId });
               }}
             >
@@ -505,7 +526,7 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
               className="secondary"
               aria-label={`取り消して明細を戻す（${removed.line.id}）`}
               onClick={() => {
-                focusAfterRemoval.current = removalId + removed.line.id;
+                focusAfterChange.current = removalId + removed.line.id;
                 dispatch({ type: "undoRemove" });
               }}
             >
