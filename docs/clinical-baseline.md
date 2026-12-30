@@ -245,6 +245,12 @@ In the offline transfer exercise, trigger a size mismatch or confirm discard of 
 
 Repeat with a session switch before checking. The other user cannot see or operate the reviewer section. Returning as the owner permits inspection without renewing the old transfer grant. A lookup never removes data or creates a quarantine entry. This local exercise models no provider API.
 
+#### Rehearse a delayed cleanup result
+
+After either lost cleanup reply, choose **削除結果の応答を保留する**. The simulated lookup takes a snapshot without sending another deletion. Choose **保留した削除結果を受け取る** to use that result. Checking again immediately supersedes it. For example, start with a missed request, hold the check, check again, and finish the removal. Deliver the old reply. It cannot restore the retry button or replace the completed result.
+
+Switching users, signing out or hiding the page discards the held reply. On return the owner may still check an unresolved cleanup. Expiry of the upload permission alone does not cancel a reviewer's cleanup check. These buttons model only a page-local sequence with fictional outcomes.
+
 #### Discard an unfinished transfer
 
 In the [offline transfer exercise](prototypes/clinical-transfer.html), expire the fictional permission before confirming the transfer. Alternatively, leave the session and return as the owner. Choose **未完了の送信データを削除する**. Cancel once and verify that nothing has been removed. Repeat and choose **削除を確定する**. The previous permission must stay unusable. Interrupt cleanup, switch accounts, then return as the owner and retry cleanup. The document count stays at zero. A finished cleanup cannot restore permission.

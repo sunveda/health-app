@@ -507,3 +507,93 @@ for (const origin of ["rejected", "discarded"]) {
 		expect(requests).toEqual([]);
 	});
 }
+
+for (const origin of ["discarded", "rejected"]) {
+	test(`delayed cleanup checks stay read-only and retire after a session change for ${origin}`, async ({
+		page,
+		context,
+	}) => {
+		await context.setOffline(true);
+		await page.setViewportSize({ width: 320, height: 800 });
+		await page.goto(exercise);
+		await page.addStyleTag({ content: "html {font-size:200% !important}" });
+		const click = (id: string) => page.locator("#" + id).click();
+		if (origin === "rejected") {
+			await page.locator('input[value="7"]').check();
+			await click("finish");
+		} else {
+			await click("expire");
+			await click("discard");
+			await click("confirm");
+		}
+		const state = page.locator("#cleanup-state");
+		const deliver = page.locator("#cleanup-deliver");
+		const remove = page.locator("#remove");
+		const check = page.locator("#cleanup-check");
+		const note = page.locator("#cleanup-note");
+		await click("cleanup-missed");
+		await click("cleanup-hold");
+		await expect(deliver).toBeFocused();
+		await expect(remove).toBeDisabled();
+		await expect(note).toContainText("再送していません");
+		await click("switch-user");
+		await expect(note).toBeEmpty();
+		await click("return");
+		await expect(deliver).toBeHidden();
+		await deliver.evaluate((el) => (el as HTMLButtonElement).click());
+		await expect(state).toContainText("確認できません");
+		await expect(remove).toBeDisabled();
+		await click("cleanup-hold");
+		await deliver.press("Enter");
+		await expect(remove).toBeFocused();
+		await expect(state).toContainText("再試行が必要");
+		await click("cleanup-lost");
+		await click("cleanup-hold");
+		await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+		await click("return");
+		await expect(deliver).toBeHidden();
+		await expect(check).toBeVisible();
+		await click("cleanup-hold");
+		await deliver.press("Enter");
+		await expect(state).toHaveText("受信データを削除しました。");
+		await expect(remove).toBeDisabled();
+		await expect(page.locator("#count")).toHaveText("0");
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(320);
+	});
+}
+
+for (const again of ["completed", "unknown"]) {
+	test(`a delayed missed cleanup cannot overwrite a newer ${again} removal`, async ({
+		page,
+		context,
+	}) => {
+		await context.setOffline(true);
+		await page.goto(exercise);
+		const click = (id: string) => page.locator("#" + id).click();
+		await page.locator('input[value="9"]').check();
+		await click("finish");
+		await click("cleanup-missed");
+		await click("cleanup-hold");
+		await click("cleanup-check");
+		await click(again === "completed" ? "remove" : "cleanup-lost");
+		const state = page.locator("#cleanup-state");
+		const before = (await state.textContent()) ?? "";
+		await click("cleanup-deliver");
+		await expect(state).toHaveText(before);
+		await expect(page.locator("#cleanup-note")).toContainText(
+			"古い削除結果を破棄",
+		);
+		await expect(page.locator("#remove")).toBeDisabled();
+		if (again === "unknown") {
+			await expect(page.locator("#cleanup-check")).toBeFocused();
+			await click("cleanup-hold");
+			await click("expire");
+			await click("cleanup-deliver");
+		}
+		await expect(state).toHaveText("受信データを削除しました。");
+		await expect(page.locator("#finish")).toBeFocused();
+		await expect(page.locator("#count")).toHaveText("0");
+	});
+}
