@@ -152,6 +152,62 @@ test("the full scenario labels wrap at double text size and arrow keys reset a p
 	);
 });
 
+test("manual pause hides the exercise and discards an unsubmitted confirmation", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 800 });
+	await page.evaluate(() => {
+		document.documentElement.style.fontSize = "200%";
+	});
+	const pause = button(page, "見本を一時停止");
+	await expect(pause).toHaveAttribute("aria-keyshortcuts", "Escape");
+	await expect
+		.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+		.toBe(320);
+	await button(page, "内容を確認しました").press("Enter");
+	const stale = await button(page, "送信を試す").elementHandle();
+	await pause.press("Enter");
+	const resume = button(page, "見本を再開する");
+	await expect(resume).toBeFocused();
+	await expect(page.locator("#exercise")).toBeHidden();
+	await expect(page.getByRole("button")).toHaveCount(1);
+	await expect(page.locator("body")).not.toHaveText(/12,000円/, {
+		useInnerText: true,
+	});
+	await resume.press("Space");
+	await stale?.evaluate((el) => (el as HTMLButtonElement).click());
+	await expect(panel(page)).toBeFocused();
+	await expect(button(page, "送信を試す")).toHaveCount(0);
+	await expect(button(page, "内容を確認しました")).toBeVisible();
+	await expect(page.locator("#counts")).toHaveText("送信操作 0回　照会 0回");
+});
+
+test("Escape hides a pending or recovered receipt without replaying a lookup", async ({
+	page,
+}) => {
+	await send(page);
+	await button(page, "受付状況を照会").press("Enter");
+	const history = page.locator("#history");
+	await history.locator("summary").press("Enter");
+	for (const count of [1, 2]) {
+		await page.keyboard.press("Escape");
+		await page.keyboard.press("Escape");
+		await expect(button(page, "見本を再開する")).toBeFocused();
+		await expect(history).toBeHidden();
+		await expect(page.locator("#counts")).toBeHidden();
+		await button(page, "見本を再開する").press("Enter");
+		await expect(panel(page)).toBeFocused();
+		await expect(history).not.toHaveAttribute("open", "");
+		await expect(page.locator("#events li")).toHaveCount(count + 1);
+		await expect(page.locator("#counts")).toHaveText(
+			`送信操作 1回　照会 ${count}回`,
+		);
+		await expect(button(page, "送信を試す")).toHaveCount(0);
+		if (count === 1) await button(page, "もう一度照会").press("Enter");
+	}
+	await expect(panel(page)).toContainText("DEMO-001");
+});
+
 test("leaving a confirmation requires fresh review and ignores a delayed send", async ({
 	page,
 }) => {

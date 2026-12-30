@@ -111,6 +111,8 @@ An uncertain result offers lookup only. The comparison appears only after a reje
 
 ### Resume the receipt exercise
 
+Choose **見本を一時停止** or press **Escape** to hide the sample without switching tabs. Only the pause notice and **見本を再開する** remain. Resume to continue at the previous step. If you paused before sending, review the details again. The history stays closed until you open it. No send, lookup or new entry occurs on pause or resume. This hides the practice screen on the device. Anyone with access to the tab can resume it.
+
 Open **操作履歴（見本）** after a send. Each entry identifies a send or lookup, its number, the practice desk and the result known at that step. An unanswered send stays unknown in that entry even when a later lookup succeeds. Compare the two lost-response scenarios through the first failed lookup. Their histories must match. A second send appears only after a fresh review following rejection or confirmed absence. The list contains no amounts, personal details or receipt numbers.
 
 Pausing hides and closes the history. Resuming preserves the entries without recording a new action. Changing scenario, resetting or reloading clears the list. This practice history lives in the open page only.

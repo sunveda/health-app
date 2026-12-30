@@ -11,6 +11,7 @@
   main { max-width: 38rem; margin: auto; padding: clamp(1rem, 5vw, 2.5rem); overflow-wrap: anywhere; }
   header { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; align-items: center; }
   header strong { border-left: .32rem solid #18836a; padding-left: .65rem; }
+  header strong, h1, header button, #resume { text-wrap: balance; word-break: keep-all; }
   h1 { font-size: 1.5rem; line-height: 1.4; margin: 1.25rem 0 .5rem; }
   h2 { font-size: 1.15rem; margin: 0; }
   p { margin: .5rem 0 1rem; }
@@ -41,13 +42,17 @@
 </style>
 <main>
   <div id="paused" hidden>
-    <h1>操作を一時停止しました</h1>
+    <h1>操作を<wbr>一時停止<wbr>しました</h1>
     <p>再開しても送信や照会は行いません。送信前の確認はやり直してください。</p>
-    <button class="primary" id="resume" type="button">見本を再開する</button>
+    <button class="primary" id="resume" type="button">見本を<wbr>再開する</button>
   </div>
   <div id="exercise">
-  <header><strong>医療費　操作見本</strong><button id="reset" type="button">見本をリセット</button></header>
-  <h1>送信結果の確認</h1>
+  <header>
+    <strong>医療費　操作見本</strong>
+    <button id="pause" type="button" aria-keyshortcuts="Escape">見本を<wbr>一時停止</button>
+    <button id="reset" type="button">見本を<wbr>リセット</button>
+  </header>
+  <h1>送信結果の<wbr>確認</h1>
   <p>架空の明細で操作を試せます。実際の送信やファイルの作成は行いません。</p>
   <fieldset id="scenario">
     <legend>通信のシナリオ</legend>
@@ -297,6 +302,13 @@
     }
     if (!document.hidden) $('resume').focus();
   }
+  $('pause').onclick = pause;
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || exercise.hidden) return;
+    event.preventDefault();
+    pause();
+  });
   $('resume').onclick = () => {
     if (document.hidden || paused.hidden) return;
     paused.hidden = true;
