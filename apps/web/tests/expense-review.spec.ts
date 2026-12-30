@@ -215,11 +215,33 @@ test("reviews applied changes with equal totals and clears them on sample switch
     .getByRole("button", { name: "明細を取り除く（SYNTH-LINE-004）" })
     .click();
   await expect(items.first()).toContainText("削除 · SYNTH-LINE-004");
+  await expect(items.first().getByRole("button")).toHaveCount(0);
   await expect(items.first()).toContainText("￥6,200");
   await expect(items.first()).not.toContainText("￥6,300");
   await page.getByRole("button", { name: /取り消して明細を戻す/ }).click();
   await expect(items.first()).toContainText("￥6,200 から ￥6,300 へ");
-  await recording.uncheck();
+  await acknowledgement.check();
+  await items
+    .first()
+    .getByRole("button", { name: "元の明細に戻す（SYNTH-LINE-004）" })
+    .press("Enter");
+  await expect(
+    page.getByRole("combobox", { name: "サンプルの区分（SYNTH-LINE-004）" }),
+  ).toBeFocused();
+  await expect(acknowledgement).not.toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "出力プレビューを表示" }),
+  ).toBeDisabled();
+  await expect(recording).toBeChecked();
+  await expect(toggle).toContainText("1件");
+  await items
+    .first()
+    .getByRole("button", { name: "元の明細に戻す（SYNTH-LINE-005）" })
+    .press("Enter");
+  await expect(changes).toHaveCount(0);
+  await expect(recording).not.toBeChecked();
+  await expect(acknowledgement).toHaveCount(0);
+  await recording.check();
   await expect(toggle).toContainText("1件");
   await choose.selectOption("SYNTH-CASE-empty");
   await expect(changes).toHaveCount(0);

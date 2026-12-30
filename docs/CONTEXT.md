@@ -35,6 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#272](https://github.com/sunveda/health-app/pull/272), the synthetic expense comparison can restore an edited line to its original values. Other edits stay in place and the preview requires a fresh acknowledgement.
 - After [#271](https://github.com/sunveda/health-app/pull/271), the [S15 checker](development.md#check-a-hosted-ios-run) can distinguish a verified XcodeGen connection timeout from simulator failures across retries. Use `--generator-note --history`.
 
 - After [#270](https://github.com/sunveda/health-app/pull/270), the [iOS generator installer](development.md#ios-macos) can recover from [the download timeout on #269](https://github.com/sunveda/health-app/actions/runs/52753349052/job/163284153901) by fetching the same pinned archive once via GitHub’s release API.

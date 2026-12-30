@@ -318,3 +318,54 @@ test("undo restores one removed row in place and never overwrites a newer edit",
   assert.equal(undo(ack).step, "review");
   assert.deepEqual(undo(ack).scenario, scenario);
 });
+
+test("restoring one edited line uses the original case and requires a fresh review", () => {
+  const original = expenseCases.find((s) =>
+    s.id.endsWith("mixed-documented-and-review"),
+  );
+  const [first, second] = original.lines;
+  const other = { ...second, documented: true };
+  const edit = { ...first, amountJpy: 6300, reimbursedJpy: 300 };
+  const scenario = { ...original, lines: [other, edit] };
+  const state = { scenario, step: "acknowledged" };
+  const action = { type: "restoreLine", id: first.id };
+  const result = updateReview(state, action);
+  assert.deepEqual(result, {
+    step: "review",
+    scenario: { ...original, lines: [other, first] },
+  });
+  assert.equal(result.scenario.lines[0], other);
+  assert.equal(edit.amountJpy, 6300);
+  assert.equal(updateReview(result, action), result);
+  for (const blocked of [
+    { ...state, step: "preview" },
+    { ...state, editor: { kind: "add" } },
+    { ...state, scenario: { ...scenario, taxYear: 0 } },
+    { ...state, scenario: { ...scenario, id: "SYNTH-CASE-empty" } },
+    { ...state, scenario: { ...scenario, lines: [other] } },
+  ])
+    assert.equal(updateReview(blocked, action), blocked);
+  const changed = { ...edit, category: "cosmetic", documented: false };
+  const prior = {
+    ...state,
+    scenario: { ...scenario, lines: [changed] },
+    removed: { line: other, index: 1 },
+  };
+  assert.deepEqual(updateReview(prior, action), {
+    step: "review",
+    scenario: { ...original, lines: [first] },
+  });
+  const added = { ...edit, id: "SYNTH-LINE-WEB-3" };
+  const withAdded = { ...state, scenario: { ...scenario, lines: [added] } };
+  assert.equal(updateReview(withAdded, { ...action, id: added.id }), withAdded);
+  const full = {
+    ...scenario,
+    lines: [
+      { ...first, amountJpy: 0, reimbursedJpy: 0 },
+      { ...other, amountJpy: Number.MAX_SAFE_INTEGER, reimbursedJpy: 0 },
+    ],
+  };
+  const rejected = updateReview({ scenario: full, step: "review" }, action);
+  assert.equal(rejected.scenario, full);
+  assert.equal(rejected.error, "subtotal");
+});
