@@ -102,6 +102,26 @@ p {
   padding-inline-start: 1.25rem;
   margin: 0.5rem 0 0;
 }
+.sample-reset {
+  width: min(28rem, calc(100% - 24px));
+  max-width: calc(100% - 24px);
+  max-height: 90dvh;
+  padding: clamp(12px, 4vw, 1.25rem);
+  line-height: 1.4;
+}
+.sample-reset h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+.sample-reset p {
+  margin: 0.5rem 0;
+}
+.sample-reset button {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 0.25rem;
+  margin-top: 0.5rem;
+}
 .corrections button {
   min-height: 2.75rem;
   max-width: 100%;

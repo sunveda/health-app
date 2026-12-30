@@ -22,6 +22,7 @@ export type ReviewAction =
   | { type: "removeLine" | "editAmounts"; id: string }
   | { type: "restoreLine"; id: string }
   | { type: "restoreRemoved"; id: string }
+  | { type: "resetSample" }
   | { type: "undoRemove" }
   | { type: "addLine" }
   | {
@@ -71,6 +72,13 @@ export function wholeYen(input: string) {
   return value === 0 ? 0 : value;
 }
 
+function originalSample(scenario: SyntheticExpenseCase) {
+  return expenseCases.find(
+    (sample) =>
+      sample.id === scenario.id && sample.taxYear === scenario.taxYear,
+  );
+}
+
 export function updateReview(
   state: ReviewState,
   action: ReviewAction,
@@ -81,6 +89,13 @@ export function updateReview(
     step: "review" as const,
     ...(state.removed && { removed: state.removed }),
   };
+  if (action.type === "resetSample") {
+    if (editor || step === "preview") return state;
+    const source = originalSample(scenario);
+    if (!source || !changedLines(source.lines, scenario.lines).length)
+      return state;
+    return { scenario: source, step: "review" };
+  }
   if (action.type === "cancel") return review;
   if (action.type === "removeLine" || action.type === "undoRemove") {
     if (editor || step === "preview") return state;
@@ -158,10 +173,7 @@ export function updateReview(
       action.type === "restoreRemoved"
     ) {
       if (editor || step === "preview") return state;
-      const source = expenseCases.find(
-        (sample) =>
-          sample.id === scenario.id && sample.taxYear === scenario.taxYear,
-      );
+      const source = originalSample(scenario);
       if (!source) return state;
       const index = source.lines.findIndex((item) => item.id === action.id);
       const original = source.lines[index];
