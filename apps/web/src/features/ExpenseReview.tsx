@@ -238,13 +238,42 @@ export function ExpenseReview({
   );
 }
 
+type Preview = ReturnType<typeof evaluateSyntheticPreview>;
+
+function previewAmount(preview: Preview) {
+  const label =
+    preview.calculationStatus === "review_required"
+      ? "暫定小計"
+      : preview.calculationStatus === "not_available"
+        ? labels.status.not_available
+        : "集計額";
+  return label + " " + formatYen(preview.eligibleAmountJpy);
+}
+
+function contribution(line?: Preview["lines"][number]) {
+  if (!line) return "明細なし";
+  const reason = line.reviewReason
+    ? "（" + labels.reason[line.reviewReason] + "）"
+    : "";
+  return (
+    labels.disposition[line.disposition] +
+    reason +
+    " " +
+    formatYen(line.eligibleAmountJpy)
+  );
+}
+
 function SampleChanges({
+  original,
+  current,
   changes,
   disabled,
   onRestore,
   onReset,
 }: {
   onReset: () => void;
+  original: NamedExpenseCase;
+  current: Preview;
   changes: ReturnType<typeof changedLines>;
   disabled: boolean;
   onRestore: (id: string, type: "restoreLine" | "restoreRemoved") => void;
@@ -258,6 +287,12 @@ function SampleChanges({
     trigger.current?.focus();
   }
   if (!changes.length) return null;
+  const initial = evaluateSyntheticPreview(original);
+  const delta = current.eligibleAmountJpy - initial.eligibleAmountJpy;
+  const entries = (preview: Preview) =>
+    new Map(preview.lines.map((line) => [line.lineId, line]));
+  const fromLines = entries(initial);
+  const toLines = entries(current);
   const categoryName = (key: string) =>
     Object.hasOwn(labels.category, key)
       ? labels.category[key as keyof typeof labels.category]
@@ -269,6 +304,24 @@ function SampleChanges({
         元の内容から現在の内容への変更を示します。集計額が変わらない場合も表示します。
         削除した明細を復元すると、編集前のサンプルの値に戻ります。
       </p>
+      <dl className="values sample-totals">
+        <div>
+          <dt>元のサンプル</dt>
+          <dd>{previewAmount(initial)}</dd>
+        </div>
+        <div>
+          <dt>変更後</dt>
+          <dd>{previewAmount(current)}</dd>
+        </div>
+        <div>
+          <dt>差額</dt>
+          <dd>
+            {delta === 0
+              ? "変化なし"
+              : formatYen(Math.abs(delta)) + (delta > 0 ? " 増加" : " 減少")}
+          </dd>
+        </div>
+      </dl>
       <button
         className="secondary"
         type="button"
@@ -308,6 +361,8 @@ function SampleChanges({
       </dialog>
       <ul>
         {changes.map(({ id, before, after }) => {
+          const fromAmount = contribution(fromLines.get(id));
+          const toAmount = contribution(toLines.get(id));
           const restoreLabel = after
             ? "元の明細に戻す"
             : "元のサンプルから復元";
@@ -350,6 +405,14 @@ function SampleChanges({
                       </div>
                     ),
                 )}
+                <div>
+                  <dt>集計への反映</dt>
+                  <dd>
+                    {fromAmount === toAmount
+                      ? fromAmount + "（変化なし）"
+                      : fromAmount + " から " + toAmount + " へ"}
+                  </dd>
+                </div>
               </dl>
               {before && (
                 <button
@@ -469,6 +532,8 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
         )}
       </section>
       <SampleChanges
+        original={original}
+        current={preview}
         changes={changedLines(original.lines, state.scenario.lines)}
         disabled={!!editor || state.step === "preview"}
         onReset={() => {

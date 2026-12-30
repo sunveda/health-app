@@ -35,6 +35,7 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#275](https://github.com/sunveda/health-app/pull/275), the [web expense review](web-screens.md) compares original and edited synthetic totals and each changed line’s contribution, including provisional and unchanged amounts.
 - After [#274](https://github.com/sunveda/health-app/pull/274), the [web expense sample](web-screens.md) supports resetting all changes in place. Confirmation restores the original lines and clears acknowledgement. Cancel keeps the review intact.
 - After [#273](https://github.com/sunveda/health-app/pull/273), the web expense example can [recover removed sample lines](web-screens.md) individually in their original order. Undo still recovers the most recently removed line with its edits.
 - After [#272](https://github.com/sunveda/health-app/pull/272), the synthetic expense comparison can restore an edited line to its original values. Other edits stay in place and the preview requires a fresh acknowledgement.

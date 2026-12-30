@@ -816,3 +816,63 @@ test("cancel keeps edits and reset restores the chosen sample without changing y
   await expect(choose).toHaveValue(id);
   expect(calls).toEqual([]);
 });
+
+test("compares provisional and ready totals with each changed contribution", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/expenses");
+  const requests: string[] = [];
+  page.on("request", (req) => requests.push(req.method()));
+  await page
+    .getByLabel("サンプルを選択")
+    .selectOption("SYNTH-CASE-mixed-documented-and-review");
+  const changes = page.locator(".sample-changes");
+  const totals = changes.locator(".sample-totals");
+  const first = page.getByLabel("サンプルの区分（SYNTH-LINE-004）");
+  const second = page.getByLabel("サンプルの記録あり（SYNTH-LINE-005）");
+  await second.check();
+  await changes.locator("summary").press("Enter");
+  await expect(totals.locator("dd")).toHaveText([
+    "暫定小計 ￥6,000",
+    "集計額 ￥15,000",
+    "￥9,000 増加",
+  ]);
+  await expect(changes.getByRole("listitem")).toContainText(
+    "要確認（必要な記録がありません） ￥0 から 集計対象 ￥9,000 へ",
+  );
+  await first.selectOption("cosmetic");
+  await expect(totals.locator("dd").last()).toHaveText("￥3,000 増加");
+  await expect(changes.getByRole("listitem").first()).toContainText(
+    "集計対象 ￥6,000 から 対象外の区分 ￥0 へ",
+  );
+  await second.uncheck();
+  await expect(totals.locator("dd")).toHaveText([
+    "暫定小計 ￥6,000",
+    "暫定小計 ￥0",
+    "￥6,000 減少",
+  ]);
+  await first.selectOption("inpatient");
+  await expect(totals.locator("dd").last()).toHaveText("変化なし");
+  await expect(changes.getByRole("listitem")).toContainText(
+    "集計対象 ￥6,000（変化なし）",
+  );
+  await page
+    .getByRole("button", { name: "明細を取り除く（SYNTH-LINE-005）" })
+    .click();
+  await expect(totals.locator("dd")).toHaveText([
+    "暫定小計 ￥6,000",
+    "集計額 ￥6,000",
+    "変化なし",
+  ]);
+  await expect(changes.getByRole("listitem").last()).toContainText(
+    "要確認（必要な記録がありません） ￥0 から 明細なし へ",
+  );
+  await page
+    .getByRole("button", { name: "明細を取り除く（SYNTH-LINE-004）" })
+    .click();
+  await expect(totals.locator("dd").nth(1)).toHaveText(
+    "対象となる金額がありません ￥0",
+  );
+  expect(requests).toEqual([]);
+});
