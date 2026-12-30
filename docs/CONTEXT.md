@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#262](https://github.com/sunveda/health-app/pull/262), the [S15 mobile checker](development.md#check-a-hosted-ios-run) rechecks a newly queued iOS retry once if the matching Android entry is missing. This occurred on [#261](https://github.com/sunveda/health-app/pull/261). Android passed all 38 required cases on [#262](https://github.com/sunveda/health-app/actions/runs/52737567935/job/163222594768).
+
 - After [#261](https://github.com/sunveda/health-app/pull/261), [S15 Android checks](development.md#android) require 38 debug cases. Interrupting a synthetic heart rate read keeps steps available on the same day. Restoring access requires a new read before the value returns.
 
 - After [#260](https://github.com/sunveda/health-app/pull/260), [S15 timings](development.md) distinguish GitHub cleanup from completed native checks. [#257 iOS](https://github.com/sunveda/health-app/actions/runs/52727794520/job/163197953040) passed 34 tests and spent 47 seconds in the final GitHub step.
