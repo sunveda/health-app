@@ -1386,6 +1386,35 @@ class RunStatusTests(unittest.TestCase):
         self.assertIn("since setup began · 0m 02s", text)
         self.assertNotIn("creation to setup", summarize_history(data, 42)[1])
 
+    @patch("ios_run_status.runner_annotations")
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_setup_summary_separates_assignment_retry_gap_and_first_try(self, resolve, read, annotations):
+        resolve.side_effect = lambda pr, head: (42, "a"*40, 1 if pr == 20 else 2)
+        annotations.return_value = [dict(annotation_level="failure",
+            message="The job was not acquired by Runner of type hosted even after multiple attempts")]
+        first = dict(self.capacity_job(), run_attempt=1, labels=["macos-15-intel"])
+        old = dict(self.job, run_attempt=1, id=55, runner_id=0, runner_name="", labels=["macos-15"],
+                   steps=[], conclusion="cancelled", created_at="2025-12-31T23:44:00Z",
+                   completed_at="2025-12-31T23:59:01Z")
+        retry = dict(first, run_attempt=2, status="in_progress", conclusion=None, completed_at=None,
+                     steps=first["steps"][:1])
+        read.side_effect = [dict(total_count=len(jobs), jobs=jobs) for jobs in
+                            ([first], [retry, old], [dict(old, runner_id=7), retry],
+                             [dict(old, completed_at="2026-01-01T00:00:01Z"), retry],
+                             [dict(retry, created_at="private"), old])]
+        with redirect_stdout(io.StringIO()) as out:
+            args = [arg for n in range(20, 25) for arg in ("--pr", str(n))]
+            self.assertEqual(main([*args, "--timings", "--runner-note", "--history"]), 3)
+        text = out.getvalue().split("Health App iOS summary")[-1]
+        label = "First iOS job creation to setup"
+        self.assertIn(label + " · #20 (macos-15-intel, 0m 06s on first attempt)", text)
+        self.assertIn(label + " · #21 (macos-15-intel, 16m 06s total, "
+                      "15m 01s before cancellation, 0m 59s between jobs, 0m 06s on retry)", text)
+        self.assertEqual(text.count(" on retry)"), 1)
+        self.assertEqual(read.call_count, 5)
+        self.assertNotIn("private", text)
+
     def capacity_job(self):
         setup = dict(name="Set up job", number=1, status="completed", conclusion="success",
                      started_at="2026-01-01T00:00:06Z", completed_at="2026-01-01T00:00:07Z")
