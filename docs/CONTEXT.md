@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#255](https://github.com/sunveda/health-app/pull/255), [S15 iOS checks](development.md) require a fresh read when reopening the same synthetic day, including after an empty refresh, dismissal and retry. [#255 Android](https://github.com/sunveda/health-app/actions/runs/52723060122/job/163173604121) passed all 35 required cases.
+
 - After [#254](https://github.com/sunveda/health-app/pull/254), [S15 Android checks](development.md) cover Back and tab changes during a synthetic wellness read. [#254 Android](https://github.com/sunveda/health-app/actions/runs/52721227195/job/163167453812) passed 33 required cases, including both expense confirmation checks.
 
 - After [#253](https://github.com/sunveda/health-app/pull/253), [S15 Android checks](development.md) cover fresh expense confirmation after a tab change and across two synthetic years with equal totals. [#250](https://github.com/sunveda/health-app/actions/runs/52714555943/job/163157327905) passed all 31 original Android cases on retry.

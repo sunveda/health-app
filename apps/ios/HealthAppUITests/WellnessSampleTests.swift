@@ -230,6 +230,64 @@ final class WellnessSampleTests: XCTestCase {
         readSteps(expectZero: true)
     }
 
+    func testReopeningSameDayRequiresReadAndClearsRetryStatus() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons.matching(identifier: "Health").firstMatch.tap()
+        app.buttons["wellness-sample-entry"].tap()
+        tapRow("一部の期間のみ", in: app)
+        choosePeriod("11月2日", in: app)
+
+        let zero = app.staticTexts["11月2日：0歩"]
+        let otherDay = app.staticTexts["11月3日：600歩"]
+        let empty = app.staticTexts["この期間に表示できるデータはありません"]
+        let retried = app.staticTexts["再読み取り済み"]
+        let retry = app.buttons["もう一度読み取る（見本）"]
+        let read = app.buttons["架空の歩数を表示"]
+        let close = app.buttons["閉じる"]
+
+        func openPurpose() {
+            let list = app.navigationBars["健康データ（見本）"]
+            XCTAssertTrue(list.waitForExistence(timeout: 5))
+            tapRow("wellness-purpose-歩数", in: app)
+            app.reveal(read)
+            XCTAssertTrue(read.isHittable)
+            XCTAssertFalse(zero.exists)
+            XCTAssertFalse(otherDay.exists)
+            XCTAssertFalse(empty.exists)
+            XCTAssertFalse(retried.exists)
+            XCTAssertFalse(retry.exists)
+        }
+
+        openPurpose()
+        app.tapRow(read)
+        XCTAssertTrue(zero.waitForExistence(timeout: 5))
+        tapRow("空の読み取り結果で更新する（見本）", in: app)
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(zero.exists)
+        app.tapRow(close)
+
+        // Closing the purpose without reading must not undo the empty refresh.
+        openPurpose()
+        app.tapRow(close)
+        openPurpose()
+        app.tapRow(read)
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertFalse(zero.exists)
+        app.tapRow(retry)
+        XCTAssertTrue(retried.waitForExistence(timeout: 5))
+        XCTAssertTrue(zero.exists)
+        XCTAssertFalse(otherDay.exists)
+        app.tapRow(close)
+
+        openPurpose()
+        app.tapRow(read)
+        XCTAssertTrue(zero.waitForExistence(timeout: 5))
+        XCTAssertFalse(otherDay.exists)
+        XCTAssertFalse(empty.exists)
+        XCTAssertFalse(retried.exists)
+    }
+
     func testChangingDayRequiresANewReadAndDistinguishesZero() {
         let app = XCUIApplication()
         app.launch()
