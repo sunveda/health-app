@@ -1,4 +1,4 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import io
 import subprocess
@@ -47,6 +47,42 @@ class Retry(unittest.TestCase):
             post.assert_not_called()
         self.assertNotIn("private", output.getvalue())
         return output.getvalue()
+
+    def test_pinned_dry_run_reports_each_pr_without_posting(self):
+        other = "a" * 40
+        targets = ["--pr", "24@" + HEAD, "--pr", "25@" + other]
+        for jobs, code in [([40, None], 0), ([None, None], 3),
+                           ([ValueError("private"), 41], 2), ([40, OSError("private")], 2)]:
+            with self.subTest(jobs=jobs), patch.object(retry, "candidate", side_effect=jobs) as check, \
+                    patch.object(retry.subprocess, "run") as post, redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(retry.main(targets), code)
+                self.assertEqual(check.call_args_list, [call(24, HEAD), call(25, other)])
+                post.assert_not_called()
+                lines = out.getvalue().splitlines()
+                self.assertEqual(len(lines), 2)
+                for n, head, job, line in zip((24, 25), (HEAD, other), jobs, lines):
+                    self.assertIn(f"#{n}", line)
+                    self.assertIn(head, line)
+                    self.assertNotIn("private", line)
+                    if isinstance(job, int):
+                        self.assertIn(f"job {job} is eligible. Dry run only.", line)
+                    elif job is None:
+                        self.assertIn("No confirmed", line)
+                    else:
+                        self.assertIn("Could not verify", line)
+
+    def test_invalid_or_mutating_batches_rejected_before_first_read(self):
+        pair = ["--pr", "24@" + HEAD, "--pr", "25@" + HEAD]
+        for args in [pair + ["--retry"], pair + ["--head", HEAD], pair[:-1] + ["25"],
+                     pair[:-1] + ["24@" + "a"*40], pair[:-1] + ["25@bad"],
+                     ["--pr", "24"], ARGS + ["--head", HEAD], ["--pr", "24@" + HEAD, "--head", HEAD]]:
+            with self.subTest(args=args), patch.object(retry, "candidate") as check, \
+                    patch.object(retry.subprocess, "run") as post, redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    retry.main(args)
+                self.assertEqual(error.exception.code, 2)
+                check.assert_not_called()
+                post.assert_not_called()
 
     def test_dry_run_is_default_and_only_explicit_retry_posts(self):
         self.assertIn("Dry run", self.run_case(apply=False, code=0))
