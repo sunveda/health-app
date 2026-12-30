@@ -26,7 +26,7 @@
   <button id="return" hidden>本人に戻る</button>
   <button id="retry-old" hidden>前の送信許可で再試行する</button>
   <div id="owner">
-  <p>架空の文書 A の転送が終わったところから始めます。応答が届かない場合の再試行と、有効期限を過ぎた送信許可の扱いを確認できます。この画面を離れるとサインアウトし、前の送信許可は無効になります。再読み込みで最初に戻ります。</p>
+  <p>架空の文書 A の転送が終わったところから始めます。応答が届かない場合の再試行と、有効期限を過ぎた送信許可の扱いを確認できます。この画面を離れるとサインアウトし、前の送信許可は無効になります。</p>
   <p>送信許可 · <span id="permission">有効</span></p>
   <p>隔離中の文書数（検証用） · <span id="count">0</span></p>
   <fieldset id="sizes">
@@ -70,184 +70,22 @@
     <button id="cleanup-deliver" hidden>保留した削除結果を受け取る</button>
     <p id="cleanup-note" aria-live="polite"></p>
   </section>
+  <hr>
+  <p id="restart-note">見本の結果、保留中の応答、削除の選択をすべて消して、新しい見本を始めます。実際の送信や削除は行いません。</p>
+  <button type="button" id="restart" aria-describedby="restart-note">見本を最初からやり直す</button>
 </main>
 <script>
-  // One synthetic transfer. Its recorded receipt and the visible reply are independent.
-  let authorized = true;
-  let sessionChanged = false;
-  const owner = document.getElementById('owner');
-  const leave = document.getElementById('leave');
-  const switchUser = document.getElementById('switch-user');
-  const back = document.getElementById('return');
-  const retryOld = document.getElementById('retry-old');
-  let receipt = null;
-  const sizes = document.getElementById('sizes');
-  const cleanup = document.getElementById('cleanup');
-  const state = document.getElementById('cleanup-state');
-  const interrupt = document.getElementById('interrupt');
-  const remove = document.getElementById('remove');
-  // The reviewer may finish cleanup after the original upload permission expires.
-  const uncertain = document.getElementById('uncertain');
-  const checkCleanup = document.getElementById('cleanup-check');
-  const cleanupChecks = document.getElementById('cleanup-checks');
-  const holdCleanup = document.getElementById('cleanup-hold');
-  const deliverCleanup = document.getElementById('cleanup-deliver');
-  const cleanupTimeout = document.getElementById('cleanup-timeout');
-  const cleanupNote = document.getElementById('cleanup-note');
-  let heldCleanup = null;
-  let removed = false;
-  function clearHeldCleanup() {
-    heldCleanup = null;
-    cleanupTimeout.hidden = true;
-    holdCleanup.disabled = false;
-    deliverCleanup.hidden = true;
-    cleanupNote.textContent = '';
-  }
-  function retryCleanup() {
-    interrupt.disabled = true;
-    remove.disabled = false;
-    state.textContent = '削除は完了していません。再試行が必要です。';
-    remove.textContent = '削除を再試行する';
-    remove.focus();
-  };
-  interrupt.onclick = retryCleanup;
-  function showRemoved() {
-    interrupt.disabled = remove.disabled = true;
-    uncertain.hidden = true;
-    state.textContent = '受信データを削除しました。';
-    finish.focus();
-  }
-  remove.onclick = () => {
-    removed = true;
-    showRemoved();
-  };
-  function missingCleanupReply(processed) {
-    removed = processed;
-    interrupt.disabled = remove.disabled = true;
-    uncertain.hidden = true;
-    state.textContent = '削除結果を確認できません。再送せずに結果を確認してください。';
-    cleanupChecks.hidden = false;
-    checkCleanup.focus();
-  }
-  document.getElementById('cleanup-missed').onclick = () => missingCleanupReply(false);
-  document.getElementById('cleanup-lost').onclick = () => missingCleanupReply(true);
-  function applyCleanupResult(complete) {
-    cleanupChecks.hidden = true;
-    if (complete) showRemoved();
-    else {
-      uncertain.hidden = false;
-      retryCleanup();
-    }
-  }
-  holdCleanup.onclick = () => {
-    heldCleanup = { complete: removed, current: true };
-    holdCleanup.disabled = true;
-    cleanupTimeout.hidden = false;
-    deliverCleanup.hidden = false;
-    cleanupNote.textContent = '確認の応答を保留しました。削除の依頼は再送していません。';
-    deliverCleanup.focus();
-  };
-  cleanupTimeout.onclick = () => {
-    if (!heldCleanup?.current || cleanupChecks.hidden) return;
-    heldCleanup.current = false;
-    cleanupTimeout.hidden = true;
-    cleanupNote.textContent = '確認が時間切れになりました。削除の依頼は再送していません。もう一度結果を確認できます。';
-    checkCleanup.focus();
-  };
-  checkCleanup.onclick = () => {
-    cleanupTimeout.hidden = true;
-    if (heldCleanup) {
-      heldCleanup.current = false;
-      cleanupNote.textContent = '新しく確認したため、保留中の応答は使用しません。';
-    }
-    applyCleanupResult(removed);
-  };
-  deliverCleanup.onclick = () => {
-    if (!heldCleanup) return;
-    const reply = heldCleanup;
-    clearHeldCleanup();
-    if (reply.current) applyCleanupResult(reply.complete);
-    else {
-      cleanupNote.textContent = '古い削除結果を破棄しました。';
-      (cleanupChecks.hidden ? (remove.disabled ? finish : remove) : checkCleanup).focus();
-    }
-  };
-  const discard = document.getElementById('discard');
-  const choice = document.getElementById('choice');
-  const keep = document.getElementById('keep');
-  let discarded = false;
-  function canDiscard() {
-    return !owner.hidden && !authorized && receipt === null && !discarded;
-  }
-  function resetChoice() {
-    choice.hidden = true;
-    discard.hidden = !canDiscard();
-  }
-  discard.onclick = () => {
-    if (!canDiscard()) return;
-    discard.hidden = true;
-    choice.hidden = false;
-    keep.focus();
-  };
-  keep.onclick = () => {
-    resetChoice();
-    discard.focus();
-  };
-  document.getElementById('confirm').onclick = () => {
-    if (!canDiscard() || choice.hidden) return;
-    discarded = true;
-    resetChoice();
-    cleanup.hidden = false;
-    state.textContent = '受信データを削除中です。';
-    result.textContent = '未完了の送信データの削除を受け付けました。';
-    interrupt.focus();
-  };
-  const result = document.querySelector('[role="status"]');
-  const finish = document.getElementById('finish');
-  const hold = document.getElementById('hold');
-  const deliver = document.getElementById('deliver');
-  const lookupTimeout = document.getElementById('lookup-timeout');
-  const delayNote = document.getElementById('delay-note');
-  let pending = null;
-  let revision = 0;
-  function supersedeLookup() {
-    revision++;
-    lookupTimeout.hidden = true;
-    delayNote.textContent = '';
-  }
-  function retireLookup() {
-    supersedeLookup();
-    pending = null;
-    deliver.hidden = true;
-    hold.disabled = true;
-  }
-  sizes.onchange = supersedeLookup;
-  function changeSession(label, away) {
-    clearHeldCleanup();
-    retireLookup();
-    authorized = false;
-    sessionChanged = true;
-    sizes.disabled = true;
-    document.getElementById('permission').textContent = '無効';
-    document.getElementById('expire').disabled = true;
-    document.getElementById('session').textContent = label;
-    owner.hidden = leave.hidden = switchUser.hidden = away;
-    back.hidden = retryOld.hidden = !away;
-    resetChoice();
-    cleanup.hidden = away || (!discarded && (receipt === null || sizes.querySelector(':checked').value === '8'));
-    result.textContent = '利用者の状態が変わりました。前の送信許可は無効です。';
-    (away ? retryOld : finish).focus();
-  }
-  function signOut() {
-    changeSession('サインアウト中', true);
-  }
-  leave.onclick = signOut;
+  // Give each example its own controls and closure. A delayed click can only
+  // update the detached example that created it.
+  const initial = document.querySelector('main');
+  const sample = initial.cloneNode(true);
+  let signOutCurrent = bindExample(initial);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) signOut();
+    if (document.hidden) signOutCurrent();
   });
-  window.addEventListener('pagehide', signOut);
+  window.addEventListener('pagehide', () => signOutCurrent());
   window.addEventListener('pageshow', event => {
-    if (event.persisted) signOut();
+    if (event.persisted) signOutCurrent();
   });
   // Ignore delayed actions from a hidden view, including cleanup and return.
   document.addEventListener('click', event => {
@@ -256,99 +94,283 @@
       event.stopImmediatePropagation();
     }
   }, true);
-  if (document.hidden) signOut();
-  switchUser.onclick = () => changeSession('別の利用者', true);
-  back.onclick = () => changeSession('本人', false);
-  retryOld.onclick = () => finalize(false);
-  function checkPermission() {
-    if (discarded && !owner.hidden) {
-      result.textContent = '削除を受け付けた送信は完了できません。';
-      return false;
+  if (document.hidden) signOutCurrent();
+
+  function bindExample(root) {
+    const byId = id => root.querySelector('#' + id);
+    byId('restart').onclick = () => {
+      if (!root.isConnected || document.hidden) return;
+      const fresh = sample.cloneNode(true);
+      root.replaceWith(fresh);
+      signOutCurrent = bindExample(fresh);
+      fresh.querySelector('[role="status"]').textContent = '新しい見本を始めました。前の見本の送信許可は使えません。';
+      fresh.querySelector('input:checked').focus();
+    };
+
+    // One synthetic transfer. Its recorded receipt and the visible reply are independent.
+    let authorized = true;
+    let sessionChanged = false;
+    const owner = byId('owner');
+    const leave = byId('leave');
+    const switchUser = byId('switch-user');
+    const back = byId('return');
+    const retryOld = byId('retry-old');
+    let receipt = null;
+    const sizes = byId('sizes');
+    const cleanup = byId('cleanup');
+    const state = byId('cleanup-state');
+    const interrupt = byId('interrupt');
+    const remove = byId('remove');
+    // The reviewer may finish cleanup after the original upload permission expires.
+    const uncertain = byId('uncertain');
+    const checkCleanup = byId('cleanup-check');
+    const cleanupChecks = byId('cleanup-checks');
+    const holdCleanup = byId('cleanup-hold');
+    const deliverCleanup = byId('cleanup-deliver');
+    const cleanupTimeout = byId('cleanup-timeout');
+    const cleanupNote = byId('cleanup-note');
+    let heldCleanup = null;
+    let removed = false;
+    function clearHeldCleanup() {
+      heldCleanup = null;
+      cleanupTimeout.hidden = true;
+      holdCleanup.disabled = false;
+      deliverCleanup.hidden = true;
+      cleanupNote.textContent = '';
     }
-    if (sessionChanged) {
-      result.textContent = '前の送信許可は使えません。新しい許可が必要です。';
-      return false;
+    function retryCleanup() {
+      interrupt.disabled = true;
+      remove.disabled = false;
+      state.textContent = '削除は完了していません。再試行が必要です。';
+      remove.textContent = '削除を再試行する';
+      remove.focus();
+    };
+    interrupt.onclick = retryCleanup;
+    function showRemoved() {
+      interrupt.disabled = remove.disabled = true;
+      uncertain.hidden = true;
+      state.textContent = '受信データを削除しました。';
+      finish.focus();
     }
-    if (!authorized) {
-      result.textContent = '送信許可の期限が切れています。新しい許可が必要です。';
-      return false;
+    remove.onclick = () => {
+      removed = true;
+      showRemoved();
+    };
+    function missingCleanupReply(processed) {
+      removed = processed;
+      interrupt.disabled = remove.disabled = true;
+      uncertain.hidden = true;
+      state.textContent = '削除結果を確認できません。再送せずに結果を確認してください。';
+      cleanupChecks.hidden = false;
+      checkCleanup.focus();
     }
-    return true;
-  }
-  const lookup = document.getElementById('lookup');
-  function lookupMessage() {
-    return receipt ?? 'この送信の完了記録はありません。';
-  }
-  hold.onclick = () => {
-    if (pending || !checkPermission()) return;
-    pending = { revision, message: lookupMessage() };
-    lookupTimeout.hidden = false;
-    hold.disabled = true;
-    deliver.hidden = false;
-    delayNote.textContent = '確認時点の応答を保留しています。';
-    deliver.focus();
-  };
-  lookupTimeout.onclick = () => {
-    if (!pending || pending.revision !== revision || !checkPermission()) return;
-    supersedeLookup();
-    delayNote.textContent = '確認が時間切れになりました。完了通知は再送していません。もう一度記録を確認できます。';
-    lookup.focus();
-  };
-  deliver.onclick = () => {
-    lookupTimeout.hidden = true;
-    if (!pending || !checkPermission()) return;
-    const reply = pending;
-    pending = null;
-    deliver.hidden = true;
-    hold.disabled = false;
-    if (reply.revision === revision) {
-      result.textContent = reply.message;
-      delayNote.textContent = '保留した応答を表示しました。';
-    } else {
-      delayNote.textContent = '別の操作があったため、古い応答を破棄しました。';
-    }
-    hold.focus();
-  };
-  lookup.onclick = () => {
-    supersedeLookup();
-    if (checkPermission()) result.textContent = lookupMessage();
-  };
-  function noReply() {
-    result.textContent = '応答が届きませんでした。再送する前に完了記録を確認できます。';
-    lookup.focus();
-  }
-  document.getElementById('missed').onclick = () => {
-    supersedeLookup();
-    if (checkPermission()) noReply();
-  };
-  function finalize(dropReply) {
-    supersedeLookup();
-    if (!checkPermission()) return;
-    if (receipt === null) {
-      sizes.disabled = true;
-      if (sizes.querySelector(':checked').value === '8') {
-        receipt = '見本文書 A の隔離を確認しました。検査待ちです。';
-        document.getElementById('count').textContent = '1';
-      } else {
-        receipt = '文書を受け付けられませんでした。';
-        cleanup.hidden = false;
-        state.textContent = '受信データを削除中です。';
+    byId('cleanup-missed').onclick = () => missingCleanupReply(false);
+    byId('cleanup-lost').onclick = () => missingCleanupReply(true);
+    function applyCleanupResult(complete) {
+      cleanupChecks.hidden = true;
+      if (complete) showRemoved();
+      else {
+        uncertain.hidden = false;
+        retryCleanup();
       }
     }
-    if (dropReply) noReply();
-    else result.textContent = receipt;
+    holdCleanup.onclick = () => {
+      heldCleanup = { complete: removed, current: true };
+      holdCleanup.disabled = true;
+      cleanupTimeout.hidden = false;
+      deliverCleanup.hidden = false;
+      cleanupNote.textContent = '確認の応答を保留しました。削除の依頼は再送していません。';
+      deliverCleanup.focus();
+    };
+    cleanupTimeout.onclick = () => {
+      if (!heldCleanup?.current || cleanupChecks.hidden) return;
+      heldCleanup.current = false;
+      cleanupTimeout.hidden = true;
+      cleanupNote.textContent = '確認が時間切れになりました。削除の依頼は再送していません。もう一度結果を確認できます。';
+      checkCleanup.focus();
+    };
+    checkCleanup.onclick = () => {
+      cleanupTimeout.hidden = true;
+      if (heldCleanup) {
+        heldCleanup.current = false;
+        cleanupNote.textContent = '新しく確認したため、保留中の応答は使用しません。';
+      }
+      applyCleanupResult(removed);
+    };
+    deliverCleanup.onclick = () => {
+      if (!heldCleanup) return;
+      const reply = heldCleanup;
+      clearHeldCleanup();
+      if (reply.current) applyCleanupResult(reply.complete);
+      else {
+        cleanupNote.textContent = '古い削除結果を破棄しました。';
+        (cleanupChecks.hidden ? (remove.disabled ? finish : remove) : checkCleanup).focus();
+      }
+    };
+    const discard = byId('discard');
+    const choice = byId('choice');
+    const keep = byId('keep');
+    let discarded = false;
+    function canDiscard() {
+      return !owner.hidden && !authorized && receipt === null && !discarded;
+    }
+    function resetChoice() {
+      choice.hidden = true;
+      discard.hidden = !canDiscard();
+    }
+    discard.onclick = () => {
+      if (!canDiscard()) return;
+      discard.hidden = true;
+      choice.hidden = false;
+      keep.focus();
+    };
+    keep.onclick = () => {
+      resetChoice();
+      discard.focus();
+    };
+    byId('confirm').onclick = () => {
+      if (!canDiscard() || choice.hidden) return;
+      discarded = true;
+      resetChoice();
+      cleanup.hidden = false;
+      state.textContent = '受信データを削除中です。';
+      result.textContent = '未完了の送信データの削除を受け付けました。';
+      interrupt.focus();
+    };
+    const result = root.querySelector('[role="status"]');
+    const finish = byId('finish');
+    const hold = byId('hold');
+    const deliver = byId('deliver');
+    const lookupTimeout = byId('lookup-timeout');
+    const delayNote = byId('delay-note');
+    let pending = null;
+    let revision = 0;
+    function supersedeLookup() {
+      revision++;
+      lookupTimeout.hidden = true;
+      delayNote.textContent = '';
+    }
+    function retireLookup() {
+      supersedeLookup();
+      pending = null;
+      deliver.hidden = true;
+      hold.disabled = true;
+    }
+    sizes.onchange = supersedeLookup;
+    function changeSession(label, away) {
+      clearHeldCleanup();
+      retireLookup();
+      authorized = false;
+      sessionChanged = true;
+      sizes.disabled = true;
+      byId('permission').textContent = '無効';
+      byId('expire').disabled = true;
+      byId('session').textContent = label;
+      owner.hidden = leave.hidden = switchUser.hidden = away;
+      back.hidden = retryOld.hidden = !away;
+      resetChoice();
+      cleanup.hidden = away || (!discarded && (receipt === null || sizes.querySelector(':checked').value === '8'));
+      result.textContent = '利用者の状態が変わりました。前の送信許可は無効です。';
+      (away ? retryOld : finish).focus();
+    }
+    function signOut() {
+      changeSession('サインアウト中', true);
+    }
+    leave.onclick = signOut;
+    switchUser.onclick = () => changeSession('別の利用者', true);
+    back.onclick = () => changeSession('本人', false);
+    retryOld.onclick = () => finalize(false);
+    function checkPermission() {
+      if (discarded && !owner.hidden) {
+        result.textContent = '削除を受け付けた送信は完了できません。';
+        return false;
+      }
+      if (sessionChanged) {
+        result.textContent = '前の送信許可は使えません。新しい許可が必要です。';
+        return false;
+      }
+      if (!authorized) {
+        result.textContent = '送信許可の期限が切れています。新しい許可が必要です。';
+        return false;
+      }
+      return true;
+    }
+    const lookup = byId('lookup');
+    function lookupMessage() {
+      return receipt ?? 'この送信の完了記録はありません。';
+    }
+    hold.onclick = () => {
+      if (pending || !checkPermission()) return;
+      pending = { revision, message: lookupMessage() };
+      lookupTimeout.hidden = false;
+      hold.disabled = true;
+      deliver.hidden = false;
+      delayNote.textContent = '確認時点の応答を保留しています。';
+      deliver.focus();
+    };
+    lookupTimeout.onclick = () => {
+      if (!pending || pending.revision !== revision || !checkPermission()) return;
+      supersedeLookup();
+      delayNote.textContent = '確認が時間切れになりました。完了通知は再送していません。もう一度記録を確認できます。';
+      lookup.focus();
+    };
+    deliver.onclick = () => {
+      lookupTimeout.hidden = true;
+      if (!pending || !checkPermission()) return;
+      const reply = pending;
+      pending = null;
+      deliver.hidden = true;
+      hold.disabled = false;
+      if (reply.revision === revision) {
+        result.textContent = reply.message;
+        delayNote.textContent = '保留した応答を表示しました。';
+      } else {
+        delayNote.textContent = '別の操作があったため、古い応答を破棄しました。';
+      }
+      hold.focus();
+    };
+    lookup.onclick = () => {
+      supersedeLookup();
+      if (checkPermission()) result.textContent = lookupMessage();
+    };
+    function noReply() {
+      result.textContent = '応答が届きませんでした。再送する前に完了記録を確認できます。';
+      lookup.focus();
+    }
+    byId('missed').onclick = () => {
+      supersedeLookup();
+      if (checkPermission()) noReply();
+    };
+    function finalize(dropReply) {
+      supersedeLookup();
+      if (!checkPermission()) return;
+      if (receipt === null) {
+        sizes.disabled = true;
+        if (sizes.querySelector(':checked').value === '8') {
+          receipt = '見本文書 A の隔離を確認しました。検査待ちです。';
+          byId('count').textContent = '1';
+        } else {
+          receipt = '文書を受け付けられませんでした。';
+          cleanup.hidden = false;
+          state.textContent = '受信データを削除中です。';
+        }
+      }
+      if (dropReply) noReply();
+      else result.textContent = receipt;
+    }
+    byId('lost').onclick = () => finalize(true);
+    finish.onclick = () => finalize(false);
+    byId('expire').onclick = event => {
+      retireLookup();
+      authorized = false;
+      sizes.disabled = true;
+      event.currentTarget.disabled = true;
+      byId('permission').textContent = '期限切れ';
+      resetChoice();
+      result.textContent = '送信許可の期限が切れました。';
+      finish.focus();
+    };
+    return signOut;
   }
-  document.getElementById('lost').onclick = () => finalize(true);
-  finish.onclick = () => finalize(false);
-  document.getElementById('expire').onclick = event => {
-    retireLookup();
-    authorized = false;
-    sizes.disabled = true;
-    event.currentTarget.disabled = true;
-    document.getElementById('permission').textContent = '期限切れ';
-    resetChoice();
-    result.textContent = '送信許可の期限が切れました。';
-    finish.focus();
-  };
 </script>
 </html>

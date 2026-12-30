@@ -673,3 +673,85 @@ for (const origin of ["missed", "lost"]) {
 		},
 	);
 }
+
+for (const stage of ["accepted", "cleanup", "choice", "away"]) {
+	test(`restart isolates the next offline example from ${stage}`, async ({
+		context,
+		page,
+	}) => {
+		await context.setOffline(true);
+		const requests: string[] = [];
+		page.on("request", (r) => {
+			if (/^https?:/.test(r.url())) requests.push(r.url());
+		});
+		await page.goto(exercise);
+		const press = (id: string) => page.locator("#" + id).click();
+		const restart = page.getByRole("button", {
+			name: "見本を最初からやり直す",
+		});
+		const count = page.locator("#count");
+		const status = page.getByRole("status");
+		if (stage === "cleanup") {
+			await page.locator('[value="7"]').check();
+			await press("lost");
+			await press("cleanup-missed");
+			await press("cleanup-hold");
+		} else if (stage === "choice") {
+			await press("expire");
+			await press("discard");
+			await expect(page.locator("#choice")).toBeVisible();
+		} else {
+			await press("lost");
+			await press("hold");
+			await expect(count).toHaveText("1");
+			if (stage === "away") await press("switch-user");
+		}
+		const stale = await page.locator("main").evaluateHandle((root) => root);
+		await restart.focus();
+		await page.keyboard.press("Enter");
+		await expect(page.locator('[value="8"]')).toBeFocused();
+		await expect(status).toContainText("新しい見本");
+		await stale.evaluate((root) => {
+			for (const id of [
+				"deliver",
+				"cleanup-deliver",
+				"confirm",
+				"finish",
+				"leave",
+				"restart",
+			]) {
+				root.querySelector<HTMLButtonElement>("#" + id)?.click();
+			}
+		});
+		await stale.dispose();
+		await expect(page.locator("#session")).toHaveText("本人");
+		await expect(page.locator("#permission")).toHaveText("有効");
+		await expect(page.locator('[value="8"]')).toBeChecked();
+		await expect(page.locator("#sizes")).toBeEnabled();
+		for (const id of [
+			"choice",
+			"discard",
+			"cleanup",
+			"deliver",
+			"cleanup-deliver",
+			"lookup-timeout",
+			"cleanup-timeout",
+		]) {
+			await expect(page.locator("#" + id)).toBeHidden();
+		}
+		await expect(count).toHaveText("0");
+		await press("lookup");
+		await expect(status).toContainText("記録はありません");
+		await press("finish");
+		await expect(count).toHaveText("1");
+		await restart.click();
+		await expect(count).toHaveText("0");
+		await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+		await expect(page.locator("#owner")).toBeHidden();
+		await press("return");
+		await press("finish");
+		await expect(status).toContainText("新しい許可が必要");
+		await expect(count).toHaveText("0");
+		expect(requests).toEqual([]);
+	});
+}
