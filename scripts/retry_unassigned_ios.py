@@ -1,10 +1,10 @@
-"""Check one unassigned Health App PR job. Only --retry may request a rerun."""
+"""Check pinned Health App PRs for iOS assignment failures. Only --retry may rerun a single job."""
 
 import argparse
 import re
 import subprocess
 
-from ios_run_status import identity, read_jobs, read_metadata, resolve_pr, runner_note
+from ios_run_status import identity, pr_target, read_jobs, read_metadata, resolve_pr, runner_note
 
 
 REPO = "sunveda/health-app"
@@ -56,23 +56,46 @@ def candidate(number, head):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pr", type=int, required=True)
-    parser.add_argument("--head", required=True, help="Full expected PR commit")
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--pr", type=pr_target, action="append", required=True, metavar="NUMBER[@SHA]",
+                        help="Repeat NUMBER@SHA for a read-only check of several PRs")
+    parser.add_argument("--head", action="append", help="Full expected commit for one unpinned PR number")
     parser.add_argument("--retry", action="store_true", help="Request this iOS job once if eligible")
     args = parser.parse_args(argv)
-    if args.pr < 1 or not re.fullmatch("[0-9a-f]{40}", args.head):
-        parser.error("Expected a positive PR number and a full lowercase commit SHA.")
+    targets = args.pr
+    if args.head:
+        if len(args.head) != 1 or len(targets) != 1 or targets[0][1] is not None:
+            parser.error("Use --head once with a single PR number, or use NUMBER@SHA.")
+        targets = [(targets[0][0], args.head[0])]
+    if any(not head or not re.fullmatch("[0-9a-f]{40}", head) for _, head in targets):
+        parser.error("Provide a full lowercase commit SHA for every PR.")
+    if len({number for number, _ in targets}) != len(targets):
+        parser.error("Specify each PR only once.")
+    if args.retry and len(targets) != 1:
+        parser.error("A retry requires one pinned PR.")
+
+    # Validate the entire list before reading any PR. Never submit a batch.
+    if args.retry:
+        number, head = targets[0]
+        return check(number, head, retry=True)
+    results = [check(number, head) for number, head in targets]
+    if 2 in results:
+        return 2
+    return 0 if 0 in results else 3
+
+
+def check(number, head, *, retry=False):
+    prefix = f"PR #{number} · {head} · "
     try:
-        job = candidate(args.pr, args.head)
+        job = candidate(number, head)
     except READ_ERRORS:
-        print("Could not verify this PR, attempt and job. No rerun requested.")
+        print(prefix + "Could not verify this PR, attempt and job. No rerun requested.")
         return 2
     if job is None:
-        print("No confirmed first-attempt iOS assignment failure eligible for retry. No rerun requested.")
+        print(prefix + "No confirmed first-attempt iOS assignment failure eligible for retry. No rerun requested.")
         return 3
-    if not args.retry:
-        print(f"PR #{args.pr} · iOS job {job} is eligible. Dry run only.")
+    if not retry:
+        print(prefix + f"iOS job {job} is eligible. Dry run only.")
         return 0
     try:
         subprocess.run(["gh", "api", "--hostname", "github.com", "--method", "POST",
@@ -81,7 +104,7 @@ def main(argv=None):
     except (OSError, subprocess.SubprocessError):
         print("Retry acceptance unknown. Check Native CI before any further request.")
         return 1
-    print(f"GitHub accepted one rerun request for PR #{args.pr}, iOS job {job}. Check the new attempt.")
+    print(f"GitHub accepted one rerun request for PR #{number}, iOS job {job}. Check the new attempt.")
     return 0
 
 

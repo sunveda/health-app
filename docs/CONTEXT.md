@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#277](https://github.com/sunveda/health-app/pull/277), [iOS runner checks](development.md) accept several pinned PRs in a read-only pass. A retry still requires a single explicit target.
+
 - After [#276](https://github.com/sunveda/health-app/pull/276), the [offline receipt exercise](expense-preview.md#try-the-japanese-receipt-screens-offline) keeps a send unresolved when only the request or calculation rules differ. S9 remains a draft. All receipts are synthetic.
 
 - After [#275](https://github.com/sunveda/health-app/pull/275), the [web expense review](web-screens.md) compares original and edited synthetic totals and each changed line’s contribution, including provisional and unchanged amounts.

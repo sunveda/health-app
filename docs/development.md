@@ -323,6 +323,14 @@ To check whether a single cancelled job qualifies for a retry, run `python3 scri
 
 Only a completed first PR attempt from this repository qualifies. Contracts and Android must have passed. The Apple silicon iOS job must have no assigned runner, no steps and the specific hosted assignment failure annotation. A capacity notice alone never qualifies. The script checks the open head and attempt again before sending a request. Exit 0 means eligible in dry run mode or request accepted in retry mode. Exit 3 means no confirmed candidate, 2 means verification failed and 1 means acceptance is unknown. Check the actual new attempt with `ios_run_status.py` before taking further action. An accepted request supplies no test evidence.
 
+For a read-only check of several commits, use the same full, lowercase SHA pins as the status report.
+
+```sh
+python3 scripts/retry_unassigned_ios.py --pr "274@$HEAD_274" --pr "275@$HEAD_275"
+```
+
+Replace the variables with the expected commit for each PR. The command checks each distinct PR once, in order. It reports eligibility separately for each pin and continues after a failed read. Exit 2 means at least one pin could not be verified. Otherwise exit 0 means at least one job qualifies and exit 3 means none qualifies. Multiple PRs cannot be combined with `--retry` or `--head`. Use a separate, single-PR command for a retry. It verifies the current head and runner evidence again.
+
 The simulator build and test steps share a scheme, destination and derived data directory. Allow up to 20 minutes for `build-for-testing` to compile the app and both test bundles. A build failure skips test execution and result verification. The `test-without-building` step has 60 minutes, including UI launches on slower Intel runners. If execution fails, inspect the simulator result summary for the failing cases. An interrupted run may leave an incomplete result bundle. Both steps must pass before package checks.
 
 **BUILT — Native CI.** Both debug apps must include the shared `expense-review-samples.json` exactly. The unsigned Android release APK, all modules in the unsigned Android App Bundle and the unsigned iOS device Release app must omit it. CI checks that each release contains an application before inspecting its resources. The separate iPhone simulator test step still requires an available simulator and passing tests.
