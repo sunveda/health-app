@@ -111,9 +111,11 @@ An uncertain result offers lookup only. The comparison appears only after a reje
 
 ### Resume the receipt exercise
 
-Choose **見本を一時停止** or press **Escape** to hide the sample without switching tabs. Only the pause notice and **見本を再開する** remain. Resume to continue at the previous step. If you paused before sending, review the details again. The history stays closed until you open it. No send, lookup or new entry occurs on pause or resume. This hides the practice screen on the device. Anyone with access to the tab can resume it.
+Choose **見本を一時停止** or press **Escape** to hide the sample without switching tabs. The pause screen offers **見本を再開する** and **練習を消去** without displaying the sample. Resume to continue at the previous step. If you paused before sending, review the details again. The history stays closed until you open it. No send, lookup or new entry occurs on pause or resume. This hides the practice screen on the device. Anyone with access to the tab can resume it.
 
 Open **操作履歴（見本）** after a send. Each entry identifies a send or lookup, its number, the practice desk and the result known at that step. An unanswered send stays unknown in that entry even when a later lookup succeeds. Compare the two lost-response scenarios through the first failed lookup. Their histories must match. A second send appears only after a fresh review following rejection or confirmed absence. The list contains no amounts, personal details or receipt numbers.
+
+To clear the practice session without displaying it again, choose **練習を消去**. Focus moves to **消去しない**. Cancel or press Escape to stay paused with the exercise intact. Leaving the tab also cancels this confirmation. Choose **消去する** to discard the practice history, selections, receipt, retry comparison and counts. The screen stays covered until you choose **新しい練習を始める**. This starts with the initial 2024 example, desk A and the first scenario. No real receipt or delivery is affected.
 
 Pausing hides and closes the history. Resuming preserves the entries without recording a new action. Changing scenario, resetting or reloading clears the list. This practice history lives in the open page only.
 

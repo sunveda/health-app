@@ -11,11 +11,12 @@
   main { max-width: 38rem; margin: auto; padding: clamp(1rem, 5vw, 2.5rem); overflow-wrap: anywhere; }
   header { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; align-items: center; }
   header strong { border-left: .32rem solid #18836a; padding-left: .65rem; }
-  header strong, h1, header button, #resume { text-wrap: balance; word-break: keep-all; }
+  header strong, h1, header button, #paused button { text-wrap: balance; word-break: keep-all; }
   h1 { font-size: 1.5rem; line-height: 1.4; margin: 1.25rem 0 .5rem; }
   h2 { font-size: 1.15rem; margin: 0; }
   p { margin: .5rem 0 1rem; }
   button { cursor: pointer; color: inherit; background: white; font: inherit; padding: .65rem .8rem; border-radius: .55rem; border: 1px solid #60776e; min-height: 2.8rem; max-width: 100%; font-weight: 650; }
+  #paused button { margin: .25rem .25rem .25rem 0; }
   section button { width: 100%; margin-top: .55rem; }
   fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   legend { padding: 0; font-weight: 650; }
@@ -42,9 +43,22 @@
 </style>
 <main>
   <div id="paused" hidden>
-    <h1>操作を<wbr>一時停止<wbr>しました</h1>
-    <p>再開しても送信や照会は行いません。送信前の確認はやり直してください。</p>
-    <button class="primary" id="resume" type="button">見本を<wbr>再開する</button>
+    <div id="pause-options">
+      <h1>操作を<wbr>一時停止<wbr>しました</h1>
+      <p>再開しても送信や照会は行いません。送信前の確認はやり直してください。</p>
+      <button class="primary" id="resume" type="button">見本を<wbr>再開する</button>
+      <button id="discard" type="button">練習を<wbr>消去</button>
+    </div>
+    <div id="discard-prompt" hidden>
+      <h1>練習を<wbr>消去<wbr>しますか？</h1>
+      <p id="discard-note">この見本で選んだ内容と操作履歴を消去します。元には戻せません。実際の受付状況には影響しません。</p>
+      <button id="discard-cancel" type="button" aria-describedby="discard-note">消去しない</button>
+      <button id="discard-confirm" type="button" aria-describedby="discard-note">消去する</button>
+    </div>
+    <div id="cleared" hidden>
+      <h1 id="cleared-label">練習を<wbr>消去<wbr>しました</h1>
+      <button class="primary" id="restart" type="button" aria-describedby="cleared-label">新しい<wbr>練習を<wbr>始める</button>
+    </div>
   </div>
   <div id="exercise">
   <header>
@@ -289,7 +303,38 @@
   }
   const exercise = $('exercise');
   const paused = $('paused');
+  const options = $('pause-options'), discardPrompt = $('discard-prompt'), cleared = $('cleared');
   let resumeState;
+  function focusPaused() {
+    if (!document.hidden) $(cleared.hidden ? 'resume' : 'restart').focus();
+  }
+  function closePrompt() {
+    discardPrompt.hidden = true;
+    options.hidden = !cleared.hidden;
+  }
+  function cancelDiscard() {
+    if (paused.hidden || discardPrompt.hidden || document.hidden) return;
+    closePrompt();
+    $('discard').focus();
+  }
+  $('discard').onclick = () => {
+    if (paused.hidden || options.hidden || document.hidden) return;
+    options.hidden = true;
+    discardPrompt.hidden = false;
+    $('discard-cancel').focus();
+  };
+  $('discard-cancel').onclick = cancelDiscard;
+  $('discard-confirm').onclick = () => {
+    if (paused.hidden || discardPrompt.hidden || document.hidden) return;
+    $('scenario').querySelector('[value="accepted"]').checked = true;
+    reset(false);
+    resumeState = 'review';
+    $('actions').replaceChildren();
+    version.disabled = year.disabled = destination.disabled = true;
+    cleared.hidden = false;
+    closePrompt();
+    focusPaused();
+  };
   function pause() {
     if (!exercise.hidden) {
       const state = panel.dataset.state;
@@ -300,17 +345,22 @@
       version.disabled = year.disabled = destination.disabled = $('scenario').disabled = $('reset').disabled = true;
       paused.hidden = false;
     }
-    if (!document.hidden) $('resume').focus();
+    closePrompt();
+    focusPaused();
   }
   $('pause').onclick = pause;
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
-        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || exercise.hidden) return;
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (exercise.hidden && discardPrompt.hidden)) return;
     event.preventDefault();
-    pause();
+    if (!discardPrompt.hidden) cancelDiscard();
+    else pause();
   });
-  $('resume').onclick = () => {
-    if (document.hidden || paused.hidden) return;
+  $('resume').onclick = $('restart').onclick = event => {
+    if (document.hidden || paused.hidden || !discardPrompt.hidden ||
+        event.currentTarget !== $(cleared.hidden ? 'resume' : 'restart')) return;
+    cleared.hidden = true;
+    closePrompt();
     paused.hidden = true;
     $('scenario').disabled = $('reset').disabled = false;
     exercise.hidden = false;
@@ -325,7 +375,7 @@
   };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
-    else if (!paused.hidden) $('resume').focus();
+    else if (!paused.hidden) focusPaused();
   });
   window.addEventListener('pagehide', pause);
   window.addEventListener('pageshow', event => {
