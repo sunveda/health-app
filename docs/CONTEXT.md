@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-31)
 
+- After [#287](https://github.com/sunveda/health-app/pull/287), the CI-only [Android staging fallback](development.md) makes the verified runtime version exclusive to the temporary repository. The run report flags a subsequent 429 for that JAR during staging. A disposable Gradle check reproduces the remote metadata conflict without an Android SDK.
+
 - After [#286](https://github.com/sunveda/health-app/pull/286), the [Settings purpose review](privacy-baseline.md#review-the-japanese-purpose-list-offline) covers all six native registry IDs. Draft copy only. The consent store remains unconfigured.
 
 - After [#285](https://github.com/sunveda/health-app/pull/285), the [Japanese Settings copy review](identity-provider-evidence.md#review-the-proposed-settings-copy-offline) covers unavailable identity, interrupted attempts, app accounts and sign-out. S6 stays blocked. No provider or sign-in code runs.

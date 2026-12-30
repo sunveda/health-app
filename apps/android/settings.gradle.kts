@@ -30,10 +30,16 @@ dependencyResolutionManagement {
                 check(HexFormat.of().formatHex(digest.digest()) ==
                     "a6c34d92c990754e5aee076032a36f8e38fcacb5eb878ebe0a324509f3864eef"
                 ) { "Unexpected mirrored Robolectric native runtime" }
-                maven {
-                    url = root.toURI()
-                    metadataSources { artifact() }
-                    content { includeVersion("org.robolectric", moduleName, version) }
+                // A remote POM can otherwise win over the artifact-only mirror and
+                // send both staging and the debug test classpath back to the failed URL.
+                exclusiveContent {
+                    forRepository {
+                        maven {
+                            url = root.toURI()
+                            metadataSources { artifact() }
+                        }
+                    }
+                    filter { includeVersion("org.robolectric", moduleName, version) }
                 }
             }
         }
