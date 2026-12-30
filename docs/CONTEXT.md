@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-31)
 
+- After [#285](https://github.com/sunveda/health-app/pull/285), the [Japanese Settings copy review](identity-provider-evidence.md#review-the-proposed-settings-copy-offline) covers unavailable identity, interrupted attempts, app accounts and sign-out. S6 stays blocked. No provider or sign-in code runs.
+
 - After [#284](https://github.com/sunveda/health-app/pull/284), the [offline receipt exercise](expense-preview.md#repeat-an-unavailable-lookup) can repeat a simulated outage without consuming the next reply. Pausing clears the one-use choice. S9 remains a draft.
 
 - After [#283](https://github.com/sunveda/health-app/pull/283), use `--history --prior-simulator-note` to inspect an earlier failed iOS suite during a retry. [#281](https://github.com/sunveda/health-app/pull/281) had an accessibility startup failure followed by a separate runner assignment cancellation.
