@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#252](https://github.com/sunveda/health-app/pull/252), a single [S15 hosted simulator check](development.md#check-a-hosted-ios-run) can verify several named regressions in the same fresh inventory, including the expense and wellness cases.
+
 - After [#251](https://github.com/sunveda/health-app/pull/251), the [S15 staging check](development.md) can recover from a rate limit on the pinned Robolectric native runtime. [#250](https://github.com/sunveda/health-app/actions/runs/52714555943/job/163144990592) exhausted all four attempts before tests started.
 
 - After [#250](https://github.com/sunveda/health-app/pull/250), the [S15 browser check](web-screens.md) follows every keyboard link in the header at 320 pixels with double text size on each portal screen.

@@ -694,7 +694,7 @@ def android_counts(log, source):
     return f"Android debug tests · {total} passed, including all {required} required cases."
 
 
-def test_counts(source, required_case=None):
+def test_counts(source, required_cases=()):
     prefixes = (b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:")
     log = job_log(source["id"])
     lines = inventory_lines(log, prefixes, source, "Verify simulator test results")
@@ -708,18 +708,19 @@ def test_counts(source, required_case=None):
     if total != unit + ui:
         raise ValueError("Inconsistent counts")
     summary = f"Latest simulator run · {unit} unit and {ui} UI tests passed ({total} total)."
-    if not required_case:
+    if not required_cases:
         return summary
     required = required_simulator_cases()
     unit_count = sum(bundle == b"HealthAppTests" for bundle, _ in required)
-    if unit != unit_count or total != len(required) or required_case not in required:
+    if unit != unit_count or total != len(required) or not set(required_cases).issubset(required):
         raise ValueError("Different simulator suite")
     actual = inventory_lines(log, SIMULATOR_PREFIXES, source, "Verify simulator test results")
     expected = [lines[0], SIMULATOR_SELECTION, *lines[1:]]
     expected.extend(bundle + b" / " + name + b": passed." for bundle, name in required)
     if actual != expected:
         raise ValueError("Unverified simulator cases")
-    return summary + "\nRequired simulator case passed · " + required_case[1].decode("ascii")
+    return summary + "".join("\nRequired simulator case passed · " + name.decode("ascii")
+                             for _, name in required_cases)
 
 
 SIMULATOR_SELECTION = b"Verified the selected iOS simulator and test configuration."
@@ -823,15 +824,20 @@ def main(argv=None):
                         help="Read verified Android inventory totals with --both-platforms")
     parser.add_argument("--head", action="append", metavar="SHA", help="Expected full lowercase commit SHA for a single target")
     parser.add_argument("--require-case", action="append", metavar="CLASS/TEST()",
-                        help="Require a fresh passing iOS inventory including one checked-in case")
+                        help="Require a fresh passing iOS inventory. Repeat for distinct checked-in cases.")
     args = parser.parse_args(argv)
     if args.require_case:
         try:
-            case, = args.require_case
-            args.require_case, = [entry for entry in required_simulator_cases()
-                                  if entry[1].decode("ascii") == case]
+            required = required_simulator_cases()
+            if len(set(args.require_case)) != len(args.require_case):
+                raise ValueError("Repeated iOS test")
+            selected = []
+            for case in args.require_case:
+                entry, = [item for item in required if item[1].decode("ascii") == case]
+                selected.append(entry)
+            args.require_case = selected
         except (OSError, ValueError):
-            parser.error("Choose one exact required iOS test from scripts/verify_ios_results.sh.")
+            parser.error("Choose distinct, unambiguous iOS tests from scripts/verify_ios_results.sh.")
         args.counts = True
     if args.head:
         if len(args.head) != 1:
