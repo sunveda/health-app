@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- [#245’s iOS run](https://github.com/sunveda/health-app/actions/runs/52706194155/job/163117234511) missed the November 2 choice after returning from a sample. After [#246](https://github.com/sunveda/health-app/pull/246), the wellness tests wait for the sample list before choosing a date. The empty and zero checks are unchanged.
+
 - After [#245](https://github.com/sunveda/health-app/pull/245), the [S15 navigation tests](development.md) check ten disabled service labels and values in Settings on both platforms. They use the existing synthetic builds and request no permissions.
 
 - After [#244](https://github.com/sunveda/health-app/pull/244), [S15 counts](development.md#check-a-hosted-ios-run) require timestamped output within each platform’s inventory step. Carried results use the original step. [#243](https://github.com/sunveda/health-app/actions/runs/52702174604) passed 19 iOS unit, 14 UI and 31 Android tests.
