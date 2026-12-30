@@ -258,6 +258,59 @@ class WellnessSampleScreenTest {
     }
 
     @Test
+    fun revokingHeartRatePreservesStepsAndRequiresANewReadAfterGrant() {
+        fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun tap(label: String) = compose.onNodeWithText(label).performClick()
+        val day = compose.onNodeWithText("対象期間：2026年11月3日")
+        val heart = compose.onNodeWithText("11月3日：72回/分")
+        val steps = compose.onNodeWithText("11月3日：600歩")
+        val announced = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        fun readHeart() {
+            go("心拍数の利用目的")
+            tap("架空の心拍数を表示")
+        }
+
+        visitTab("Health")
+        go("健康データの読み取り（見本）")
+        go("両方を許可")
+        go("対象期間：2026年11月1日〜3日")
+        tap("11月3日")
+        readHeart()
+        heart.assertExists()
+        steps.assertDoesNotExist()
+        go("読み取り中の権限取り消しを試す")
+        compose.onNodeWithText("読み取り中に権限が変更されました。").assert(announced)
+        heart.assertDoesNotExist()
+
+        go("シナリオに戻る")
+        day.assertExists()
+        compose.onNodeWithText("現在の読み取り許可（見本）：歩数").assertExists()
+        go("歩数の利用目的")
+        tap("架空の歩数を表示")
+        steps.assertExists()
+        heart.assertDoesNotExist()
+        compose.onNodeWithText("11月2日：0歩").assertDoesNotExist()
+
+        go("シナリオに戻る")
+        readHeart()
+        compose.onNodeWithText("心拍数を読み取るには、この項目の読み取り権限が必要です。").assert(announced)
+        heart.assertDoesNotExist()
+        steps.assertDoesNotExist()
+        go("心拍数の読み取り許可を試す")
+        tap("心拍数だけ許可する")
+        compose.onNodeWithText("見本で心拍数の読み取りを許可しました。").assert(announced)
+        heart.assertDoesNotExist()
+        steps.assertDoesNotExist()
+        go("架空の心拍数を表示")
+        day.assertExists()
+        heart.assertExists()
+        steps.assertDoesNotExist()
+        go("シナリオに戻る")
+        compose.onNodeWithText("現在の読み取り許可（見本）：歩数・心拍数").assertExists()
+        heart.assertDoesNotExist()
+    }
+
+    @Test
     fun changingTheDayShowsOnlyThatDaysRecordsAndPreservesMetricAccess() {
         fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
         fun tap(label: String) = compose.onNodeWithText(label).performClick()
