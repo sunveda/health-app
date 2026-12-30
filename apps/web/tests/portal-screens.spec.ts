@@ -1,0 +1,112 @@
+import { expect, test } from "@playwright/test";
+
+const screens = [
+	["/", "ホーム", "ホーム", "home"],
+	["/health", "健康", "健康", "health"],
+	["/health/clinical-sample", "臨床文書のサンプル", "健康", "clinical"],
+	["/expenses", "医療費サンプル", "医療費", "expenses"],
+	["/settings", "設定", "設定", "settings"],
+] as const;
+
+test("each portal document opens locally with the expected tab and response policy", async ({
+	page,
+	baseURL,
+}, info) => {
+	const unexpected: string[] = [];
+	const nonces = new Set<string>();
+	page.on("pageerror", () => unexpected.push("page error"));
+	page.on("filechooser", () => unexpected.push("file chooser"));
+	page.on("download", () => unexpected.push("download"));
+	await page.route("**/*", (route) => {
+		const request = route.request();
+		const url = new URL(request.url());
+		if (
+			url.origin !== baseURL ||
+			request.method() !== "GET" ||
+			url.pathname.startsWith("/api/")
+		) {
+			unexpected.push("unexpected request");
+			return route.abort();
+		}
+		return route.continue();
+	});
+	for (const [path, heading, tab, name] of screens) {
+		await test.step(path, async () => {
+			const response = await page.goto(path);
+			expect(response?.status()).toBe(200);
+			const headers = response?.headers() ?? {};
+			expect(headers["referrer-policy"]).toBe("no-referrer");
+			const policy = headers["content-security-policy"] ?? "";
+			for (const rule of [
+				"default-src 'self'",
+				"frame-ancestors 'none'",
+				"object-src 'none'",
+				"form-action 'none'",
+				"base-uri 'none'",
+			]) {
+				expect(policy.split(";").map((part) => part.trim())).toContain(rule);
+			}
+			const nonce =
+				policy.match(
+					/script-src 'self' 'nonce-([^']+)' 'strict-dynamic'/,
+				)?.[1] ?? "";
+			expect(nonce).toBeTruthy();
+			expect(nonces.has(nonce)).toBe(false);
+			nonces.add(nonce);
+			expect(policy).not.toMatch(/unsafe-inline|unsafe-eval/);
+			expect(
+				await page
+					.locator("script[nonce]")
+					.first()
+					.evaluate((node) => (node as HTMLScriptElement).nonce),
+			).toBe(nonce);
+			await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+			await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+			const active = page.locator("nav a[aria-current]");
+			await expect(active).toHaveText(tab);
+			await expect(active).toHaveAttribute(
+				"aria-current",
+				name === "clinical" ? "location" : "page",
+			);
+			await expect(page.locator('input[type="file"]')).toHaveCount(0);
+			if (name === "health") {
+				await expect(page.locator("dd")).toHaveText([
+					"この端末では利用できません",
+					"未確認",
+					"無効",
+					"未設定",
+					"なし",
+					"未設定",
+				]);
+			}
+			if (name === "settings") {
+				await expect(page.locator("dd")).toHaveText([
+					"未設定",
+					"この端末では利用できません",
+					"未設定",
+					"未設定",
+					"未設定",
+				]);
+			}
+			if (name === "expenses")
+				await expect(
+					page
+						.getByRole("combobox", { name: "サンプルを選択", exact: true })
+						.locator("option"),
+				).toHaveCount(10);
+			expect(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth <= window.innerWidth,
+				),
+			).toBe(true);
+			if (process.env.PORTAL_CAPTURE === "1") {
+				await page.screenshot({
+					path: info.outputPath(name + ".png"),
+					fullPage: true,
+					animations: "disabled",
+				});
+			}
+		});
+	}
+	expect(unexpected).toEqual([]);
+});

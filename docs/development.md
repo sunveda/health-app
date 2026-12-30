@@ -153,6 +153,8 @@ corepack pnpm --filter @health-app/web test:browser
 
 In Web CI, Playwright installation and browser tests each have ten minutes. An installation timeout blocks the test step. For a test timeout, check the last reported test and the local web server output. Both steps must pass. Run the commands above locally to reproduce the checks with the same browser versions.
 
+To verify all five document loads and optionally save a local screenshot of each, follow the [portal screen check](web-screens.md).
+
 The browser suite checks the rendered Japanese amounts, reasons and preview controls for each case against the [shared native fixture catalog](../packages/domain/native-samples/expense-review-samples.json). The Python domain suite checks that catalog against a fresh calculation. The web suite also exercises documentation edits, navigation and a reload while the confirmation dialog is open.
 
 Web conventions: SDKs for auth (WebAuthn/OIDC/email), Postgres and object storage may be imported **only** under `apps/web/src/core/`; stub adapters are constructed **only** in `apps/web/src/core/composition-root.ts`; Preview and local environments use synthetic data and separate credentials; never commit `.env*` files except `.env.example`.

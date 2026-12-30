@@ -44,7 +44,7 @@ This file is the **table of contents for what we will specify**. It does not inv
 | S19 | Threat model | STRIDE per component/flow, web controls, residual risk | **Draft** | [security/threat-model.md](security/threat-model.md) |
 | S20 | ADRs | Decision records | **Draft** | [adr/README.md](adr/README.md) |
 | S21 | Developer & test guide | Prereqs, commands, gates, PR workflow | **Draft** | [development.md](development.md) |
-| S22 | Web client (apps/web) | TypeScript web app, BFF, parity with native; web platform limits | **Stack approved 2026-10-17** (Next.js + BFF); local synthetic walkthroughs available; clinical upload in MVP; auth per [ADR-0010](adr/0010-web-auth-strategy.md) | [ADR-0008](adr/0008-web-client-stack.md), [ADR-0009](adr/0009-web-session-and-token-handling.md), [system-architecture §5.4, §8](architecture/system-architecture.md) |
+| S22 | Web client (apps/web) | TypeScript web app, BFF, parity with native; web platform limits | **Stack approved 2026-10-17** (Next.js + BFF); [local synthetic screen checks](web-screens.md) available; clinical upload in MVP; auth per [ADR-0010](adr/0010-web-auth-strategy.md) | [ADR-0008](adr/0008-web-client-stack.md), [ADR-0009](adr/0009-web-session-and-token-handling.md), [system-architecture §5.4, §8](architecture/system-architecture.md) |
 | S23 | Hosting, residency & compliance | Provider selection, cost, residency, legal review and real-data gates | **Draft** | [architecture/hosting-and-compliance.md](architecture/hosting-and-compliance.md), [ADR-0013](adr/0013-hosting-hold.md) |
 
 Status legend: **Needs draft** → **Draft** → **Owner-approved** → **Ready to implement**. **Blocked** cannot move to implement without external approval.
