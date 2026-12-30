@@ -39,6 +39,41 @@ class RunStatusTests(unittest.TestCase):
                  for i, step in enumerate(job["steps"], 1)]
         return dict(job, steps=steps, created_at=stamp(0), completed_at=stamp(10))
 
+    @patch("ios_run_status.resolve_pr", return_value=(42, "a" * 40, 2))
+    @patch("ios_run_status.read_jobs")
+    def test_post_steps_keep_both_platforms_pending_until_job_completion(self, read, resolve):
+        def closing(job, name):
+            step = dict(name=name, status="in_progress", conclusion=None)
+            return dict(job, status="in_progress", conclusion=None, steps=job["steps"] + [step])
+
+        ios = closing(self.job, "Complete job")
+        android = closing(self.mobile(), "Post Set up Gradle")
+        read.return_value = dict(total_count=2, jobs=[ios, android])
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["--pr", "1", "--pr", "2", "--both-platforms", "--timings"]), 3)
+        self.assertEqual(out.getvalue().split("Health App mobile summary\n")[-1].splitlines(), [
+            "In progress · #1, #2",
+            "  iOS job finalization · #1, #2",
+            "  Android job finalization · #1, #2",
+        ])
+        for name in ("Post Check out repository", "Post Set up Java", "Complete job"):
+            result = self.both([closing(self.job, "Post Check out repository"),
+                                closing(self.mobile(), name)], code=3)
+            self.assertEqual(result.count("job finalization"), 2)
+
+    def test_uncertain_post_steps_do_not_imply_all_required_gates_passed(self):
+        step = dict(name="Complete job", status="in_progress", conclusion=None)
+        for steps in (self.steps[1:] + [step], self.steps + [step, self.steps[0]],
+                      [dict(self.steps[0], conclusion="failure")] + self.steps[1:] + [step],
+                      self.steps + [step, dict(step, status="completed", conclusion="success")],
+                      self.steps + [step, dict(step, name="private")],
+                      self.steps + [dict(step, name="Post Set up Java")],
+                      self.steps + [dict(step, name="Post private")],
+                      self.steps + [dict(step, completed_at="private")],
+                      self.steps + [dict(step, conclusion="failure")]):
+            job = dict(self.job, status="in_progress", conclusion=None, steps=steps)
+            self.assertIn("setup or cleanup", self.both([job, self.mobile()], code=3))
+
     def test_retry_warns_on_carried_results_and_can_require_both_platforms_to_run_again(self):
         ios, android = self.timed(self.job), self.timed(self.mobile())
         fresh = "--require-fresh"

@@ -198,8 +198,19 @@ def gate_timings(job, now, gates):
 
 
 def active_step(steps, gates=GATES):
-    return next((gates.get(step["name"], "setup or cleanup") for step in steps
-                 if step["status"] == "in_progress"), "between steps")
+    running = [step for step in steps if step["status"] == "in_progress"]
+    if not running:
+        return "between steps"
+    step = running[0]
+    name = step["name"]
+    closing = {"Complete job", "Post Check out repository"}
+    if gates is ANDROID_GATES:
+        closing.update({"Post Set up Gradle", "Post Set up Java"})
+    if (name in closing and len(running) == 1 and step.get("conclusion") is None
+            and step.get("completed_at") is None and sum(s["name"] == name for s in steps) == 1
+            and not missing_gate(steps, gates)):
+        return "job finalization" if gates is ANDROID_GATES else "iOS job finalization"
+    return gates.get(name, "setup or cleanup")
 
 
 def runner_label(job):
