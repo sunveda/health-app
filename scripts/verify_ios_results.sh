@@ -41,4 +41,5 @@ xcrun xcresulttool get test-results summary --path "$bundle" |
     --require-ui-case 'WellnessSampleTests/testEmptyRefreshReplacesOnlyTheSelectedMetric()' \
     --require-ui-case 'WellnessSampleTests/testRefreshAndRetryChangeOnlyTheSelectedDates()' \
     --require-ui-case 'WellnessSampleTests/testScenarioChangeResetsEmptyRefreshAndKeepsSelectedDay()' \
+    --require-ui-case 'WellnessSampleTests/testReopeningSameDayRequiresReadAndClearsRetryStatus()' \
     --require-ui-case 'WellnessSampleTests/testChangingDayRequiresANewReadAndDistinguishesZero()'
