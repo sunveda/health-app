@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#268](https://github.com/sunveda/health-app/pull/268), the [S15 mobile checker](development.md#check-a-hosted-ios-run) can compare the Android required count with each pinned commit's manifest. The required count moved from 38 to 39. Android job summaries provide totals only. No device or permission behavior changed.
+
 - After [#267](https://github.com/sunveda/health-app/pull/267), [S15 Android checks](development.md#android) require 39 debug cases. Declining simulated heart rate access on November 3 must preserve the existing steps grant and date. The previous reading remains hidden until a new steps read. Only synthetic samples are involved.
 
 - After [#266](https://github.com/sunveda/health-app/pull/266), the [S15 checker](development.md#check-a-hosted-ios-run) can verify every required iOS case at each pinned commit with `--all-cases-at-head`. The test list grew from 35 to 36 cases. A passing total alone cannot verify the individual tests.

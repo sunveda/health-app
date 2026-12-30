@@ -790,6 +790,77 @@ class RunStatusTests(unittest.TestCase):
         stamp = f"2026-01-01T00:00:{second:02d}.1234567Z ".encode()
         return b"".join(stamp + line + b"\r\n" for line in lines)
 
+    @patch("ios_run_status.check_run")
+    @patch("ios_run_status.recent_open")
+    def test_android_manifest_needs_pinned_pr_and_both_platforms(self, recent, check):
+        pin = "2@" + "a"*40
+        for args in (["--pr", pin], ["--both-platforms", "--pr", "2"],
+                     ["--both-platforms", "42", "--head", "a"*40],
+                     ["--both-platforms", "--recent-open", "2"],
+                     ["--both-platforms", "--pr", pin, "--pr", "3"]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["--android-counts-at-head", *args])
+        recent.assert_not_called()
+        check.assert_not_called()
+
+    @patch("ios_run_status.resolve_pr", return_value=(42, "a"*40, 2))
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.job_log")
+    @patch("ios_run_status.subprocess.run")
+    def test_android_required_count_is_pinned_even_with_extra_passes(self, git, log, read, resolve):
+        from android_test_summary import REQUIRED
+        manifest = Path(__file__).with_name("android_test_summary.py").read_bytes()
+        case = next(line for line in manifest.splitlines(keepends=True) if b"Test#" in line)
+        earlier = manifest.replace(case, b"")
+        count = len(REQUIRED) - 1
+        log.return_value = self.log(
+            f"Android debug tests passed {count+2} cases, including all {count} required cases.".encode())
+        read.return_value = dict(total_count=2, jobs=[self.timed(self.job), self.timed(self.mobile())])
+        args = ["--pr", "42@"+"a"*40, "--both-platforms", "--android-counts-at-head"]
+
+        def check(code):
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(out):
+                self.assertEqual(main(args), code, out.getvalue())
+            self.assertNotIn("private", out.getvalue())
+            return out.getvalue()
+
+        git.return_value.stdout = earlier
+        self.assertIn("Android required count verified · " + "a"*40, check(0))
+        command = git.call_args.args[0]
+        self.assertIn("--no-lazy-fetch", command)
+        self.assertEqual(command[-1], "a"*40 + ":scripts/android_test_summary.py")
+        for bad in (manifest, manifest.replace(case, case*2), earlier + b"\nREQUIRED.clear()\n",
+                    earlier.replace(b"Test#", b"private#", 1), earlier.replace(b"REQUIRED = {", b"REQUIRED = set(")):
+            git.return_value.stdout = bad
+            self.assertIn("Cannot verify Android", check(2))
+        git.side_effect = subprocess.TimeoutExpired("private", 10)
+        self.assertIn("Cannot verify Android", check(2))
+
+    @patch("ios_run_status.resolve_pr")
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.job_log")
+    @patch("ios_run_status.subprocess.run")
+    def test_android_counts_follow_each_pin_and_reject_swapped_totals(self, git, log, read, resolve):
+        from android_test_summary import REQUIRED
+        current = Path(__file__).with_name("android_test_summary.py").read_bytes()
+        first = next(line for line in current.splitlines(keepends=True) if b"Test#" in line)
+        scripts = {"a"*40: current.replace(first, b""), "b"*40: current}
+        git.side_effect = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=scripts[cmd[-1][:40]])
+        resolve.side_effect = lambda n, sha: (n, sha, 2)
+        read.side_effect = lambda n, **kw: dict(total_count=2, jobs=[
+            dict(self.timed(job), run_id=n, id=n*10+i, head_sha=("a" if n == 42 else "b")*40)
+            for i, job in enumerate([self.job, self.mobile()])])
+        counts = [len(REQUIRED)-1, len(REQUIRED)]
+        log.side_effect = lambda job: self.log(
+            f"Android debug tests passed 100 cases, including all {counts[job//10-42]} required cases.".encode())
+        args = ["--parallel", "--pr", "42@"+"a"*40, "--pr", "43@"+"b"*40,
+                "--both-platforms", "--android-counts-at-head"]
+        for code in (0, 2):
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(out):
+                self.assertEqual(main(args), code, out.getvalue())
+            self.assertEqual(out.getvalue().count("Android required count verified"), 2 if not code else 0)
+            counts.reverse()
+
     @patch("ios_run_status.job_log")
     def test_android_counts_require_the_inventory_second_even_for_fast_steps(self, log):
         job = self.timed(self.mobile())

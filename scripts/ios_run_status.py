@@ -473,7 +473,7 @@ def failure_label(job, platform, gates):
 
 
 def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, history=False, download_note=False,
-                   timing_at=None):
+                   timing_at=None, counts_head=None):
     sha, ios_id, attempt = identity(ios, run_id, None)
     matches = [j for j in jobs if j["name"] == "Android build and test"
                and j["run_attempt"] == attempt]
@@ -531,8 +531,8 @@ def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, hist
         message += android_recovery(source, log)
     if counts:
         try:
-            message += "\n" + android_counts(log, source)
-        except ValueError:
+            message += "\n" + android_counts(log, source, counts_head)
+        except (OSError, subprocess.SubprocessError, ValueError):
             return 2, message + "\nCannot verify Android counts."
     return 0, message
 
@@ -721,7 +721,26 @@ def inventory_lines(log, prefixes, source, step_name):
     return lines
 
 
-def android_counts(log, source):
+def required_android_count(head):
+    """Compare only a known verifier with a literal list of recognized test names."""
+    path = Path(__file__).resolve().with_name("android_test_summary.py")
+    current = path.read_bytes()
+    pinned = pinned_script(path, head)
+    prefix, block = current.split(b"\nREQUIRED = {\n")
+    names, suffix = block.split(b"\n}\n", 1)
+    start, end = prefix + b"\nREQUIRED = {\n", b"\n}\n" + suffix
+    if not pinned.startswith(start) or not pinned.endswith(end):
+        raise ValueError("Unrecognized Android verifier")
+    # No test output or historical code is interpreted. Only the required set
+    # may differ. Count unique declarations rather than accepting duplicates.
+    cases = pinned[len(start):-len(end)].split(b"\n")
+    if (len(set(cases)) != len(cases) or not set(cases).issubset(names.split(b"\n"))
+            or not all(re.fullmatch(rb'    "[A-Za-z0-9_.]+#[A-Za-z0-9_]+",', case) for case in cases)):
+        raise ValueError("Invalid Android test list")
+    return len(cases)
+
+
+def android_counts(log, source, head=None):
     line, = inventory_lines(log, (b"Android debug tests",), source, "Verify Android debug test results")
     match = re.fullmatch(rb"Android debug tests passed ([1-9][0-9]{0,6}) cases, "
                          rb"including all ([1-9][0-9]{0,6}) required cases\.", line)
@@ -730,7 +749,12 @@ def android_counts(log, source):
     total, required = map(int, match.groups())
     if required > total:
         raise ValueError("Inconsistent Android counts")
-    return f"Android debug tests · {total} passed, including all {required} required cases."
+    text = f"Android debug tests · {total} passed, including all {required} required cases."
+    if head is not None:
+        if required_android_count(head) != required:
+            raise ValueError("Incorrect Android required count")
+        text += f"\nAndroid required count verified · {head}"
+    return text
 
 
 def test_counts(source, required_cases=(), *, suite_head=None):
@@ -767,19 +791,23 @@ SIMULATOR_PREFIXES = (b"iOS simulator tests:", b"HealthAppTests", b"HealthAppUIT
                       b"Verified the selected iOS", b"Simulator test tree")
 
 
+def pinned_script(path, head):
+    if not re.fullmatch("[a-f0-9]{40}", head):
+        raise ValueError("Invalid suite revision")
+    # Treat historical manifests as data. Never run the script or fetch a missing object.
+    return subprocess.run(
+        ["git", "--no-lazy-fetch", "--no-replace-objects", "-C", str(path.parents[1]),
+         "cat-file", "blob", head + ":scripts/" + path.name],
+        check=True, capture_output=True, timeout=10).stdout
+
+
 def required_simulator_cases(head=None):
     """Only locally recognized identifiers may be printed, never names from a log."""
     path = Path(__file__).resolve().with_name("verify_ios_results.sh")
     local = parse_cases(path.read_bytes())
     if head is None:
         return local
-    if not re.fullmatch("[a-f0-9]{40}", head):
-        raise ValueError("Invalid simulator suite revision")
-    # Treat historical manifests as data. Never run the script or fetch a missing object.
-    script = subprocess.run(
-        ["git", "--no-lazy-fetch", "--no-replace-objects", "-C", str(path.parents[1]),
-         "cat-file", "blob", head + ":scripts/verify_ios_results.sh"],
-        check=True, capture_output=True, timeout=10).stdout
+    script = pinned_script(path, head)
     anchor = b'  python3 "$scripts/ios_test_summary.py" --test-tree "$tree" --simulator-id "$device" \\\n'
     if script.count(anchor) != 1:
         raise ValueError("Unknown simulator manifest format")
@@ -904,6 +932,8 @@ def main(argv=None):
                         help="Read the latest simulator inventory, including verified cases without a pass")
     parser.add_argument("--android-download-note", action="store_true",
                         help="Check Robolectric staging recovery or a failed download limit, including a prior failure with --history")
+    parser.add_argument("--android-counts-at-head", action="store_true",
+                        help="Match the Android required count to each explicitly pinned PR in local Git history")
     parser.add_argument("--android-counts", action="store_true",
                         help="Read verified Android inventory totals with --both-platforms")
     parser.add_argument("--head", action="append", metavar="SHA", help="Expected full lowercase commit SHA for a single target")
@@ -947,6 +977,10 @@ def main(argv=None):
         parser.error("Use --cases-at-head with --require-case and explicitly pinned PRs.")
     if args.android_download_note and not args.both_platforms:
         parser.error("Use --android-download-note with --both-platforms.")
+    if args.android_counts_at_head:
+        if not (args.pr and (pins or args.head) and args.both_platforms):
+            parser.error("Use --android-counts-at-head with --both-platforms and explicitly pinned PRs.")
+        args.android_counts = True
     if args.android_counts and not args.both_platforms:
         parser.error("Use --android-counts with --both-platforms.")
     selected = None
@@ -1076,6 +1110,7 @@ def check_run(args, *, details=None, output=None, errors=None):
                 android_code, android_message = android_status(
                     jobs["jobs"], args.run_id, latest, require_fresh=args.require_fresh,
                     counts=args.android_counts, history=args.history,
+                    counts_head=args.head if args.android_counts_at_head else None,
                     download_note=args.android_download_note, timing_at=timing_at)
             elif not args.history:
                 raise ValueError("Missing latest iOS attempt")
