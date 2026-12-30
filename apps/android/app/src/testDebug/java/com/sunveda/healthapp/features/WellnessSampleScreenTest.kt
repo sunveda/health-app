@@ -127,6 +127,53 @@ class WellnessSampleScreenTest {
     }
 
     @Test
+    fun decliningHeartRateKeepsTheSelectedDayAndOnlyStepsAccess() {
+        fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun tap(label: String) = compose.onNodeWithText(label).performClick()
+        val day = compose.onNodeWithText("対象期間：2026年11月3日")
+        val steps = compose.onNodeWithText("11月3日：600歩")
+        val pulse = compose.onNodeWithText("11月3日：72回/分")
+        val missing = compose.onNodeWithText("心拍数を読み取るには、この項目の読み取り権限が必要です。")
+        fun readSteps() {
+            go("歩数の利用目的")
+            tap("架空の歩数を表示")
+            day.assertExists()
+            steps.assertExists()
+            compose.onNodeWithText("11月2日：0歩").assertDoesNotExist()
+            pulse.assertDoesNotExist()
+            missing.assertDoesNotExist()
+        }
+        fun tryHeartRate() {
+            go("心拍数の利用目的")
+            tap("架空の心拍数を表示")
+            day.assertExists()
+            missing.assertExists()
+            steps.assertDoesNotExist()
+            pulse.assertDoesNotExist()
+        }
+
+        visitTab("Health")
+        go("健康データの読み取り（見本）")
+        go("対象期間：2026年11月1日〜3日")
+        tap("11月3日")
+        readSteps()
+        go("シナリオに戻る")
+        tryHeartRate()
+        go("心拍数の読み取り許可を試す")
+        tap("今は許可しない")
+        missing.assertExists()
+        pulse.assertDoesNotExist()
+        go("シナリオに戻る")
+        day.assertExists()
+        compose.onNodeWithText("現在の読み取り許可（見本）：歩数").assertExists()
+        steps.assertDoesNotExist()
+        pulse.assertDoesNotExist()
+        readSteps()
+        go("シナリオに戻る")
+        tryHeartRate()
+    }
+
+    @Test
     fun scenarioShowsCurrentGrantsAfterReturningAndResetsWhenReopened() {
         fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
         fun tap(label: String) = compose.onNodeWithText(label).performClick()

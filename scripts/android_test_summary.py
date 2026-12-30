@@ -36,6 +36,7 @@ REQUIRED = {
     "features.WellnessSampleScreenTest#androidBackDropsTheResultBeforeClosingAndResettingTheSample",
     "features.WellnessSampleScreenTest#leavingHealthDropsTheSimulatedGrantAndHeartRateReading",
     "features.WellnessSampleScreenTest#readAccessChangesFromTheHealthTab",
+    "features.WellnessSampleScreenTest#decliningHeartRateKeepsTheSelectedDayAndOnlyStepsAccess",
     "features.WellnessSampleScreenTest#scenarioShowsCurrentGrantsAfterReturningAndResetsWhenReopened",
     "features.WellnessSampleScreenTest#restoringInterruptedStepsNeedsAnotherReadAndKeepsTheSelectedDay",
     "features.WellnessSampleScreenTest#sameDaySwitchRequiresANewReadForZeroStepsAndEmptyHeartRate",
