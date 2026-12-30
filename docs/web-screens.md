@@ -23,6 +23,8 @@ On 医療費, change both the payment and reimbursement by the same amount. Open
 
 To start over with the same sample, open **元のサンプルからの変更** and choose **すべての変更を取り消す**. The confirmation shows how many lines differ. Focus starts on **編集を続ける**. Choosing it or pressing Escape keeps the edits, removal undo and acknowledgement. Choose **元のサンプルに戻す** to restore all sample lines, remove added lines, clear undo and acknowledgement, and return focus to the summary. Check that the selected year and sample stay the same.
 
+Open **元のサンプルからの変更** after editing the mixed case. Adding the missing record changes the provisional ￥6,000 to ￥15,000. The second line now contributes ￥9,000. Removing that line from the original sample instead leaves ￥6,000 and resolves the outstanding review. Check the provisional label even when the difference is zero. A missing line shows **明細なし** and a line under review shows the reason and its zero contribution. The amounts use the same synthetic evaluation as the summary.
+
 The expense cache restoration check uses the synthetic mixed case. It simulates persisted page transitions while an amount editor, a removal undo or a preview is active. Each return must restore the saved example lines, clear edits and require a new acknowledgement. This exercises the event handler independently of a browser’s decision to cache a page. The separate Back checks cover real history navigation.
 
 When switching tabs with Enter, focus moves to the new page’s main content. The home screen’s expense link does the same. Tab reaches the next control in the new content where available. Changing the sample keeps focus on the selector. Direct visits keep the skip link first in the keyboard order.
