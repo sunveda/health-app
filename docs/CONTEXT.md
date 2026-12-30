@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#234](https://github.com/sunveda/health-app/pull/234), the [S15 mobile checker](development.md#check-a-hosted-ios-run) can retain Android image download evidence while a retry is pending or successful. The latest attempt still determines the verdict.
+
 - After [#233](https://github.com/sunveda/health-app/pull/233), the [S22 portal check](web-screens.md) also covers keyboard navigation between tabs and from Home into the expense sample. The destination receives focus without changing the synthetic workflow.
 
 - After [#232](https://github.com/sunveda/health-app/pull/232), the [S22 portal check](web-screens.md) exercises the skip link on all five synthetic pages. The main region receives keyboard focus without adding a regular tab stop.

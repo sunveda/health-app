@@ -328,6 +328,38 @@ class RunStatusTests(unittest.TestCase):
                             b"Received status code 429 from server: Too Many Requests")
         self.assertIn("SDK image during image staging", self.both([self.job, job], "--android-download-note", code=1))
 
+    @patch("ios_run_status.job_log")
+    def test_history_retains_download_evidence_without_changing_retry_verdict(self, log):
+        first = dict(self.job, id=50, run_attempt=1)
+        failed = dict(self.timed(self.mobile()), id=51, run_attempt=1,
+                      conclusion="failure", started_at="2026-01-01T00:00:00Z")
+        failed["steps"][0]["conclusion"] = "failure"
+        log.return_value = (b"private\n2026-01-01T00:00:01Z > Could not GET 'https://repo.maven.apache.org/maven2/"
+                            b"org/robolectric/android-all-instrumented/15-i7/android-all-instrumented-15-i7.jar'. "
+                            b"Received status code 429 from server: Too Many Requests")
+        previous = [failed, first]
+        latest = [self.job, self.mobile()]
+        flags = ("--history", "--android-download-note")
+        self.both(latest + previous, "--history")
+        self.both(latest, "--android-download-note")
+        self.both(latest + previous + [dict(failed, id=52)], *flags)
+        self.both(latest + [first, dict(failed, head_sha="b" * 40)], *flags, code=2)
+        self.both(latest + [first, dict(failed, started_at="2026-01-02T00:00:00Z")], *flags)
+        log.assert_not_called()
+        report = self.both(latest + previous, *flags)
+        log.assert_called_once_with(51)
+        self.assertIn("Earlier Android attempt 1", report)
+        self.assertIn("/actions/runs/42/job/51", report)
+        self.assertIn("HTTP 429 recorded for the Robolectric SDK image", report)
+        self.assertIn("Android attempt 2 · passed", report)
+        pending = dict(self.mobile(), status="queued", conclusion=None, steps=[])
+        self.assertIn("Earlier Android attempt 1", self.both([self.job, pending] + previous, *flags, code=3))
+        log.reset_mock()
+        self.both(previous + [self.job, dict(failed, id=57, run_attempt=2)], *flags, code=1)
+        log.assert_called_once_with(57)
+        log.side_effect = subprocess.TimeoutExpired("private", 30)
+        self.assertIn("Could not verify Android download details", self.both(previous + latest, *flags))
+
     @staticmethod
     def log(*lines):
         return b"".join(b"2026-12-28T04:42:44.000Z " + line + b"\r\n" for line in lines)
