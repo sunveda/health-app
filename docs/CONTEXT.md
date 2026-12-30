@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#242](https://github.com/sunveda/health-app/pull/242), the [S15 runner check](development.md#check-a-hosted-ios-run) can request a single iOS rerun after a verified assignment failure. It defaults to read-only. [#240](https://github.com/sunveda/health-app/actions/runs/52695020222) and [#241](https://github.com/sunveda/health-app/actions/runs/52697364189) passed both platforms on attempt two.
+
 - After [#241](https://github.com/sunveda/health-app/pull/241) exhausted staging retries for an API 35 HTTP 429, [Android CI](development.md) can now check one mirror against a pinned digest. All build, inventory and release checks remain required. Hosted validation pending.
 
 - After [#240](https://github.com/sunveda/health-app/pull/240), the [S15 checker](development.md#check-a-hosted-ios-run) accepts a separate expected commit per PR in one read-only check. [#239](https://github.com/sunveda/health-app/actions/runs/52691394045/job/163075839210) and [#240](https://github.com/sunveda/health-app/actions/runs/52695020222/job/163087639781) both needed iOS retries after GitHub failed to assign a runner before setup.
