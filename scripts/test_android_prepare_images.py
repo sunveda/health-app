@@ -1,4 +1,5 @@
 from contextlib import redirect_stdout
+import hashlib
 from io import StringIO
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import call, patch
 
+import android_prepare_images as staging
 from android_prepare_images import ANDROID, main
 
 
@@ -40,6 +42,48 @@ class ImagePreparation(unittest.TestCase):
                 "./gradlew", "--no-daemon", "--console=plain", ":app:prepareRobolectricImages",
             ])
             self.assertEqual(invocation.kwargs["cwd"], ANDROID)
+
+    def test_mirror_only_handles_one_exact_central_throttle_in_ci(self):
+        failure = MESSAGE.replace("example.invalid", "repo.maven.apache.org/maven2/org/"
+                                  "robolectric/android-all-instrumented/15-robolectric-13954326-i7")
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "RUNNER_TEMP": "/runner"}), \
+                patch.object(staging, "stage_mirror", return_value=True) as mirror:
+            self.check_sequence([attempt(1, failure), attempt(0)], 0, [])
+            mirror.assert_called_once_with("/runner")
+            mirror.reset_mock()
+            mirror.return_value = False
+            self.check_sequence([attempt(1, failure)] * 4, 1, [30, 90, 180])
+            mirror.assert_called_once_with("/runner")
+            mirror.reset_mock()
+            self.check_sequence([attempt(1, failure.replace("i7", "i8")), attempt(0)], 0, [30])
+            self.check_sequence([attempt(1, failure.replace("429", "403"))], 1, [])
+            with patch("android_prepare_images.time.monotonic", side_effect=[0, 490, 490]):
+                self.check_sequence([attempt(1, failure)], 1, [])
+            os.environ["GITHUB_ACTIONS"] = "false"
+            self.check_sequence([attempt(1, failure), attempt(0)], 0, [30])
+            mirror.assert_not_called()
+
+    def test_only_complete_verified_bytes_reach_gradle(self):
+        target = self.summary.parent / "verified-robolectric"
+        image = target / staging.SDK_NAME
+        script = (ANDROID / "app/build.gradle.kts").read_text()
+        self.assertIn(staging.SDK_SHA256, script)
+        self.assertIn(staging.SDK_VERSION, script)
+        for content, status, expected in [(b"ab", 0, False), (b"bad", 0, False),
+                                          (b"abc", 22, False), (b"abc", 0, True)]:
+            def download(args):
+                self.assertEqual(args[-1], staging.MIRROR_URL)
+                Path(args[args.index("--output") + 1]).write_bytes(content)
+                self.assertFalse(image.exists())
+                return attempt(status)
+
+            with self.subTest(content=content, status=status), \
+                    patch.object(staging, "SDK_SIZE", 3), \
+                    patch.object(staging, "SDK_SHA256", hashlib.sha256(b"abc").hexdigest()), \
+                    patch.object(staging.subprocess, "run", side_effect=download):
+                self.assertEqual(staging.stage_mirror(self.summary.parent), expected)
+                self.assertEqual(list(target.iterdir()), [image] if expected else [])
+        self.assertEqual(image.read_bytes(), b"abc")
 
     def test_success_never_repeats(self):
         self.check_sequence([attempt(0)], 0, [])
