@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#267](https://github.com/sunveda/health-app/pull/267), [S15 Android checks](development.md#android) require 39 debug cases. Declining simulated heart rate access on November 3 must preserve the existing steps grant and date. The previous reading remains hidden until a new steps read. Only synthetic samples are involved.
+
 - After [#266](https://github.com/sunveda/health-app/pull/266), the [S15 checker](development.md#check-a-hosted-ios-run) can verify every required iOS case at each pinned commit with `--all-cases-at-head`. The test list grew from 35 to 36 cases. A passing total alone cannot verify the individual tests.
 
 - After [#265](https://github.com/sunveda/health-app/pull/265), [S15 iOS checks](development.md#ios-macos) cover heart rate retries with sharing withheld and with no records. Both scenarios must keep the previous synthetic pulse hidden and show the same empty result. The suite requires 19 unit and 17 UI cases.
