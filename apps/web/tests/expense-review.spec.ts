@@ -215,7 +215,11 @@ test("reviews applied changes with equal totals and clears them on sample switch
     .getByRole("button", { name: "明細を取り除く（SYNTH-LINE-004）" })
     .click();
   await expect(items.first()).toContainText("削除 · SYNTH-LINE-004");
-  await expect(items.first().getByRole("button")).toHaveCount(0);
+  await expect(
+    items
+      .first()
+      .getByRole("button", { name: "元のサンプルから復元（SYNTH-LINE-004）" }),
+  ).toBeEnabled();
   await expect(items.first()).toContainText("￥6,200");
   await expect(items.first()).not.toContainText("￥6,300");
   await page.getByRole("button", { name: /取り消して明細を戻す/ }).click();
@@ -703,3 +707,47 @@ for (const adding of [false, true]) {
     expect(requests).toEqual([]);
   });
 }
+
+test("recovers the original lines after two removals without replaying deleted edits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/expenses");
+  await page
+    .getByRole("combobox", { name: "サンプルを選択", exact: true })
+    .selectOption("SYNTH-CASE-mixed-documented-and-review");
+  const calls: string[] = [];
+  page.on("request", (req) => calls.push(req.url()));
+  const recording = page
+    .getByRole("article")
+    .filter({ hasText: "SYNTH-LINE-005" })
+    .getByRole("checkbox");
+  await recording.check();
+  const changes = page.locator(".sample-changes");
+  await changes.locator("summary").press("Enter");
+  const button = (text: string, n: number) =>
+    page.getByRole("button", {
+      name: `${text}（SYNTH-LINE-00${n}）`,
+      exact: true,
+    });
+  for (const n of [5, 4]) await button("明細を取り除く", n).press("Enter");
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await button("元のサンプルから復元", 4).press("Enter");
+  await expect(
+    page.getByRole("button", { name: /取り消して明細を戻す/ }),
+  ).toHaveCount(0);
+  const ack = page.getByRole("checkbox", { name: "注意事項を理解しました" });
+  await ack.check();
+  await button("元のサンプルから復元", 5).press("Enter");
+  await expect(
+    page.getByRole("combobox", { name: "サンプルの区分（SYNTH-LINE-005）" }),
+  ).toBeFocused();
+  await expect(page.getByRole("article").locator("h3")).toHaveText([
+    "SYNTH-LINE-004",
+    "SYNTH-LINE-005",
+  ]);
+  await expect(changes).toHaveCount(0);
+  await expect(recording).not.toBeChecked();
+  await expect(ack).toHaveCount(0);
+  expect(calls).toEqual([]);
+});

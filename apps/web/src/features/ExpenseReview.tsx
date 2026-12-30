@@ -245,7 +245,7 @@ function SampleChanges({
 }: {
   changes: ReturnType<typeof changedLines>;
   disabled: boolean;
-  onRestore: (id: string) => void;
+  onRestore: (id: string, type: "restoreLine" | "restoreRemoved") => void;
 }) {
   if (!changes.length) return null;
   const categoryName = (key: string) =>
@@ -257,9 +257,13 @@ function SampleChanges({
       <summary>元のサンプルからの変更（{changes.length}件）</summary>
       <p>
         元の内容から現在の内容への変更を示します。集計額が変わらない場合も表示します。
+        削除した明細を復元すると、編集前のサンプルの値に戻ります。
       </p>
       <ul>
         {changes.map(({ id, before, after }) => {
+          const restoreLabel = after
+            ? "元の明細に戻す"
+            : "元のサンプルから復元";
           const fields = [
             [
               "支払額",
@@ -300,15 +304,17 @@ function SampleChanges({
                     ),
                 )}
               </dl>
-              {before && after && (
+              {before && (
                 <button
                   type="button"
                   className="secondary"
-                  aria-label={`元の明細に戻す（${id}）`}
+                  aria-label={`${restoreLabel}（${id}）`}
                   disabled={disabled}
-                  onClick={() => onRestore(id)}
+                  onClick={() =>
+                    onRestore(id, after ? "restoreLine" : "restoreRemoved")
+                  }
                 >
-                  元の明細に戻す
+                  {restoreLabel}
                 </button>
               )}
             </li>
@@ -412,9 +418,9 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
       <SampleChanges
         changes={changedLines(original.lines, state.scenario.lines)}
         disabled={!!editor || state.step === "preview"}
-        onRestore={(id) => {
+        onRestore={(id, type) => {
           focusAfterChange.current = `${linePrefix}${id}category`;
-          dispatch({ type: "restoreLine", id });
+          dispatch({ type, id });
         }}
       />
       <section className="card">

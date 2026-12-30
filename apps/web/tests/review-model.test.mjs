@@ -369,3 +369,53 @@ test("restoring one edited line uses the original case and requires a fresh revi
   assert.equal(rejected.scenario, full);
   assert.equal(rejected.error, "subtotal");
 });
+
+test("recover removed sample lines independently in original order before additions", () => {
+  const original = expenseCases.find((s) =>
+    s.id.endsWith("mixed-documented-and-review"),
+  );
+  const [first, second] = original.lines;
+  const extra = { ...first, id: "SYNTH-LINE-WEB-1", amountJpy: 700 };
+  const edited = { ...second, documented: true };
+  const base = {
+    scenario: { ...original, lines: [extra] },
+    step: "acknowledged",
+  };
+  const recover = (state, line) =>
+    updateReview(state, { type: "restoreRemoved", id: line.id });
+  for (const [a, b] of [
+    [first, second],
+    [second, first],
+  ]) {
+    const one = recover(base, a);
+    assert.equal(one.step, "review");
+    assert.deepEqual(one.scenario.lines, [a, extra]);
+    const both = recover(one, b);
+    assert.deepEqual(both.scenario.lines, [first, second, extra]);
+    assert.equal(recover(both, b), both);
+    assert.deepEqual(base.scenario.lines, [extra]);
+  }
+  const partial = {
+    ...base,
+    scenario: { ...original, lines: [edited, extra] },
+    removed: { line: { ...first, amountJpy: 2000 }, index: 0 },
+  };
+  const restored = recover(partial, first);
+  assert.deepEqual(restored.scenario.lines, [first, edited, extra]);
+  assert.equal(restored.removed, undefined);
+  assert.equal(recover(partial, second), partial);
+  assert.equal(recover(base, { id: "SYNTH-LINE-WEB-2" }), base);
+  for (const blocked of [
+    { ...base, step: "preview" },
+    { ...base, editor: { kind: "add" } },
+    { ...base, scenario: { ...base.scenario, taxYear: 0 } },
+  ])
+    assert.equal(recover(blocked, first), blocked);
+  const full = {
+    ...original,
+    lines: [{ ...extra, amountJpy: Number.MAX_SAFE_INTEGER, reimbursedJpy: 0 }],
+  };
+  const rejected = recover({ scenario: full, step: "review" }, first);
+  assert.equal(rejected.error, "subtotal");
+  assert.equal(rejected.scenario, full);
+});

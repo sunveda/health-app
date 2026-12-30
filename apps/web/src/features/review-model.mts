@@ -21,6 +21,7 @@ export type ReviewAction =
   | { type: "category"; id: string; category: string }
   | { type: "removeLine" | "editAmounts"; id: string }
   | { type: "restoreLine"; id: string }
+  | { type: "restoreRemoved"; id: string }
   | { type: "undoRemove" }
   | { type: "addLine" }
   | {
@@ -118,6 +119,7 @@ export function updateReview(
     action.type === "createLine" ||
     action.type === "applyAmounts" ||
     action.type === "restoreLine" ||
+    action.type === "restoreRemoved" ||
     action.type === "document" ||
     action.type === "category"
   ) {
@@ -151,21 +153,45 @@ export function updateReview(
           line.id === editId ? { ...line, amountJpy, reimbursedJpy } : line,
         );
       }
+    } else if (
+      action.type === "restoreLine" ||
+      action.type === "restoreRemoved"
+    ) {
+      if (editor || step === "preview") return state;
+      const source = expenseCases.find(
+        (sample) =>
+          sample.id === scenario.id && sample.taxYear === scenario.taxYear,
+      );
+      if (!source) return state;
+      const index = source.lines.findIndex((item) => item.id === action.id);
+      const original = source.lines[index];
+      if (!original) return state;
+      const line = scenario.lines.find((item) => item.id === action.id);
+      if (action.type === "restoreLine") {
+        if (!line || !changedLines([original], [line]).length) return state;
+        lines = scenario.lines.map((item) => (item === line ? original : item));
+      } else {
+        if (line) return state;
+        // Only surviving earlier sample lines precede the restored entry.
+        // New lines stay at the end in their current order.
+        const earlier = new Set(
+          source.lines.slice(0, index).map((item) => item.id),
+        );
+        const position = scenario.lines.filter((item) =>
+          earlier.has(item.id),
+        ).length;
+        lines = [
+          ...scenario.lines.slice(0, position),
+          original,
+          ...scenario.lines.slice(position),
+        ];
+      }
     } else {
       if (editor || step === "preview") return state;
       const line = scenario.lines.find((item) => item.id === action.id);
       if (!line) return state;
       let updated: SyntheticExpenseLine;
-      if (action.type === "restoreLine") {
-        const original = expenseCases
-          .find(
-            (sample) =>
-              sample.id === scenario.id && sample.taxYear === scenario.taxYear,
-          )
-          ?.lines.find((item) => item.id === line.id);
-        if (!original || !changedLines([original], [line]).length) return state;
-        updated = original;
-      } else if (action.type === "category") {
+      if (action.type === "category") {
         if (
           !Object.hasOwn(labels.category, action.category) ||
           line.category === action.category
