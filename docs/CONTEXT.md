@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#247](https://github.com/sunveda/health-app/pull/247), the [S15 run checker](development.md#check-a-hosted-ios-run) can identify required simulator cases without a pass on a verified failed inventory. On [#245](https://github.com/sunveda/health-app/actions/runs/52706194155/job/163117234511) it reports the day-change test, 32 passes and one failure.
+
 - [#245’s iOS run](https://github.com/sunveda/health-app/actions/runs/52706194155/job/163117234511) missed the November 2 choice after returning from a sample. After [#246](https://github.com/sunveda/health-app/pull/246), the wellness tests wait for the sample list before choosing a date. The empty and zero checks are unchanged.
 
 - After [#245](https://github.com/sunveda/health-app/pull/245), the [S15 navigation tests](development.md) check ten disabled service labels and values in Settings on both platforms. They use the existing synthetic builds and request no permissions.

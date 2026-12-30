@@ -19,6 +19,73 @@ class RunStatusTests(unittest.TestCase):
                         status="completed", conclusion="success", steps=self.steps)
         self.data = dict(total_count=2, jobs=[dict(name="Android build and test"), self.job])
 
+    def failed_execution(self):
+        job = self.timed(self.job)
+        job.update(conclusion="failure")
+        for step in job["steps"][3:5]:
+            step.update(conclusion="failure")
+        for step in job["steps"][5:]:
+            step.update(conclusion="skipped")
+        return job
+
+    @staticmethod
+    def failed_log():
+        from ios_run_status import required_simulator_cases
+        required = required_simulator_cases()
+        unit = sum(b == b"HealthAppTests" for b, _ in required)
+        lines = [f"iOS simulator tests: {len(required)-1} passed, 1 failed, 0 skipped.".encode(),
+                 b"Verified the selected iOS simulator and test configuration.",
+                 f"HealthAppTests: {unit} passed.".encode(),
+                 f"HealthAppUITests: {len(required)-unit-1} passed.".encode()]
+        for bundle, name in required:
+            result = b"did not pass." if name == required[-1][1] else b"passed."
+            lines.append(bundle + b" / " + name + b": " + result)
+        lines += [b"Simulator test tree contains a failure.", b"private stack trace"]
+        return b"".join(b"2026-01-01T00:00:05.100Z " + line + b"\n" for line in lines)
+
+    @patch("ios_run_status.job_log")
+    def test_failed_inventory_preserves_failure_and_prints_only_required_names(self, log):
+        from ios_run_status import required_simulator_cases
+        job = self.failed_execution()
+        log.return_value = self.failed_log()
+        self.both([job, self.mobile()], code=1)
+        log.assert_not_called()
+        out = self.both([job, self.mobile()], "--counts", code=1)
+        log.assert_called_once_with(job["id"])
+        self.assertIn("Failed simulator run · ", out)
+        self.assertIn("Required cases without a pass · " + required_simulator_cases()[-1][1].decode(), out)
+        self.assertIn("iOS failure · simulator tests, test inventory.", out)
+        self.assertIn("Android attempt 2 · passed", out)
+
+    @patch("ios_run_status.job_log")
+    def test_failed_inventory_rejects_mixed_incomplete_or_untrusted_cases(self, log):
+        data = self.failed_log()
+        for bad in (data + data, data.replace(b"1 failed", b"2 failed"), data.replace(b"0 skipped", b"1 skipped"),
+                    data.replace(b"00:00:05", b"00:00:04", 1), data.replace(b"did not pass", b"passed"),
+                    data.replace(b"HealthAppTests: ", b"HealthAppTests: 9"),
+                    data.replace(b"Tests / ", b"Tests / private", 1), data.replace(b"Verified", b"Missing"),
+                    data.replace(b"Simulator test tree", b"Other")):
+            log.return_value = bad
+            out = self.both([self.failed_execution(), self.mobile()], "--counts", code=1)
+            self.assertIn("Could not verify the failed simulator inventory.", out)
+            self.assertNotIn("Required cases without", out)
+        log.side_effect = subprocess.TimeoutExpired("private", 30)
+        out = self.both([self.failed_execution(), self.mobile()], "--counts", code=1)
+        self.assertIn("Could not verify the failed simulator inventory.", out)
+
+    @patch("ios_run_status.job_log")
+    def test_failed_inventory_skips_stale_or_unrelated_jobs_before_reading_logs(self, log):
+        job = self.failed_execution()
+        job["created_at"] = job["completed_at"]
+        self.both([job, self.mobile()], "--counts", code=1)
+        job = self.failed_execution()
+        job["steps"][3]["conclusion"] = "success"
+        self.both([job, self.mobile()], "--counts", code=1)
+        job = self.failed_execution()
+        job["steps"][2].update(completed_at=job["completed_at"])
+        self.both([job, self.mobile()], "--counts", code=1)
+        log.assert_not_called()
+
     def mobile(self):
         steps = [dict(name=name, status="completed", conclusion="success") for name in ANDROID_GATES]
         return dict(self.job, id=57, name="Android build and test", steps=steps)

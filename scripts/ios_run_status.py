@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import io
 from datetime import datetime, timezone
 import json
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -708,6 +709,69 @@ def test_counts(source):
     return f"Latest simulator run · {unit} unit and {ui} UI tests passed ({total} total)."
 
 
+def required_simulator_cases():
+    """Only checked-in identifiers may be printed, never names from a log."""
+    script = Path(__file__).with_name("verify_ios_results.sh").read_bytes()
+    cases = []
+    for kind, bundle in ((b"unit", b"HealthAppTests"), (b"ui", b"HealthAppUITests")):
+        flag = b"--require-" + kind + b"-case"
+        names = re.findall(flag + rb" '([A-Za-z0-9_]+/test[A-Za-z0-9_]+\(\))'", script)
+        if not names or len(set(names)) != script.count(flag):
+            raise ValueError("Ambiguous required cases")
+        cases.extend((bundle, name) for name in sorted(names))
+    return cases
+
+
+def failed_simulator_inventory(job):
+    """Report required cases without a pass only for a complete, fresh failed inventory."""
+    unknown = "\nCould not verify the failed simulator inventory."
+    if job["status"] != "completed" or job["conclusion"] != "failure":
+        return ""
+    if failed_gates(job["steps"], GATES) != ["simulator tests", "test inventory"]:
+        return ""
+    try:
+        previous = timestamp(job["created_at"])
+        end = timestamp(job["completed_at"])
+        for name in list(GATES)[:5]:
+            step, = [s for s in job["steps"] if s["name"] == name]
+            outcome = "failure" if GATES[name] in ("simulator tests", "test inventory") else "success"
+            if (step["status"] != "completed" or step["conclusion"] != outcome or
+                    not previous <= timestamp(step["started_at"]) <= timestamp(step["completed_at"]) <= end):
+                return unknown
+            previous = timestamp(step["completed_at"])
+        required = required_simulator_cases()
+        verified = b"Verified the selected iOS simulator and test configuration."
+        failure = b"Simulator test tree contains a failure."
+        prefixes = (b"iOS simulator tests:", b"HealthAppTests", b"HealthAppUITests",
+                    b"Verified the selected iOS", b"Simulator test tree")
+        lines = inventory_lines(job_log(job["id"]), prefixes, job, "Verify simulator test results")
+        if len(lines) != len(required) + 5 or lines[1] != verified or lines[-1] != failure:
+            return unknown
+        total = re.fullmatch(rb"iOS simulator tests: (\d{1,7}) passed, ([1-9]\d{0,6}) failed, 0 skipped\.", lines[0])
+        if not total:
+            return unknown
+        passed, failed = map(int, total.groups())
+        missing = []
+        bundles = {b"HealthAppTests": 0, b"HealthAppUITests": 0}
+        for (bundle, name), line in zip(required, lines[4:-1]):
+            prefix = bundle + b" / " + name + b": "
+            if line == prefix + b"passed.":
+                bundles[bundle] += 1
+            elif line == prefix + b"did not pass.":
+                missing.append(name.decode("ascii"))
+            else:
+                return unknown
+        if passed != sum(bundles.values()) or failed != len(missing):
+            return unknown
+        for (bundle, count), line in zip(bundles.items(), lines[2:4]):
+            if line != bundle + b": " + str(count).encode() + b" passed.":
+                return unknown
+        return (f"\nFailed simulator run · {passed} passed, {failed} failed, 0 skipped."
+                + "\nRequired cases without a pass · " + ", ".join(missing))
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, IndexError):
+        return unknown
+
+
 def pr_target(value):
     number, separator, head = value.partition("@")
     if (not re.fullmatch("[0-9]+", number) or int(number) < 1 or
@@ -737,7 +801,7 @@ def main(argv=None):
     parser.add_argument("--runner-note", action="store_true",
                         help="Check step-free iOS cancellation and, with --timings, current macOS capacity notices")
     parser.add_argument("--counts", action="store_true",
-                        help="Read the verified simulator log for the latest successful iOS result")
+                        help="Read the latest simulator inventory, including verified cases without a pass")
     parser.add_argument("--android-download-note", action="store_true",
                         help="Check Robolectric staging recovery or a failed download limit, including a prior failure with --history")
     parser.add_argument("--android-counts", action="store_true",
@@ -872,6 +936,9 @@ def check_run(args, *, details=None, output=None, errors=None):
             if delay_before_setup:
                 message += (f"\niOS attempt {latest['run_attempt']} · GitHub posted a macOS arm64 capacity "
                             f"notice. {delay_before_setup} before setup. Cause of the wait unverified.")
+    if (args.counts and code == 1 and latest and
+            (not args.history or latest["run_attempt"] == max(job["run_attempt"] for job in jobs["jobs"]))):
+        message += failed_simulator_inventory(latest)
     if args.counts and code == 0:
         # summarize_history has already verified every attempt and its newest verdict.
         try:
