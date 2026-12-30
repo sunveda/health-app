@@ -17,6 +17,8 @@ The normal browser suite runs these checks without saving images. With capture e
 | 医療費サンプル | Ten synthetic cases available. Opening the page downloads nothing | `expenses.png` |
 | 設定 | Identity and privacy services unconfigured, card reading unavailable | `settings.png` |
 
+The expense cache restoration check uses the synthetic mixed case. It simulates persisted page transitions while an amount editor, a removal undo or a preview is active. Each return must restore the saved example lines, clear edits and require a new acknowledgement. This exercises the event handler independently of a browser’s decision to cache a page. The separate Back checks cover real history navigation.
+
 When switching tabs with Enter, focus moves to the new page’s main content. The home screen’s expense link does the same. Tab reaches the next control in the new content where available. Changing the sample keeps focus on the selector. Direct visits keep the skip link first in the keyboard order.
 
 On each page, press Tab to reveal **本文へ移動**, then Enter to move focus to the main content. The focus outline sits inside the viewport. The next Tab reaches a control within the content on screens with interactive examples. Settings has no such control. The browser check uses the keyboard navigation mode detected for each browser.
