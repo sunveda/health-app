@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#228](https://github.com/sunveda/health-app/pull/228), the [offline S7 exercise](wellness-baseline.md) rehearses two replies in either order. An older reply cannot end a pending read or overwrite a later result. No device reads or uploads.
+
 - After [#227](https://github.com/sunveda/health-app/pull/227), the [S15 mobile report](development.md#check-a-hosted-ios-run) distinguishes known final steps after all platform gates pass. The job still needs a terminal result.
 
 - After [#226](https://github.com/sunveda/health-app/pull/226), the [S15 mobile summary](development.md#check-a-hosted-ios-run) identifies failed stages alongside pending checks. Only rechecked current attempts contribute, with no extra log reads.
