@@ -96,6 +96,7 @@ class RunStatusTests(unittest.TestCase):
             self.assertEqual(main(["--pr","1","--pr","2","--both-platforms","--timings","--history"]),1)
         self.assertEqual(out.getvalue().split("Health App mobile summary\n")[-1].splitlines(), [
             "Failed · #2",
+            "  iOS failure · #2",
             "  waiting for Android to start · #2 (attempt 2, age 2m 09s)",
             "In progress · #1",
             "  waiting for iOS to start · #1 (attempt 2, macos-15-intel, age 4m 09s)",
@@ -112,6 +113,69 @@ class RunStatusTests(unittest.TestCase):
         for steps in [[dict(step, name="Run iOS simulator tests")], [step, step],
                       [dict(step, started_at="2026-12-28T00:01:00Z")], [dict(step, conclusion="success")]]:
             self.assertEqual(pending_reference(3, dict(job, steps=steps), 2, now), "#3")
+
+    @patch("ios_run_status.resolve_pr", return_value=(42, "a" * 40, 2))
+    @patch("ios_run_status.read_jobs")
+    def test_failed_stages_are_current_platform_specific_and_safe_to_group(self, read, resolve):
+        def failed(name):
+            return dict(name=name, status="completed", conclusion="failure")
+
+        staging = failed("Stage Robolectric test images")
+        ios = failed("Run iOS simulator tests")
+        old = dict(self.job, id=55, run_attempt=1, conclusion="failure", steps=[ios])
+        waiting = dict(self.job, status="queued", conclusion=None, steps=[])
+        cancelled = dict(self.job, conclusion="cancelled", steps=[])
+        android = dict(self.mobile(), conclusion="failure",
+                       steps=[staging, staging, ios, failed("private-step")])
+        timeout = dict(self.job, conclusion="timed_out",
+                       steps=[dict(ios, conclusion="timed_out"), staging])
+        pairs = [[old, waiting, android], [cancelled, android], [timeout, self.mobile()]]
+        read.side_effect = [dict(total_count=len(group), jobs=group) for group in pairs]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["--pr", "1", "--pr", "2", "--pr", "3",
+                                   "--both-platforms", "--history"]), 1)
+        self.assertEqual(out.getvalue().split("Health App mobile summary\n")[-1].splitlines(), [
+            "Failed · #1, #2, #3",
+            "  Android failure (image staging) · #1, #2",
+            "  waiting for iOS to start · #1",
+            "  iOS cancelled without recorded steps · #2",
+            "  iOS timed out (simulator tests) · #3",
+        ])
+        self.assertNotIn("private-step", out.getvalue())
+
+    @patch("ios_run_status.resolve_pr")
+    @patch("ios_run_status.read_jobs")
+    def test_failure_summary_hides_changed_heads_and_superseded_failures(self, read, resolve):
+        before = (42, "a" * 40, 2)
+        resolve.side_effect = [before, (42, "b" * 40, 2), before, before]
+        failure = dict(self.job, conclusion="failure", steps=[
+            dict(name="Run iOS simulator tests", status="completed", conclusion="failure")])
+        old = dict(failure, id=55, run_attempt=1)
+        contracts = dict(self.job, name="Validate shared contracts", conclusion="failure")
+        read.side_effect = [dict(total_count=1, jobs=[failure]),
+                            dict(total_count=2, jobs=[old, contracts])]
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["--pr", "1", "--pr", "2", "--history"]), 1)
+        self.assertEqual(out.getvalue().split("Health App iOS summary\n")[-1].splitlines(), [
+            "Failed · #2",
+            "  Shared contracts unsuccessful · #2",
+            "Unverified · #1",
+        ])
+
+    @patch("ios_run_status.resolve_pr", return_value=(42, "a" * 40, 2))
+    @patch("ios_run_status.read_jobs")
+    def test_skipped_summary_distinguishes_failed_contracts_from_other_skips(self, read, resolve):
+        skipped = dict(self.job, conclusion="skipped", steps=[])
+        contracts = dict(skipped, name="Validate shared contracts", id=55, conclusion="failure")
+        read.side_effect = [dict(total_count=2, jobs=[skipped, contracts]),
+                            dict(total_count=2, jobs=[skipped, dict(contracts, conclusion="success")])]
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["--pr", "8", "--pr", "9"]), 1)
+        self.assertEqual(out.getvalue().split("Health App iOS summary\n")[-1].splitlines(), [
+            "Failed · #8, #9",
+            "  Shared contracts unsuccessful (iOS skipped) · #8",
+            "  iOS skipped · #9",
+        ])
 
     def test_android_requires_the_same_attempt_head_run_and_unique_gates(self):
         android = self.mobile()
@@ -158,7 +222,9 @@ class RunStatusTests(unittest.TestCase):
             self.assertEqual(main(["--both-platforms", *args]), 1)
         self.assertEqual(out.getvalue().split("Health App mobile summary\n")[-1].splitlines(), [
             "Failed · #1, #2",
+            "  Android failure · #1",
             "  simulator tests · #1",
+            "  iOS failure · #2",
             "  waiting for Android · #2",
             "Unverified · #3",
             "  waiting for Android · #3",

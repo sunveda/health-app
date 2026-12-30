@@ -321,6 +321,24 @@ def android_download_note(job):
         return unknown
 
 
+def failed_gates(steps, gates):
+    return [gates[s["name"]] for s in steps if s["name"] in gates
+            and s["conclusion"] in ("failure", "timed_out")]
+
+
+def failure_label(job, platform, gates):
+    """Use fixed labels from the verified job, never a runner's diagnostic text."""
+    result = job["conclusion"]
+    reason = result.replace("_", " ") if result in UNSUCCESSFUL else "incomplete"
+    if result == "cancelled" and not job["steps"]:
+        return f"{platform} cancelled without recorded steps"
+    if result == "skipped":
+        return f"{platform} skipped"
+    failed = failed_gates(job["steps"], gates)
+    detail = " (" + ", ".join(dict.fromkeys(failed)) + ")" if failed else ""
+    return f"{platform} {reason}{detail}"
+
+
 def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, history=False, download_note=False,
                    timing_at=None):
     sha, ios_id, attempt = identity(ios, run_id, None)
@@ -348,8 +366,7 @@ def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, hist
     if status != "completed":
         raise ValueError("Unexpected Android status")
     if result in UNSUCCESSFUL:
-        failed = [ANDROID_GATES[s["name"]] for s in steps if s["name"] in ANDROID_GATES
-                  and s["conclusion"] in ("failure", "timed_out")]
+        failed = failed_gates(steps, ANDROID_GATES)
         note = android_download_note(job) if download_note and result == "failure" else ""
         return 1, prefix + result + (" · " + ", ".join(failed) if failed else "") + "." + note
     if result != "success":
@@ -433,8 +450,7 @@ def summarize(data, run_id, head=None, *, timing_at=None, require_fresh=False):
             if code == 1:
                 return 1, prefix + "iOS skipped.\n" + report
         reason = result if result in UNSUCCESSFUL else "incomplete"
-        failed = [GATES[s["name"]] for s in steps
-                  if s["name"] in GATES and s["conclusion"] in ("failure", "timed_out")]
+        failed = failed_gates(steps, GATES)
         detail = " · " + ", ".join(failed) if failed else ""
         return 1, prefix + f"iOS {reason}{detail}."
     # A completed build alone cannot establish simulator and package coverage.
@@ -595,13 +611,13 @@ def main(argv=None):
     # Resolve and recheck each PR separately. Never carry a resolved SHA or run ID to the next PR.
     groups = {1: "Failed", 2: "Unverified", 3: "In progress", 0: "Passed"}
     results = {code: [] for code in groups}
-    pending = {code: {} for code in groups}
+    details = {code: {} for code in groups}
     def inspect(number):
         current = argparse.Namespace(**vars(args))
         current.pr = number
         stages = {}
         output, errors = io.StringIO(), io.StringIO()
-        status = check_run(current, pending=stages, output=output, errors=errors)
+        status = check_run(current, details=stages, output=output, errors=errors)
         return number, status, stages, output.getvalue(), errors.getvalue()
 
     def display(reports):
@@ -610,7 +626,7 @@ def main(argv=None):
             sys.stderr.write(errors)
             results[status].append(f"#{number}")
             for stage, prs in stages.items():
-                pending[status].setdefault(stage, []).extend(prs)
+                details[status].setdefault(stage, []).extend(prs)
 
     if args.parallel:
         with ThreadPoolExecutor(max_workers=3) as pool:
@@ -621,12 +637,12 @@ def main(argv=None):
     for code, label in groups.items():
         if results[code]:
             print(label + " · " + ", ".join(results[code]))
-            for stage, prs in pending[code].items():
+            for stage, prs in details[code].items():
                 print("  " + stage + " · " + ", ".join(prs))
     return next(code for code in groups if results[code])
 
 
-def check_run(args, *, pending=None, output=None, errors=None):
+def check_run(args, *, details=None, output=None, errors=None):
     def report_error(message):
         prefix = f"Health App PR #{args.pr} · " if args.pr else ""
         print(prefix + message, file=errors if errors is not None else sys.stderr)
@@ -690,23 +706,38 @@ def check_run(args, *, pending=None, output=None, errors=None):
         except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
             report_error("Cannot confirm the same PR head and Native CI attempt. Check again.")
             return 2
-        if pending is not None and 3 in (ios_code, android_code):
+        if details is not None:
+            # Never carry a failed step from an older attempt into the summary.
+            if ios_code == 1:
+                if latest and latest["run_attempt"] == attempt:
+                    label = failure_label(latest, "iOS", GATES)
+                    if latest["conclusion"] == "skipped" and any(
+                            job["name"] == "Validate shared contracts" and job["run_attempt"] == attempt
+                            and job["conclusion"] in UNSUCCESSFUL for job in jobs["jobs"]):
+                        label = "Shared contracts unsuccessful (iOS skipped)"
+                else:
+                    label = "Shared contracts unsuccessful"
+                details.setdefault(label, []).append(f"#{args.pr}")
+            if android_code in (1, 3):
+                # android_status verified one matching job before the PR recheck.
+                android, = [job for job in jobs["jobs"] if job["name"] == "Android build and test"
+                            and job["run_attempt"] == attempt]
+                if android_code == 1:
+                    label = failure_label(android, "Android", ANDROID_GATES)
+                    details.setdefault(label, []).append(f"#{args.pr}")
             if ios_code == 3:
                 stage = pending_stage(jobs["jobs"], attempt)
                 if android_code == 3 and timing_at is None:
                     stage += " and Android"
                 reference = pending_reference(args.pr, latest, attempt, timing_at)
-                pending.setdefault(stage, []).append(reference)
+                details.setdefault(stage, []).append(reference)
             if android_code == 3 and timing_at is not None:
-                # android_status has validated one matching job and the PR was rechecked.
-                android, = [job for job in jobs["jobs"] if job["name"] == "Android build and test"
-                            and job["run_attempt"] == attempt]
                 stage = ("waiting for Android to start" if android["status"] in WAITING
                          else "Android " + active_step(android["steps"], ANDROID_GATES))
                 reference = pending_reference(args.pr, android, attempt, timing_at)
-                pending.setdefault(stage, []).append(reference)
+                details.setdefault(stage, []).append(reference)
             elif android_code == 3 and ios_code != 3:
-                pending.setdefault("waiting for Android", []).append(f"#{args.pr}")
+                details.setdefault("waiting for Android", []).append(f"#{args.pr}")
         print(f"Health App PR #{args.pr}", file=output)
     print(message, file=output)
     return code
