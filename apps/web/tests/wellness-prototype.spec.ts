@@ -668,12 +668,12 @@ test("returning after losing one Android grant keeps the date and requires an ex
 	await choice(page, "3").check();
 	await read(page, "歩数");
 	await page.locator("#pause").click();
-	const steps = page.getByRole("checkbox", { name: "歩数" });
-	await expect(steps).not.toBeChecked();
+	const steps = page.getByRole("combobox", { name: "歩数" });
+	await expect(steps).toHaveValue("keep");
 	await expect(page.locator("#observations")).toBeEmpty();
 	await expect(page.locator("#current-grants")).toBeHidden();
-	await steps.press("Space");
-	await expect(steps).toBeChecked();
+	await steps.selectOption("revoke");
+	await expect(steps).toHaveValue("revoke");
 	await page.locator("#resume").press("Enter");
 	await expect(choice(page, "android-both")).toBeFocused();
 	await expect(choice(page, "3")).toBeChecked();
@@ -687,9 +687,9 @@ test("returning after losing one Android grant keeps the date and requires an ex
 	await read(page, "心拍数");
 	await expect(result(page)).toContainText("72回/分");
 	await page.locator("#pause").click();
-	await expect(steps).not.toBeChecked();
-	await steps.check();
-	await page.getByRole("checkbox", { name: "心拍数" }).check();
+	await expect(steps).toHaveValue("keep");
+	await steps.selectOption("revoke");
+	await page.getByRole("combobox", { name: "心拍数" }).selectOption("revoke");
 	await page.locator("#resume").click();
 	await expect(page.locator("#current-grants")).toHaveText(
 		"現在の読み取り許可（見本）：なし",
@@ -698,14 +698,15 @@ test("returning after losing one Android grant keeps the date and requires an ex
 	await expect(result(page)).toContainText("読み取り権限が必要");
 });
 
-test("pending revocations are discarded on leaving and do not appear for iOS", async ({
+test("pending grant changes are discarded on leaving and do not appear for iOS", async ({
 	page,
 }) => {
 	await choice(page, "android-steps").check();
 	await page.locator("#pause").click();
-	const inputs = page.getByRole("checkbox");
+	const inputs = page.getByRole("combobox");
 	await expect(inputs).toHaveCount(2);
-	await inputs.first().check();
+	await inputs.first().selectOption("revoke");
+	await inputs.last().selectOption("allow");
 	await page.evaluate(() => {
 		window.dispatchEvent(
 			new PageTransitionEvent("pagehide", { persisted: true }),
@@ -714,7 +715,8 @@ test("pending revocations are discarded on leaving and do not appear for iOS", a
 			new PageTransitionEvent("pageshow", { persisted: true }),
 		);
 	});
-	await expect(inputs.first()).not.toBeChecked();
+	await expect(inputs.first()).toHaveValue("keep");
+	await expect(inputs.last()).toHaveValue("keep");
 	await page.locator("#resume").click();
 	await expect(page.locator("#current-grants")).toHaveText(
 		"現在の読み取り許可（見本）：歩数",
@@ -724,6 +726,55 @@ test("pending revocations are discarded on leaving and do not appear for iOS", a
 	await expect(inputs).toHaveCount(0);
 	await page.locator("#resume").click();
 	await expect(result(page)).toHaveCount(0);
+});
+
+test("an Android return can swap grants without releasing a held reply or reading a new metric", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 680 });
+	await page.addStyleTag({ content: "html {font-size:200% !important}" });
+	await choice(page, "android-steps").check();
+	await choice(page, "3").check();
+	await read(page, "歩数");
+	await page
+		.getByRole("button", { name: "次の読み取り結果を保留する（見本）" })
+		.click();
+	await expect(page.locator("#deliver")).toBeVisible();
+	await page.locator("#pause").click();
+	const steps = page.getByRole("combobox", { name: "歩数" });
+	const heart = page.getByRole("combobox", { name: "心拍数" });
+	await expect(steps).toHaveValue("keep");
+	await expect(heart).toHaveValue("keep");
+	await steps.selectOption("revoke");
+	await heart.selectOption("allow");
+	await expect(page.locator("#current-grants")).toBeHidden();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	await page.locator("#resume").press("Enter");
+	await expect(choice(page, "android-steps")).toBeFocused();
+	await expect(choice(page, "3")).toBeChecked();
+	await expect(page.locator("#current-grants")).toHaveText(
+		"現在の読み取り許可（見本）：心拍数",
+	);
+	await expect(page.locator("#deliver")).toBeHidden();
+	await expect(page.locator("#observations")).toBeEmpty();
+	await expect(result(page)).toHaveCount(0);
+	await read(page, "歩数");
+	await expect(result(page)).toContainText("読み取り権限が必要");
+	await read(page, "心拍数");
+	await expect(result(page)).toContainText("72回/分");
+	await page.locator("#pause").click();
+	await expect(steps).toHaveValue("keep");
+	await expect(heart).toHaveValue("keep");
+	await steps.selectOption("allow");
+	await page.locator("#resume").click();
+	await expect(page.locator("#current-grants")).toHaveText(
+		"現在の読み取り許可（見本）：歩数・心拍数",
+	);
+	await expect(result(page)).toHaveCount(0);
+	await read(page, "歩数");
+	await expect(result(page)).toContainText("600歩");
 });
 
 test("only the current delayed read can publish and a date round trip still invalidates it", async ({
