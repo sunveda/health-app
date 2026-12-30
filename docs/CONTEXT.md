@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#226](https://github.com/sunveda/health-app/pull/226), the [S15 mobile summary](development.md#check-a-hosted-ios-run) identifies failed stages alongside pending checks. Only rechecked current attempts contribute, with no extra log reads.
+
 - After [#225](https://github.com/sunveda/health-app/pull/225), reviewers can [restart the S8 exercise](clinical-baseline.md#start-a-fresh-transfer-example) from any visible state. Each example isolates its sample permission, pending replies, cleanup and count. No real upload or session changes.
 
 - After [#224](https://github.com/sunveda/health-app/pull/224), the [offline S8 exercise](clinical-baseline.md#rehearse-a-status-check-timeout) distinguishes a timed-out status check from a failed transfer or deletion. No device, file or service access.
