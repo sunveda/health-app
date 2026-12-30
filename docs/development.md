@@ -130,6 +130,8 @@ The [portal status test](../apps/ios/HealthAppUITests/PortalStatusTests.swift) v
 
 The equal-total case acknowledges the 2024 consultation and leaves before opening the preview. It then selects the 2025 prescription and dental sample with the same ¥12,000 total and returns to 2024. Each visit requires a new acknowledgement.
 
+The ready expense case also switches from Expenses to Settings and back, first after acknowledgement and then with the synthetic preview open. The same review must return with the original sample amount, confirmation available and no preview controls active. Reopening the preview requires a new acknowledgement. This exercises the detail screen’s disappearance within a running app.
+
 The expense relaunch case terminates the same simulator installation twice, once after acknowledgement and once with the synthetic preview open. Reopening the same sample must return to review with the acknowledgement available and the preview action absent. Only a fresh acknowledgement can expose that action again. This checks visible demo state and does not establish deletion of stored data.
 
 The wellness UI tests wait for the sample list, scroll the date button clear of the tab bar and check that the previous detail screen’s Close button is gone before opening the picker. Each date choice still requires a visible button after a single tap. The day-change case checks an empty day, zero steps and an empty heart-rate result on the same date.

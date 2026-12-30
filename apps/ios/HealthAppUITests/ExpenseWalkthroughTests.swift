@@ -315,6 +315,30 @@ final class ExpenseWalkthroughTests: XCTestCase {
         app.tapRow(acknowledge)
         app.tapRow(app.buttons["確認を取り消す"])
         XCTAssertFalse(open.exists)
+
+        func returnFromSettings() {
+            let settings = app.buttons.matching(identifier: "Settings").firstMatch
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
+            settings.tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+            app.buttons.matching(identifier: "Expenses").firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5))
+            // A compact device can retain the old scroll offset when the tab returns.
+            let amount = app.staticTexts["集計額　20,000円"]
+            if !amount.exists { app.reveal(amount, towardTop: true) }
+            XCTAssertTrue(amount.exists)
+            app.reveal(acknowledge)
+            XCTAssertTrue(acknowledge.isHittable)
+            XCTAssertFalse(app.buttons["確認を取り消す"].exists)
+            XCTAssertFalse(open.exists)
+            XCTAssertFalse(app.navigationBars["出力プレビュー（見本）"].exists)
+            XCTAssertFalse(app.buttons["プレビューを閉じる"].exists)
+        }
+
+        app.tapRow(acknowledge)
+        app.reveal(open)
+        XCTAssertTrue(open.isHittable)
+        returnFromSettings()
         app.tapRow(acknowledge)
         app.tapRow(open)
         XCTAssertTrue(app.navigationBars["出力プレビュー（見本）"].waitForExistence(timeout: 5))
@@ -323,6 +347,10 @@ final class ExpenseWalkthroughTests: XCTestCase {
         XCTAssertTrue(included.exists)
         XCTAssertTrue(app.staticTexts["集計対象額　20,000円"].exists)
         XCTAssertFalse(excluded.exists)
+        returnFromSettings()
+        app.tapRow(acknowledge)
+        app.tapRow(open)
+        XCTAssertTrue(app.navigationBars["出力プレビュー（見本）"].waitForExistence(timeout: 5))
         app.tapRow(app.buttons["プレビューを閉じる"])
         XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5))
         XCTAssertFalse(open.exists)
