@@ -215,6 +215,12 @@ Try **完了通知が相手に届かない状態を試す** before the first con
 
 Expire the permission and try confirming again. The old permission cannot create an entry or retrieve the receipt. Reload and expire the permission before the first confirmation to verify the count stays at zero. The count is visible to the exercise reviewer for inspection. The page uses no file, network request, credential or provider API.
 
+#### Start a fresh transfer example
+
+Choose **見本を最初からやり直す** in the [offline exercise](prototypes/clinical-transfer.html) after a lost reply, during cleanup or while signed out. The original scenario ends. Focus moves to the expected size in a separate fictional owner session with a new sample permission. The count starts at zero. Check the completion record before confirming anything. It should be empty. Neither a held reply nor an unfinished discard decision can cross into the new example.
+
+Repeat after switching users. Returning as the original owner within an example still leaves the old permission invalid. Restarting only resets this exercise and cannot authorize a real transfer or complete a deletion.
+
 #### Rehearse a status check timeout
 
 In the [offline transfer exercise](prototypes/clinical-transfer.html), simulate a lost completion reply. Hold the completion record check, then choose **完了記録の確認が時間切れになる場合を試す**. The timeout ends only that lookup. The reviewer can check the record again without resending the completion request. Deliver the older reply after the fresh check and verify that the displayed result stays current.
