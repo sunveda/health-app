@@ -694,7 +694,7 @@ def android_counts(log, source):
     return f"Android debug tests · {total} passed, including all {required} required cases."
 
 
-def test_counts(source, required_cases=()):
+def test_counts(source, required_cases=(), *, suite_head=None):
     prefixes = (b"iOS simulator tests:", b"HealthAppTests:", b"HealthAppUITests:")
     log = job_log(source["id"])
     lines = inventory_lines(log, prefixes, source, "Verify simulator test results")
@@ -710,7 +710,7 @@ def test_counts(source, required_cases=()):
     summary = f"Latest simulator run · {unit} unit and {ui} UI tests passed ({total} total)."
     if not required_cases:
         return summary
-    required = required_simulator_cases()
+    required = required_simulator_cases(suite_head)
     unit_count = sum(bundle == b"HealthAppTests" for bundle, _ in required)
     if unit != unit_count or total != len(required) or not set(required_cases).issubset(required):
         raise ValueError("Different simulator suite")
@@ -728,9 +728,33 @@ SIMULATOR_PREFIXES = (b"iOS simulator tests:", b"HealthAppTests", b"HealthAppUIT
                       b"Verified the selected iOS", b"Simulator test tree")
 
 
-def required_simulator_cases():
-    """Only checked-in identifiers may be printed, never names from a log."""
-    script = Path(__file__).with_name("verify_ios_results.sh").read_bytes()
+def required_simulator_cases(head=None):
+    """Only locally recognized identifiers may be printed, never names from a log."""
+    path = Path(__file__).resolve().with_name("verify_ios_results.sh")
+    local = parse_cases(path.read_bytes())
+    if head is None:
+        return local
+    if not re.fullmatch("[a-f0-9]{40}", head):
+        raise ValueError("Invalid simulator suite revision")
+    # Treat historical manifests as data. Never run the script or fetch a missing object.
+    script = subprocess.run(
+        ["git", "--no-lazy-fetch", "--no-replace-objects", "-C", str(path.parents[1]),
+         "cat-file", "blob", head + ":scripts/verify_ios_results.sh"],
+        check=True, capture_output=True, timeout=10).stdout
+    anchor = b'  python3 "$scripts/ios_test_summary.py" --test-tree "$tree" --simulator-id "$device" \\\n'
+    if script.count(anchor) != 1:
+        raise ValueError("Unknown simulator manifest format")
+    lines = script.split(anchor)[1].rstrip(b"\n").split(b" \\\n")
+    if not all(re.fullmatch(rb"    --require-(unit|ui)-case '[A-Za-z0-9_]+/test[A-Za-z0-9_]+\(\)'", line)
+               for line in lines):
+        raise ValueError("Invalid simulator manifest")
+    pinned = parse_cases(script)
+    if len(pinned) != len(lines) or not set(pinned).issubset(local):
+        raise ValueError("Unrecognized simulator suite")
+    return pinned
+
+
+def parse_cases(script):
     cases = []
     for kind, bundle in ((b"unit", b"HealthAppTests"), (b"ui", b"HealthAppUITests")):
         flag = b"--require-" + kind + b"-case"
@@ -741,7 +765,7 @@ def required_simulator_cases():
     return cases
 
 
-def failed_simulator_inventory(job):
+def failed_simulator_inventory(job, suite_head=None):
     """Report required cases without a pass only for a complete, fresh failed inventory."""
     unknown = "\nCould not verify the failed simulator inventory."
     if job["status"] != "completed" or job["conclusion"] != "failure":
@@ -758,7 +782,7 @@ def failed_simulator_inventory(job):
                     not previous <= timestamp(step["started_at"]) <= timestamp(step["completed_at"]) <= end):
                 return unknown
             previous = timestamp(step["completed_at"])
-        required = required_simulator_cases()
+        required = required_simulator_cases(suite_head)
         failure = b"Simulator test tree contains a failure."
         lines = inventory_lines(job_log(job["id"]), SIMULATOR_PREFIXES, job, "Verify simulator test results")
         if len(lines) != len(required) + 5 or lines[1] != SIMULATOR_SELECTION or lines[-1] != failure:
@@ -825,6 +849,8 @@ def main(argv=None):
     parser.add_argument("--head", action="append", metavar="SHA", help="Expected full lowercase commit SHA for a single target")
     parser.add_argument("--require-case", action="append", metavar="CLASS/TEST()",
                         help="Require a fresh passing iOS inventory. Repeat for distinct checked-in cases.")
+    parser.add_argument("--cases-at-head", action="store_true",
+                        help="Check --require-case against each explicitly pinned PR suite in local Git history")
     args = parser.parse_args(argv)
     if args.require_case:
         try:
@@ -849,6 +875,8 @@ def main(argv=None):
         args.pr = [n for n, _ in args.pr]
         if pins and (args.head is not None or len(pins) != len(args.pr)):
             parser.error("Pin every distinct PR with NUMBER@SHA and omit --head.")
+    if args.cases_at_head and not (args.require_case and args.pr and (pins or args.head)):
+        parser.error("Use --cases-at-head with --require-case and explicitly pinned PRs.")
     if args.android_download_note and not args.both_platforms:
         parser.error("Use --android-download-note with --both-platforms.")
     if args.android_counts and not args.both_platforms:
@@ -967,22 +995,30 @@ def check_run(args, *, details=None, output=None, errors=None):
             if delay_before_setup:
                 message += (f"\niOS attempt {latest['run_attempt']} · GitHub posted a macOS arm64 capacity "
                             f"notice. {delay_before_setup} before setup. Cause of the wait unverified.")
+    suite_head = args.head if args.cases_at_head else None
     if (args.counts and code == 1 and latest and
             (not args.history or latest["run_attempt"] == max(job["run_attempt"] for job in jobs["jobs"]))):
-        message += failed_simulator_inventory(latest)
+        message += failed_simulator_inventory(latest, suite_head)
     if args.counts and code == 0:
         # summarize_history has already verified every attempt and its newest verdict.
         try:
             source = count_source(latest, jobs["jobs"] if args.history else [], GATES)
             if args.require_case and source is not latest:
                 raise ValueError("Carried simulator result")
-            counts = test_counts(source, args.require_case) if args.require_case else test_counts(source)
+            if args.require_case:
+                counts = test_counts(source, args.require_case, suite_head=suite_head)
+                if suite_head:
+                    counts += f"\nSimulator suite · {suite_head}"
+            else:
+                counts = test_counts(source)
             if source is not latest:
                 message += (f"\nOriginal iOS attempt {source['run_attempt']} · "
                             f"https://github.com/sunveda/health-app/actions/runs/{args.run_id}/job/{source['id']}")
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             problem = ("Cannot verify a fresh passing inventory for the required simulator case."
                        if args.require_case else "Cannot verify simulator counts. Include --history for a carried result.")
+            if suite_head:
+                problem += " Check the pinned suite in local Git history and the requested cases."
             if not android_message:
                 if not args.pr:
                     print(message, file=output)

@@ -20,9 +20,9 @@ class RunStatusTests(unittest.TestCase):
         self.data = dict(total_count=2, jobs=[dict(name="Android build and test"), self.job])
 
     @staticmethod
-    def passed_log():
+    def passed_log(required=None):
         from ios_run_status import required_simulator_cases
-        required = required_simulator_cases()
+        required = required if required is not None else required_simulator_cases()
         unit = sum(bundle == b"HealthAppTests" for bundle, _ in required)
         return RunStatusTests.log(
             f"iOS simulator tests: {len(required)} passed, 0 failed, 0 skipped.".encode(),
@@ -106,6 +106,77 @@ class RunStatusTests(unittest.TestCase):
                 main(["42", *args])
             self.assertNotIn("private", err.getvalue())
         read.assert_not_called()
+
+    @patch("ios_run_status.check_run")
+    @patch("ios_run_status.recent_open")
+    def test_cases_at_head_needs_explicit_pr_pins_and_cases(self, recent, check):
+        from ios_run_status import required_simulator_cases
+        case = ["--require-case", required_simulator_cases()[0][1].decode()]
+        for flags in (["--pr", "2", *case], ["--pr", "2@" + "a"*40],
+                      ["42", "--head", "a"*40, *case], ["--recent-open", "2", *case],
+                      ["--pr", "2@" + "a"*40, "--pr", "3", *case]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["--cases-at-head", *flags])
+        recent.assert_not_called()
+        check.assert_not_called()
+
+    @patch("ios_run_status.subprocess.run")
+    def test_pinned_suite_reads_an_exact_local_blob_and_rejects_malformed_cases(self, git):
+        from ios_run_status import required_simulator_cases
+        head = "a"*40
+        script = Path(__file__).with_name("verify_ios_results.sh").read_bytes()
+        git.return_value.stdout = script
+        self.assertEqual(required_simulator_cases(head), required_simulator_cases())
+        command, = git.call_args.args
+        self.assertIn("--no-lazy-fetch", command)
+        self.assertIn("--no-replace-objects", command)
+        self.assertEqual(command[-3:], ["cat-file", "blob", head + ":scripts/verify_ios_results.sh"])
+        for bad in (script + b"echo private\n", script.replace(b"--require-ui", b"# --require-ui", 1),
+                    script.replace(b"Tests/test", b"Private/test", 1),
+                    script.replace(b" \\\n    --require-unit", b"\n    --require-unit", 1),
+                    script + script):
+            git.return_value.stdout = bad
+            with self.assertRaises(ValueError):
+                required_simulator_cases(head)
+        git.reset_mock()
+        with self.assertRaises(ValueError):
+            required_simulator_cases("HEAD")
+        git.assert_not_called()
+
+    @patch("ios_run_status.resolve_pr")
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.job_log")
+    @patch("ios_run_status.subprocess.run")
+    def test_pinned_cases_compare_complete_different_suites_and_reject_missing_cases(self, git, log, read, resolve):
+        from ios_run_status import required_simulator_cases
+        cases = required_simulator_cases()
+        script = Path(__file__).with_name("verify_ios_results.sh").read_bytes()
+        old = b"".join(line for line in script.splitlines(keepends=True) if cases[-1][1] not in line)
+        old = old.rstrip(b" \\\n") + b"\n"
+        resolve.side_effect = lambda n, sha: (n, sha, 2)
+        read.side_effect = lambda n, **kw: dict(total_count=1, jobs=[
+            dict(self.timed(self.job), run_id=n, id=n, head_sha=("a" if n == 42 else "b")*40)])
+        logs = {42: self.passed_log(cases[:-1]), 43: self.passed_log()}
+        log.side_effect = logs.get
+        git.side_effect = lambda cmd, **kw: subprocess.CompletedProcess(
+            cmd, 0, stdout=old if cmd[-1].startswith("a"*40) else script)
+        pins = ["--pr", "42@" + "a"*40, "--pr", "43@" + "b"*40, "--parallel"]
+        for case, code in ((cases[0], 0), (cases[-1], 2)):
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+                self.assertEqual(main([*pins, "--cases-at-head", "--require-case", case[1].decode()]), code)
+            self.assertIn("Passed · #42, #43" if not code else "Unverified · #42", out.getvalue())
+            self.assertEqual(out.getvalue().count("Required simulator case passed"), 2 if not code else 1)
+        single = ["--pr", "42", "--head", "a"*40, "--require-case", cases[0][1].decode()]
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(main(single), 2)
+        logs[42] = logs[43]
+        for error in (None, subprocess.CalledProcessError(1, ["git"], stderr=b"private")):
+            if error:
+                git.side_effect = error
+            with redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main([*single, "--cases-at-head"]), 2)
+            self.assertIn("local Git history", err.getvalue())
+            self.assertNotIn("private", err.getvalue())
 
     def failed_execution(self):
         job = self.timed(self.job)

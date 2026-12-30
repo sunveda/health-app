@@ -253,7 +253,18 @@ python3 scripts/ios_run_status.py --pr 249 \
 
 Unknown, repeated or ambiguous identifiers stop the check before lookup. The checker prints the requested passes in argument order only after verifying the entire suite.
 
-This implies `--counts` and requires a fresh iOS result. A successful result must match the current checked-in unit and UI case lists, bundle totals, simulator configuration and inventory step timestamps. An older suite, missing case, carried iOS result or ambiguous log returns 2, unless another platform failed. Pending jobs remain pending. The checker only prints a pass for a checked-in case. Use ordinary `--counts` for historical suites with a different case list.
+This implies `--counts` and requires a fresh iOS result. A successful result must match the current checked-in unit and UI case lists, bundle totals, simulator configuration and inventory step timestamps. An older suite, missing case, carried iOS result or ambiguous log returns 2, unless another platform failed. Pending jobs remain pending. The checker only prints a pass for a checked-in case. Use ordinary `--counts` for totals alone.
+
+To verify the same regression across PRs that added tests, pin each head and use `--cases-at-head`. For example, #256 added a same-day reopening case after #255.
+
+~~~sh
+python3 scripts/ios_run_status.py --history --cases-at-head \
+  --pr 255@4ca91d9e55187fe96f31dbe1ddfab023574715b0 \
+  --pr 256@5132207ac718c97edca696256b7b8ab4dfc641aa \
+  --require-case 'WellnessSampleTests/testChangingDayRequiresANewReadAndDistinguishesZero()'
+~~~
+
+Each PR must pass its own complete suite, including the requested cases. Asking for the new reopening case leaves #255 unverified. A single PR can also use `--pr NUMBER --head SHA`. Git must support `--no-lazy-fetch` and have the pinned verifier blobs locally. The checker reads the case declarations as data, without fetching or running earlier scripts. Missing objects, unsupported declarations or cases outside the local bundle and name list prevent a verified pass. Use a checkout that recognizes all requested suites. The normal head and attempt checks still apply.
 
 When both simulator execution and inventory fail, `--counts` also checks the latest attempt for a complete failure summary. It reports only required case identifiers from the local verification script. It requires a fresh execution, ordered gates, a verified simulator, no skips and a full match between individual results and bundle totals. A changed inventory, a missing log or conflicting evidence leaves case details unverified. A failed job still exits with status 1. No log lines or assertion messages are printed.
 
