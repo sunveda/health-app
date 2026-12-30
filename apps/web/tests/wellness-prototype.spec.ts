@@ -1070,3 +1070,72 @@ for (const stage of ["showing", "holding", "paused"]) {
 		},
 	);
 }
+
+async function holdTwo(page: Page, second: "歩数" | "心拍数") {
+	await read(page, "歩数");
+	await page.getByRole("button", { name: holdRead }).click();
+	await read(page, second);
+	await page.getByRole("button", { name: holdRead }).click();
+	await expect(page.locator("#deliver")).toBeFocused();
+	await expect(page.locator("#observations")).toBeEmpty();
+}
+
+for (const olderFirst of [true, false]) {
+	test(`two held reads isolate their replies, older first = ${olderFirst}`, async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 850 });
+		await choice(page, "ios-limited").check();
+		await holdTwo(page, "心拍数");
+		await expect(page.locator("#deliver")).toHaveAccessibleName("最新の読み取り結果を受け取る（見本）");
+		const previous = page.getByRole("button", { name: "前の読み取り結果を受け取る（見本）" });
+		const current = page.locator("#deliver");
+		const notice = page.locator("#delivery-notice");
+		if (olderFirst) {
+			await previous.press("Enter");
+			await expect(notice).toBeFocused();
+			await expect(notice).toContainText("新しい結果は保留中");
+			await expect(page.getByRole("button", { name: timeoutRead })).toBeVisible();
+			await expect(page.locator("#observations")).toBeEmpty();
+		}
+		await current.press("Enter");
+		await expect(result(page)).toBeFocused();
+		if (!olderFirst) {
+			await previous.press("Enter");
+			await expect(notice).toBeFocused();
+			await expect(notice).toContainText("以前の結果");
+		}
+		await expect(result(page)).toContainText("72回/分");
+		await expect(result(page)).not.toContainText("600歩");
+		await expect(previous).toBeHidden();
+		await expect(current).toBeHidden();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+	});
+}
+
+test("the earlier response cannot revoke the newer read or restore access", async ({ page }) => {
+	await choice(page, "android-steps").check();
+	await choice(page, "2").check();
+	await holdTwo(page, "歩数");
+	await page.locator("#deliver-previous").click();
+	await page.getByRole("button", { name: "保留中に歩数の許可を取り消す（見本）" }).click();
+	await page.locator("#deliver").click();
+	await expect(result(page)).toContainText("権限が変更");
+	await expect(result(page)).not.toContainText("0歩");
+	await expect(page.locator("#current-grants")).toContainText("なし");
+});
+
+test("pause, scenario change and restart remove both reply controls", async ({ page }) => {
+	for (const exit of ["pause", "scenario", "restart"]) {
+		await choice(page, "ios-limited").check();
+		await holdTwo(page, "歩数");
+		await expect(page.locator("#deliver-previous")).toBeVisible();
+		if (exit === "scenario") await choice(page, "ios-empty").check();
+		else await page.locator("#" + exit).click();
+		if (exit === "pause") await page.locator("#resume").click();
+		for (const id of ["deliver", "deliver-previous"]) {
+			const button = page.locator("#" + id);
+			await expect(button).toBeHidden();
+			expect(await button.evaluate((node) => (node as HTMLButtonElement).onclick)).toBeNull();
+		}
+		await expect(page.locator("#delivery-notice")).toBeEmpty();
+	}
+});

@@ -24,6 +24,9 @@
   .coverage { background: #e3f3e9; border-inline-start: .25rem solid #245c47; padding: .65rem .85rem; }
   .coverage strong, .coverage span { display: block; }
   #read-actions:not(:empty) { display: grid; gap: .75rem; margin-bottom: .75rem; }
+  #held-actions:not(:empty) { display: grid; gap: .75rem; margin-block: 1rem; }
+  #deliver, #deliver-previous { width: 100%; }
+  #deliver-previous { margin-top: .75rem; background: white; color: #245c47; border: 2px solid currentColor; }
   #result { margin-top: 1.25rem; border-top: 1px solid #b7c9bc; padding-top: 1rem; }
   label:has(:focus-visible), #result:focus-visible, button:focus-visible { outline: 3px solid #874800; outline-offset: 3px; }
   dialog { width: min(32rem, calc(100% - 2rem)); color: inherit; max-height: 90vh; }
@@ -88,6 +91,7 @@
     <div id="held-actions"></div>
     <button id="deliver" type="button">保留した結果を受け取る</button>
   </div>
+  <button id="deliver-previous" type="button" hidden>前の読み取り結果を受け取る（見本）</button>
   <p id="delivery-notice" role="status" tabindex="-1"></p>
   <p>この画面から離れると、読み取り結果と確認中のダイアログは閉じます。</p>
   <button type="button" id="pause">表示を一時停止する</button>
@@ -153,8 +157,10 @@
 
   const delayed = document.getElementById('delayed');
   const deliver = document.getElementById('deliver');
+  const previous = document.getElementById('deliver-previous');
   const deliveryNotice = document.getElementById('delivery-notice');
   let currentRequest = null;
+  let latestMarker = null;
 
   const heldActions = document.getElementById('held-actions');
 
@@ -163,16 +169,50 @@
     heldActions.replaceChildren();
   }
 
+  function clearDelivery(button) {
+    button.onclick = null;
+    if (button === deliver) {
+      latestMarker = null;
+      delayed.hidden = true;
+    } else {
+      previous.hidden = true;
+      deliver.textContent = '保留した結果を受け取る';
+    }
+  }
+
   function discardPending() {
     invalidateRead();
-    deliver.onclick = null;
-    delayed.hidden = true;
+    clearDelivery(deliver);
+    clearDelivery(previous);
     deliveryNotice.textContent = '';
+  }
+
+  function offerDelivery(button, request, metric) {
+    button.onclick = function receive() {
+      if (exercise.hidden || document.hidden || button.onclick !== receive) return;
+      clearDelivery(button);
+      if (currentRequest === request) {
+        showRead(metric);
+      } else {
+        deliveryNotice.textContent = currentRequest
+          ? '以前の結果は表示しませんでした。新しい結果は保留中です。'
+          : '以前の結果は表示しませんでした。';
+        deliveryNotice.focus();
+      }
+    };
   }
 
   function holdRead(metric) {
     clearResult();
+    // A new hold can supersede an undelivered reply. Keep at most one
+    // obsolete marker, without its callback, metric or observation values.
+    if (latestMarker) {
+      previous.hidden = false;
+      deliver.textContent = '最新の読み取り結果を受け取る（見本）';
+      offerDelivery(previous, latestMarker);
+    }
     const request = {};
+    latestMarker = request;
     currentRequest = request;
     delayed.hidden = false;
     if (choice(fixture).value.startsWith('android-')) {
@@ -191,17 +231,7 @@
       if (currentRequest === request) showRead(metric, { timedOut: true });
     }));
     deliveryNotice.textContent = '結果を保留しています。';
-    deliver.onclick = () => {
-      if (exercise.hidden || document.hidden || delayed.hidden) return;
-      const current = currentRequest === request;
-      discardPending();
-      if (current) {
-        showRead(metric);
-      } else {
-        deliveryNotice.textContent = '以前の結果は表示しませんでした。';
-        deliveryNotice.focus();
-      }
-    };
+    offerDelivery(deliver, request, metric);
     deliver.focus();
   }
 
