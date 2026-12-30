@@ -38,7 +38,7 @@ def candidate(number, head):
         if job["name"] in OTHERS and job["conclusion"] != "success":
             return None
     ios, = [job for job in jobs if job["name"] == IOS]
-    if (ios["labels"] != ["macos-15"] or ios["runner_id"] != 0 or ios["runner_name"] != ""
+    if (ios["labels"] not in (["macos-15"], ["macos-15-intel"]) or ios["runner_id"] != 0 or ios["runner_name"] != ""
             or ios["steps"] != [] or ios["conclusion"] != "cancelled"):
         return None
     _, unassigned = runner_note(jobs)

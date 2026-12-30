@@ -98,8 +98,19 @@ class Retry(unittest.TestCase):
             with self.subTest(change=change):
                 self.run_case(run={**RUN, **change})
 
+    def test_intel_draft_also_requires_an_unassigned_first_attempt(self):
+        ios = dict(JOBS[0], labels=["macos-15-intel"])
+        jobs = [ios, *JOBS[1:]]
+        self.run_case(jobs=jobs, apply=False, code=0)
+        self.run_case(jobs=jobs, code=0)
+        self.run_case(jobs=jobs, annotations=[])
+        self.run_case(jobs=jobs, annotations=[dict(NOTE, annotation_level="notice")])
+        for change in [dict(runner_id=1), dict(steps=[{}]), dict(run_attempt=2),
+                       dict(labels=["macos-15-intel", "macos-15"])]:
+            self.run_case(jobs=[{**ios, **change}, *JOBS[1:]])
+
     def test_requires_exactly_one_unassigned_job_and_successful_siblings(self):
-        for change in [dict(steps=[{}]), dict(labels=["macos-15-intel"]), dict(runner_name="host"),
+        for change in [dict(steps=[{}]), dict(labels=["self-hosted"]), dict(runner_name="host"),
                        dict(runner_id=3), dict(status="queued"), dict(conclusion="failure"),
                        dict(run_attempt=2), dict(id=41)]:
             with self.subTest(change=change):

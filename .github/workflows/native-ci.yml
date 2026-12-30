@@ -140,8 +140,14 @@ jobs:
 
   ios:
     name: iOS build and test
-    # Use a separate runner queue for PR reruns after capacity or startup failures.
-    runs-on: ${{ github.event_name == 'pull_request' && github.run_attempt > 1 && 'macos-15-intel' || 'macos-15' }}
+    # Drafts start on Intel. Switch queues on the first PR retry, then prefer Intel.
+    # Pushes to main always use Apple silicon.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          ((github.run_attempt == 1 && github.event.pull_request.draft) ||
+           (github.run_attempt == 2 && !github.event.pull_request.draft) ||
+           github.run_attempt > 2) &&
+          'macos-15-intel' || 'macos-15' }}
     needs: contracts
     defaults:
       run:

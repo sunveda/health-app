@@ -33,7 +33,11 @@ Repo: https://github.com/sunveda/health-app
 - **Identity (My Number IdP):** deliberately **not wired** — blocked pending official provider docs, registration, compliance, threat-model review
 - Full version matrix: [STACK.md](STACK.md)
 
-## Current status (2026-12-30)
+## Current status (2026-12-31)
+
+- After [#278](https://github.com/sunveda/health-app/pull/278), [Native CI](development.md#check-a-hosted-ios-run) requests Intel first on draft PRs. The first iOS attempts for #274–277 each expired without a runner. The draft job still needs to pass every iOS gate.
+
+## 2026-12-30
 
 - After [#277](https://github.com/sunveda/health-app/pull/277), [iOS runner checks](development.md) accept several pinned PRs in a read-only pass. A retry still requires a single explicit target.
 
