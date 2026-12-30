@@ -1,0 +1,89 @@
+from contextlib import redirect_stdout
+from copy import deepcopy
+import io
+import subprocess
+import unittest
+from unittest.mock import call, patch
+
+import retry_unassigned_ios as retry
+
+
+HEAD = "c" * 40
+ARGS = ["--pr", "24", "--head", HEAD]
+RUN = dict(name="Native CI", id=101, run_attempt=1, status="completed", conclusion="failure",
+           head_sha=HEAD, event="pull_request", head_branch="feature",
+           path=".github/workflows/native-ci.yml", repository=dict(full_name=retry.REPO),
+           head_repository=dict(full_name=retry.REPO))
+PULL = dict(number=24, state="open", head=dict(sha=HEAD, repo=dict(full_name=retry.REPO), ref="feature"),
+            base=dict(repo=dict(full_name=retry.REPO)))
+JOBS = [dict(name=name, id=i, workflow_name="Native CI", run_id=101, run_attempt=1,
+             head_sha=HEAD, status="completed", conclusion="success")
+        for i, name in enumerate([retry.IOS, *sorted(retry.OTHERS)], 40)]
+JOBS[0].update(steps=[], conclusion="cancelled", labels=["macos-15"], runner_name="", runner_id=0)
+NOTE = {"annotation_level": "failure",
+        "message": "The job was not acquired by Runner of type hosted even after multiple attempts"}
+
+
+class Retry(unittest.TestCase):
+    def run_case(self, *, apply=True, run=None, pull=None, jobs=None, annotations=None,
+                 resolved=None, error=None, total=None, code=3):
+        rows = JOBS if jobs is None else jobs
+        payload = {"jobs": rows, "total_count": len(rows) if total is None else total}
+        result = (101, HEAD, 1)
+        output = io.StringIO()
+        with patch.object(retry, "resolve_pr", side_effect=[result, resolved or result]), \
+                patch.object(retry, "read_metadata", side_effect=[run or RUN, pull or PULL]), \
+                patch.object(retry, "read_jobs", return_value=payload), \
+                patch("ios_run_status.runner_annotations",
+                      return_value=[NOTE] if annotations is None else annotations), \
+                patch.object(retry.subprocess, "run", side_effect=error) as post, redirect_stdout(output):
+            self.assertEqual(retry.main(ARGS + (["--retry"] if apply else [])), code)
+        if code in (0, 1) and apply:
+            self.assertEqual(post.call_args_list, [call(
+                ["gh", "api", "--hostname", "github.com", "--method", "POST",
+                 "repos/sunveda/health-app/actions/jobs/40/rerun"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=True)])
+        else:
+            post.assert_not_called()
+        self.assertNotIn("private", output.getvalue())
+        return output.getvalue()
+
+    def test_dry_run_is_default_and_only_explicit_retry_posts(self):
+        self.assertIn("Dry run", self.run_case(apply=False, code=0))
+        self.assertIn("accepted", self.run_case(code=0))
+
+    def test_no_second_request_when_acceptance_is_unknown(self):
+        self.assertIn("unknown", self.run_case(error=subprocess.TimeoutExpired("private", 20), code=1))
+
+    def test_never_interrupt_an_active_run_or_rerun_a_different_workflow(self):
+        for change in [dict(status="queued"), dict(status="in_progress"), dict(event="push"),
+                       dict(run_attempt=2), dict(head_sha="a" * 40), dict(path="other.yml"),
+                       dict(head_repository={"full_name": "owner/fork"}), dict(conclusion="success")]:
+            with self.subTest(change=change):
+                self.run_case(run={**RUN, **change})
+
+    def test_requires_exactly_one_unassigned_job_and_successful_siblings(self):
+        for change in [dict(steps=[{}]), dict(labels=["macos-15-intel"]), dict(runner_name="host"),
+                       dict(runner_id=3), dict(status="queued"), dict(conclusion="failure"),
+                       dict(run_attempt=2), dict(id=41)]:
+            with self.subTest(change=change):
+                self.run_case(jobs=[{**JOBS[0], **change}, *JOBS[1:]])
+        self.run_case(total=4)
+        self.run_case(jobs=JOBS + [JOBS[0]])
+        for i in [1, 2]:
+            jobs = deepcopy(JOBS)
+            jobs[i]["conclusion"] = "failure"
+            self.run_case(jobs=jobs)
+        self.run_case(jobs=[dict(JOBS[0], head_sha="b" * 40), *JOBS[1:]], code=2)
+
+    def test_capacity_notice_and_unverified_messages_are_insufficient(self):
+        for notes in [[], [dict(NOTE, annotation_level="notice")], [dict(NOTE, message="private")]]:
+            self.run_case(annotations=notes)
+
+    def test_changed_pr_or_attempt_during_annotation_read_prevents_rerun(self):
+        self.run_case(resolved=(101, HEAD, 2))
+        self.run_case(resolved=(102, HEAD, 1))
+        self.run_case(resolved=ValueError("private"), code=2)
+        self.run_case(pull=dict(PULL, state="closed"))
+        self.run_case(pull=dict(PULL, head=dict(PULL["head"], sha="d" * 40)))
+        self.run_case(pull=dict(PULL, head=dict(PULL["head"], repo=dict(full_name="owner/fork"))))
