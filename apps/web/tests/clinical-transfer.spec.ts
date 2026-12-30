@@ -597,3 +597,79 @@ for (const again of ["completed", "unknown"]) {
 		await expect(page.locator("#count")).toHaveText("0");
 	});
 }
+
+for (const origin of ["missed", "lost"]) {
+	test(
+		"transfer lookup timeout preserves the " +
+			origin +
+			" outcome without another completion",
+		async ({ page, context }) => {
+			await context.setOffline(true);
+			await page.setViewportSize({ width: 320, height: 820 });
+			await page.goto(exercise);
+			const press = (id: string) => page.locator("#" + id).press("Enter");
+			await press(origin);
+			const status = page.getByRole("status");
+			const before = await status.innerText();
+			await press("hold");
+			await press("lookup-timeout");
+			await expect(page.locator("#lookup")).toBeFocused();
+			await expect(page.locator("#lookup-timeout")).toBeHidden();
+			await expect(page.locator("#delay-note")).toContainText("時間切れ");
+			await expect(status).toHaveText(before);
+			await press("lookup");
+			await expect(status).toContainText(
+				origin === "lost" ? "隔離を確認" : "完了記録はありません",
+			);
+			const current = await status.innerText();
+			await press("deliver");
+			await expect(status).toHaveText(current);
+			await expect(page.locator("#count")).toHaveText(
+				origin === "lost" ? "1" : "0",
+			);
+			await expect(page.locator("#delay-note")).toContainText("古い応答");
+			await press("hold");
+			await press("expire");
+			await expect(page.locator("#lookup-timeout")).toBeHidden();
+			await expect(page.locator("#deliver")).toBeHidden();
+		},
+	);
+	test(
+		"cleanup status timeout preserves a " +
+			origin +
+			" request until a fresh lookup",
+		async ({ page, context }) => {
+			await context.setOffline(true);
+			await page.setViewportSize({ width: 320, height: 820 });
+			await page.goto(exercise);
+			const press = (id: string) => page.locator("#" + id).press("Enter");
+			await page.locator('input[value="7"]').check();
+			await press("finish");
+			await press("cleanup-" + origin);
+			const state = page.locator("#cleanup-state");
+			const before = await state.innerText();
+			await press("cleanup-hold");
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBe(320);
+			await press("cleanup-timeout");
+			await expect(page.locator("#cleanup-check")).toBeFocused();
+			await expect(page.locator("#cleanup-timeout")).toBeHidden();
+			await expect(page.locator("#cleanup-note")).toContainText("時間切れ");
+			await expect(state).toHaveText(before);
+			await expect(page.locator("#remove")).toBeDisabled();
+			await press("cleanup-check");
+			await expect(state).toContainText(
+				origin === "lost" ? "削除しました" : "再試行が必要",
+			);
+			const current = await state.innerText();
+			await press("cleanup-deliver");
+			await expect(state).toHaveText(current);
+			await expect(page.locator("#cleanup-note")).toContainText("古い削除結果");
+			if (origin === "lost")
+				await expect(page.locator("#remove")).toBeDisabled();
+			else await expect(page.locator("#remove")).toBeEnabled();
+			await expect(page.locator("#count")).toHaveText("0");
+		},
+	);
+}

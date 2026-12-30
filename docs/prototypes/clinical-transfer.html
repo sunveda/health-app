@@ -40,6 +40,7 @@
   <button id="lost">完了通知の応答が届かない状態を試す</button>
   <button id="lookup">再送せずに完了記録を見る</button>
   <button id="hold">完了記録の応答を保留する</button>
+  <button id="lookup-timeout" hidden>完了記録の確認が時間切れになる場合を試す</button>
   <button id="deliver" hidden>保留した応答を受け取る</button>
   <p id="delay-note" aria-live="polite"></p>
   <button id="finish">送信完了を確認する</button>
@@ -65,6 +66,7 @@
       <button id="cleanup-check">再送せずに削除結果を確認する</button>
       <button id="cleanup-hold">削除結果の応答を保留する</button>
     </div>
+    <button id="cleanup-timeout" hidden>削除結果の確認が時間切れになる場合を試す</button>
     <button id="cleanup-deliver" hidden>保留した削除結果を受け取る</button>
     <p id="cleanup-note" aria-live="polite"></p>
   </section>
@@ -90,11 +92,13 @@
   const cleanupChecks = document.getElementById('cleanup-checks');
   const holdCleanup = document.getElementById('cleanup-hold');
   const deliverCleanup = document.getElementById('cleanup-deliver');
+  const cleanupTimeout = document.getElementById('cleanup-timeout');
   const cleanupNote = document.getElementById('cleanup-note');
   let heldCleanup = null;
   let removed = false;
   function clearHeldCleanup() {
     heldCleanup = null;
+    cleanupTimeout.hidden = true;
     holdCleanup.disabled = false;
     deliverCleanup.hidden = true;
     cleanupNote.textContent = '';
@@ -138,11 +142,20 @@
   holdCleanup.onclick = () => {
     heldCleanup = { complete: removed, current: true };
     holdCleanup.disabled = true;
+    cleanupTimeout.hidden = false;
     deliverCleanup.hidden = false;
     cleanupNote.textContent = '確認の応答を保留しました。削除の依頼は再送していません。';
     deliverCleanup.focus();
   };
+  cleanupTimeout.onclick = () => {
+    if (!heldCleanup?.current || cleanupChecks.hidden) return;
+    heldCleanup.current = false;
+    cleanupTimeout.hidden = true;
+    cleanupNote.textContent = '確認が時間切れになりました。削除の依頼は再送していません。もう一度結果を確認できます。';
+    checkCleanup.focus();
+  };
   checkCleanup.onclick = () => {
+    cleanupTimeout.hidden = true;
     if (heldCleanup) {
       heldCleanup.current = false;
       cleanupNote.textContent = '新しく確認したため、保留中の応答は使用しません。';
@@ -193,11 +206,13 @@
   const finish = document.getElementById('finish');
   const hold = document.getElementById('hold');
   const deliver = document.getElementById('deliver');
+  const lookupTimeout = document.getElementById('lookup-timeout');
   const delayNote = document.getElementById('delay-note');
   let pending = null;
   let revision = 0;
   function supersedeLookup() {
     revision++;
+    lookupTimeout.hidden = true;
     delayNote.textContent = '';
   }
   function retireLookup() {
@@ -267,12 +282,20 @@
   hold.onclick = () => {
     if (pending || !checkPermission()) return;
     pending = { revision, message: lookupMessage() };
+    lookupTimeout.hidden = false;
     hold.disabled = true;
     deliver.hidden = false;
     delayNote.textContent = '確認時点の応答を保留しています。';
     deliver.focus();
   };
+  lookupTimeout.onclick = () => {
+    if (!pending || pending.revision !== revision || !checkPermission()) return;
+    supersedeLookup();
+    delayNote.textContent = '確認が時間切れになりました。完了通知は再送していません。もう一度記録を確認できます。';
+    lookup.focus();
+  };
   deliver.onclick = () => {
+    lookupTimeout.hidden = true;
     if (!pending || !checkPermission()) return;
     const reply = pending;
     pending = null;

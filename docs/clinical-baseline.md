@@ -215,6 +215,12 @@ Try **完了通知が相手に届かない状態を試す** before the first con
 
 Expire the permission and try confirming again. The old permission cannot create an entry or retrieve the receipt. Reload and expire the permission before the first confirmation to verify the count stays at zero. The count is visible to the exercise reviewer for inspection. The page uses no file, network request, credential or provider API.
 
+#### Rehearse a status check timeout
+
+In the [offline transfer exercise](prototypes/clinical-transfer.html), simulate a lost completion reply. Hold the completion record check, then choose **完了記録の確認が時間切れになる場合を試す**. The timeout ends only that lookup. The reviewer can check the record again without resending the completion request. Deliver the older reply after the fresh check and verify that the displayed result stays current.
+
+Repeat with a rejected size and a missed deletion request or lost deletion reply. Hold the deletion check and choose **削除結果の確認が時間切れになる場合を試す**. The timeout supplies no evidence that removal succeeded or failed. The retry action stays unavailable until a fresh check finds that removal is incomplete. A late reply cannot undo a newer result. The controls simulate elapsed time in the page and define no real service deadline.
+
 #### Delay a transfer status reply
 
 In the [offline exercise](prototypes/clinical-transfer.html), choose **完了記録の応答を保留する** before confirming the transfer. The simulated read finds no receipt yet. Confirm the transfer and then choose **保留した応答を受け取る**. The earlier empty result must leave the newer confirmation and quarantine count intact. Try again with a size mismatch. Neither the rejection nor cleanup changes.
