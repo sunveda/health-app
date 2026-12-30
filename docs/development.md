@@ -211,6 +211,16 @@ Add `--parallel` when checking two or more PRs to run up to three independent ch
 
 The combined exit status is 1 if any run failed, otherwise 2 if any result could not be verified, otherwise 3 if any job is pending or running. It returns 0 only when all requested checks passed. Use distinct PR numbers. Reserve `--head` for a single PR or run.
 
+To resume a specific set of reviews, pair each PR with its expected commit. Use a full lowercase SHA on every target. For example, these are the heads reviewed for #239 and #240.
+
+```sh
+python3 scripts/ios_run_status.py --parallel --history --timings --runner-note \
+  --pr 239@6983d18c41e30ebfc674c6762d750cd66e7cac81 \
+  --pr 240@c329654a3a2e9715026cc33160537956f13bace1
+```
+
+A changed PR is reported as unverified. Other PRs retain their own verdicts in the requested order. A batch mixing pinned and unpinned numbers, duplicate PR numbers or a separate `--head` with inline pins is rejected before contacting GitHub.
+
 For a pull request, use `python3 scripts/ios_run_status.py --pr 184 --timings --counts`. This reads the PR head and matches the Native CI workflow for that exact commit and PR. Add `--head` to require a particular commit as well. The tool checks the association and attempt again before displaying the result. An absent, ambiguous or changing run returns 2. Check again once GitHub lists the job, or inspect a specific run by ID. The lookup only reads GitHub. It never retries a job.
 
 From a checkout with GitHub CLI access, use the run ID from the Native CI URL, for example `python3 scripts/ios_run_status.py 52214190234 --head 3b10123261b589c62e6591238e7a003ed3d6456e`. The optional full commit SHA prevents a result for an older head from passing. This read-only check reports the latest iOS job for that run, including its own attempt, requested runner label, phase and job link. By default it reads job metadata only. Open the linked job for failure logs.

@@ -1205,6 +1205,42 @@ class RunStatusTests(unittest.TestCase):
                 main(["--pr", "17", *args])
         check.assert_not_called()
 
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_pinned_heads_are_paired_on_both_lookups_and_isolate_a_moved_pr(self, resolve, jobs):
+        def lookup(n, sha):
+            if n == 240:
+                raise ValueError("moved")
+            return n, sha, 2
+        resolve.side_effect = lookup
+        jobs.return_value = dict(total_count=1, jobs=[dict(self.job, run_id=239)])
+        for flags in ([], ["--parallel"]):
+            resolve.reset_mock()
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["--pr", "240@" + "b"*40, "--pr", "239@" + "a"*40, *flags]), 2)
+            self.assertIn("Unverified · #240", out.getvalue())
+            self.assertIn("Passed · #239", out.getvalue())
+            self.assertEqual(sorted(c.args for c in resolve.call_args_list),
+                             [(239, "a"*40)]*2 + [(240, "b"*40)])
+
+    @patch("ios_run_status.check_run")
+    def test_single_pin_matches_head_and_invalid_combinations_fail_before_lookup(self, check):
+        sha = "a"*40
+        check.return_value = 0
+        for flags in (["--pr", "17@" + sha], ["--pr", "17", "--head", sha]):
+            self.assertEqual(main(flags), 0)
+            args = check.call_args.args[0]
+            self.assertEqual((args.pr, args.head), (17, sha))
+        check.reset_mock()
+        for flags in (["--pr", value] for value in ("0@" + sha, "18@", "18@abc", "18@" + sha.upper(),
+                                                    "18@@" + sha, "17@" + "b"*40, "18", "017@" + sha)):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["--pr", "17@" + sha, *flags])
+        for flags in (["--pr", "17@" + sha, "--head", sha], ["42", "--head", sha, "--head", sha]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(flags)
+        check.assert_not_called()
+
     @staticmethod
     def opened(number=235, sha="a", second=35):
         return dict(number=number, state="open", draft=True, head=dict(sha=sha * 40),

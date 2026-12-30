@@ -655,12 +655,20 @@ def test_counts(job_id):
     return f"Latest simulator run · {unit} unit and {ui} UI tests passed ({total} total)."
 
 
+def pr_target(value):
+    number, separator, head = value.partition("@")
+    if (not re.fullmatch("[0-9]+", number) or int(number) < 1 or
+            (separator and not re.fullmatch("[a-f0-9]{40}", head))):
+        raise argparse.ArgumentTypeError("Use a positive PR number or NUMBER@FULL_LOWERCASE_SHA.")
+    return int(number), head or None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("run_id", type=int, nargs="?")
-    target.add_argument("--pr", type=int, action="append", metavar="NUMBER",
-                        help="Check a Health App pull request. Repeat to check several in order.")
+    target.add_argument("--pr", type=pr_target, action="append", metavar="NUMBER[@SHA]",
+                        help="Repeat to check several PRs in order. Pin all heads or none.")
     target.add_argument("--recent-open", type=int, choices=range(1, 11), metavar="COUNT",
                         help="Check up to 10 newest open Health App PRs, including drafts")
     parser.add_argument("--parallel", action="store_true",
@@ -681,8 +689,18 @@ def main(argv=None):
                         help="Check a failed Android step for a Robolectric Maven 429, including a prior failure with --history")
     parser.add_argument("--android-counts", action="store_true",
                         help="Read verified Android inventory totals with --both-platforms")
-    parser.add_argument("--head", help="Expected full lowercase commit SHA")
+    parser.add_argument("--head", action="append", metavar="SHA", help="Expected full lowercase commit SHA for a single target")
     args = parser.parse_args(argv)
+    if args.head:
+        if len(args.head) != 1:
+            parser.error("Specify --head once or use --pr NUMBER@SHA for each PR.")
+        args.head = args.head[0]
+    pins = {}
+    if args.pr:
+        pins = {n: sha for n, sha in args.pr if sha is not None}
+        args.pr = [n for n, _ in args.pr]
+        if pins and (args.head is not None or len(pins) != len(args.pr)):
+            parser.error("Pin every distinct PR with NUMBER@SHA and omit --head.")
     if args.android_download_note and not args.both_platforms:
         parser.error("Use --android-download-note with --both-platforms.")
     if args.android_counts and not args.both_platforms:
@@ -703,9 +721,11 @@ def main(argv=None):
         if args.parallel:
             parser.error("Use --parallel with at least two distinct PR numbers.")
         args.pr = targets[0] if args.pr else None
+        if pins:
+            args.head = pins[args.pr]
         return check_run(args)
     if args.head or len(set(targets)) != len(targets):
-        parser.error("Use distinct PR numbers. Pin a commit only when checking a single PR.")
+        parser.error("Use distinct PR numbers. Use NUMBER@SHA for multiple commits.")
 
     # Resolve and recheck each PR separately. Never carry a resolved SHA or run ID to the next PR.
     groups = {1: "Failed", 2: "Unverified", 3: "In progress", 0: "Passed"}
@@ -714,8 +734,7 @@ def main(argv=None):
     def inspect(number):
         current = argparse.Namespace(**vars(args))
         current.pr = number
-        if selected:
-            current.head = selected[number]
+        current.head = (selected or pins).get(number)
         stages = {}
         output, errors = io.StringIO(), io.StringIO()
         status = check_run(current, details=stages, output=output, errors=errors)
