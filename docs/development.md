@@ -207,6 +207,8 @@ Add `--timings` to a multi-PR `--both-platforms` check to see Android and iOS wa
 
 The combined result covers mobile checks only. Check the web and shared gates separately before merge.
 
+A PR check with `--history --both-platforms` can see a newly queued iOS retry before GitHub lists its Android job. If the retry is under a minute old, has no steps yet and an earlier Android job passed, the checker waits five seconds and reads the complete history once more. Every job already seen must retain its name, ID and attempt. The second read stands on its own. Missing or ambiguous results remain unverified. This never starts a job.
+
 Only the latest iOS attempt is paired with Android, even with `--history`. An absent Android job once iOS is listed, a different attempt or incomplete coverage cannot pass. While shared contracts are the only job, the prerequisite status still applies. The timing, counts and runner annotation flags refer to iOS. Omit `--both-platforms` to keep the iOS-only verdict.
 
 A single-job retry can list both platforms under the new attempt number while keeping the other platform’s old result. When a passing job’s completion predates its creation, the checker flags that result even without `--timings`. The normal verdict still checks the recorded result. The absence of a warning alone does not prove a fresh run.

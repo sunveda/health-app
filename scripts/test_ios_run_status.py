@@ -4,7 +4,7 @@ import subprocess
 import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -244,6 +244,65 @@ class RunStatusTests(unittest.TestCase):
         job["steps"][2].update(completed_at=job["completed_at"])
         self.both([job, self.mobile()], "--counts", code=1)
         log.assert_not_called()
+
+    def paired_retry(self, second, code, *, age=4, first_android=(), head=None):
+        created = (datetime.now(timezone.utc) - timedelta(seconds=age)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        current = dict(self.job, status="queued", steps=[], conclusion=None, created_at=created)
+        previous = dict(self.mobile(), id=12, run_attempt=1)
+        old = dict(current, id=11, run_attempt=1, status="completed", conclusion="cancelled")
+        before = [old, previous, current, *first_android]
+        after = second([old, previous, current])
+        def data(rows):
+            return dict(total_count=len(rows), jobs=rows)
+        out = io.StringIO()
+        resolved = (42, "a" * 40, 2)
+        with patch("ios_run_status.resolve_pr", side_effect=[resolved, head or resolved]), \
+                patch("ios_run_status.read_jobs", side_effect=[data(before), data(after)]) as read, \
+                patch("ios_run_status.sleep") as wait, redirect_stdout(out), redirect_stderr(out):
+            self.assertEqual(main(["--pr", "1", "--history", "--both-platforms"]), code, out.getvalue())
+        if read.call_count == 2:
+            wait.assert_called_once_with(5)
+        else:
+            wait.assert_not_called()
+        return read.call_count, out.getvalue()
+
+    def test_recent_retry_can_pick_up_android_from_one_new_complete_snapshot(self):
+        count, text = self.paired_retry(lambda jobs: jobs + [self.mobile()], 3)
+        self.assertEqual(count, 2)
+        self.assertIn('Android attempt 2 · passed', text)
+        self.assertIn('Waiting for the iOS job to start', text)
+
+    def test_refresh_does_not_merge_attempts_or_accept_a_replaced_ios_job(self):
+        for change in [
+            lambda jobs: jobs,
+            lambda jobs: [*jobs, self.mobile(), self.mobile()],
+            lambda jobs: [*jobs[:2], dict(jobs[2], id=99), self.mobile()],
+            lambda jobs: [jobs[2], self.mobile()],
+            lambda jobs: [*jobs, dict(self.mobile(), head_sha="b" * 40)],
+        ]:
+            count, text = self.paired_retry(change, 2)
+            self.assertEqual(count, 2)
+            self.assertNotIn("Android attempt 2 · passed", text)
+        count, text = self.paired_retry(lambda jobs: jobs + [self.mobile()], 2, head=(42, "a" * 40, 3))
+        self.assertEqual(count, 2)
+        self.assertNotIn("Android attempt 2 · passed", text)
+
+    def test_both_verdicts_and_wait_state_come_from_the_replacement_read(self):
+        def finished(jobs):
+            return [*jobs[:2], self.job, self.mobile()]
+        count, text = self.paired_retry(finished, 0)
+        self.assertEqual(count, 2)
+        self.assertNotIn("Waiting for the iOS job", text)
+        self.assertIn("Passed simulator tests", text)
+        count, text = self.paired_retry(lambda jobs: jobs + [dict(self.mobile(), conclusion="failure")], 1)
+        self.assertEqual(count, 2)
+        self.assertIn("Android attempt 2 · failure", text)
+
+    def test_old_or_already_paired_attempt_does_not_wait(self):
+        self.assertEqual(self.paired_retry(lambda jobs: jobs, 2, age=120)[0], 1)
+        self.assertEqual(self.paired_retry(lambda jobs: jobs, 3, first_android=[self.mobile()])[0], 1)
+        self.assertEqual(self.paired_retry(lambda jobs: jobs, 2, first_android=[
+            self.mobile(), dict(self.mobile(), id=123)])[0], 1)
 
     def mobile(self):
         steps = [dict(name=name, status="completed", conclusion="success") for name in ANDROID_GATES]

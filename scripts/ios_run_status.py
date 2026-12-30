@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from time import sleep
 
 
 GATES = {
@@ -988,28 +989,58 @@ def main(argv=None):
     return next(code for code in groups if results[code])
 
 
+def run_snapshot(args, attempt):
+    describe = summarize_history if args.history else summarize
+    jobs = read_jobs(args.run_id, history=args.history)
+    timing_at = datetime.now(timezone.utc) if args.timings else None
+    code, message = describe(jobs, args.run_id, args.head, timing_at=timing_at,
+                             require_fresh=args.require_fresh)
+    ios = [job for job in jobs["jobs"] if job["name"] == "iOS build and test"]
+    if args.pr:
+        relevant = jobs["jobs"] if args.history else ios or [
+            job for job in jobs["jobs"] if job["name"] == "Validate shared contracts"
+        ]
+        if max(job["run_attempt"] for job in relevant) != attempt:
+            raise ValueError("Current attempt missing")
+    latest = max(ios, key=lambda job: job["run_attempt"], default=None)
+    return jobs, latest, timing_at, code, message
+
+
+def snapshot_keys(data):
+    return {(job["run_attempt"], job["id"], job["name"]) for job in data["jobs"]}
+
+
+def recently_unpaired(data, ios, attempt):
+    if (attempt < 2 or not ios or ios["run_attempt"] != attempt or
+            ios["status"] not in WAITING or ios["steps"]):
+        return False
+    span = job_span(ios, datetime.now(timezone.utc))
+    if not span or (span[1] - span[0]).total_seconds() >= 60:
+        return False
+    android = [j for j in data["jobs"] if j["name"] == "Android build and test"]
+    return any(j["run_attempt"] < attempt and j["conclusion"] == "success" for j in android) and not any(
+        j["run_attempt"] == attempt for j in android)
+
+
 def check_run(args, *, details=None, output=None, errors=None):
     def report_error(message):
         prefix = f"Health App PR #{args.pr} · " if args.pr else ""
         print(prefix + message, file=errors if errors is not None else sys.stderr)
 
     try:
+        attempt = None
         if args.pr:
             args.run_id, args.head, attempt = resolve_pr(args.pr, args.head)
-        describe = summarize_history if args.history else summarize
-        jobs = read_jobs(args.run_id, history=args.history)
-        timing_at = datetime.now(timezone.utc) if args.timings else None
-        code, message = describe(jobs, args.run_id, args.head, timing_at=timing_at,
-                                 require_fresh=args.require_fresh)
-        ios = [job for job in jobs["jobs"] if job["name"] == "iOS build and test"]
-        if args.pr:
-            relevant = jobs["jobs"] if args.history else ios or [
-                job for job in jobs["jobs"] if job["name"] == "Validate shared contracts"
-            ]
-            if max(job["run_attempt"] for job in relevant) != attempt:
-                raise ValueError("Current attempt missing")
         android_code, android_message = 0, ""
-        latest = max(ios, key=lambda job: job["run_attempt"], default=None)
+        jobs, latest, timing_at, code, message = run_snapshot(args, attempt)
+        if args.pr and args.history and args.both_platforms and recently_unpaired(jobs, latest, attempt):
+            # GitHub can publish a retried iOS job before its Android counterpart.
+            # Read a complete replacement once. Never combine jobs from different reads.
+            previous = snapshot_keys(jobs)
+            sleep(5)
+            jobs, latest, timing_at, code, message = run_snapshot(args, attempt)
+            if not previous.issubset(snapshot_keys(jobs)):
+                raise ValueError("Native CI jobs changed during recheck")
         if args.both_platforms and latest:
             newest = max(job["run_attempt"] for job in jobs["jobs"])
             if latest["run_attempt"] == newest:
