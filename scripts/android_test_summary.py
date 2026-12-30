@@ -28,6 +28,8 @@ REQUIRED = {
     "features.ExpenseCatalogTest#bundledExpenseCasesAgreeOnContributorsAndPreviewAccess",
     "features.ExpenseReviewStepTest#previewRequiresSeparateAcknowledgementAndContainsOnlyContributors",
     "features.ExpenseReviewStepTest#provisionalEmptyAndUnknownCasesCannotOpenPreview",
+    "features.ExpenseSampleScreenTest#leavingExpensesClearsBothAcknowledgementAndPreview",
+    "features.ExpenseSampleScreenTest#equalTotalsRequireSeparateConfirmationAndShowOnlyTheirOwnLines",
     "features.ExpenseSampleScreenTest#mixedSampleCanShowOnlyUnresolvedLinesWithoutChangingItsSubtotal",
     "features.ExpenseSampleScreenTest#yearFilterSurvivesReturningFromASampleAndCanShowAllYearsAgain",
     "features.WellnessSampleScreenTest#readAccessChangesFromTheHealthTab",

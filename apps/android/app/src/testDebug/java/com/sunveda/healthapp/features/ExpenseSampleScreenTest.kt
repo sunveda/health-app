@@ -1,5 +1,11 @@
 package com.sunveda.healthapp.features
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,6 +22,79 @@ import org.robolectric.annotation.Config
 class ExpenseSampleScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun visit(label: String) {
+        val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        compose.onNode(tab and hasText(label)).performClick().assertIsSelected()
+    }
+
+    private fun press(label: String) {
+        compose.onNodeWithText(label).performScrollTo().assertIsDisplayed().performClick()
+    }
+
+    private fun checkFreshReview() {
+        compose.onNodeWithText("明細の確認").assertExists()
+        compose.onNodeWithText("注意事項を理解しました").assertExists()
+        compose.onNodeWithText("確認を取り消す").assertDoesNotExist()
+        compose.onNodeWithText("出力プレビューを表示").assertDoesNotExist()
+        compose.onNodeWithText("出力プレビュー（見本）").assertDoesNotExist()
+    }
+
+    @Test
+    fun leavingExpensesClearsBothAcknowledgementAndPreview() {
+        visit("Expenses")
+        val sample = "記録のある診察費"
+        for (openPreview in listOf(false, true)) {
+            press(sample)
+            checkFreshReview()
+            press("注意事項を理解しました")
+            compose.onNodeWithText("出力プレビューを表示").assertExists()
+            if (openPreview) {
+                press("出力プレビューを表示")
+                compose.onNodeWithText("出力プレビュー（見本）").assertExists()
+                compose.onNodeWithText("SYNTH-LINE-001").assertExists()
+            }
+            visit("Settings")
+            compose.onNodeWithText("SYNTH-LINE-001").assertDoesNotExist()
+            visit("Expenses")
+            compose.onNodeWithText("医療費サンプル").assertExists()
+            press(sample)
+            checkFreshReview()
+            press("サンプル一覧へ戻る")
+        }
+    }
+
+    @Test
+    fun equalTotalsRequireSeparateConfirmationAndShowOnlyTheirOwnLines() {
+        visit("Expenses")
+        press("記録のある診察費")
+        checkFreshReview()
+        compose.onNodeWithText("集計額　12,000円").assertExists()
+        press("注意事項を理解しました")
+        press("確認を取り消す")
+        checkFreshReview()
+        press("注意事項を理解しました")
+        press("出力プレビューを表示")
+        compose.onNodeWithText("出力プレビュー（見本）").assertExists()
+        compose.onNodeWithText("SYNTH-LINE-001").assertExists()
+        compose.onNodeWithText("SYNTH-LINE-012").assertDoesNotExist()
+        compose.onNodeWithText("SYNTH-LINE-013").assertDoesNotExist()
+        press("サンプル一覧へ戻る")
+
+        press("処方薬と歯科治療の記録")
+        checkFreshReview()
+        compose.onNodeWithText("集計額　12,000円").assertExists()
+        press("注意事項を理解しました")
+        press("出力プレビューを表示")
+        compose.onNodeWithText("出力プレビュー（見本）").assertExists()
+        compose.onNodeWithText("SYNTH-LINE-001").assertDoesNotExist()
+        compose.onNodeWithText("SYNTH-LINE-012").assertExists()
+        compose.onNodeWithText("SYNTH-LINE-013").assertExists()
+        compose.onNodeWithText("集計対象額　4,000円").assertExists()
+        compose.onNodeWithText("集計対象額　8,000円").assertExists()
+        press("プレビューを閉じる")
+        checkFreshReview()
+    }
 
     @Test
     fun mixedSampleCanShowOnlyUnresolvedLinesWithoutChangingItsSubtotal() {
