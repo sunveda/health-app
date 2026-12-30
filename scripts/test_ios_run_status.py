@@ -318,6 +318,39 @@ class RunStatusTests(unittest.TestCase):
             self.assertIn("Cannot verify simulator counts", out.getvalue())
             self.assertNotIn("private", out.getvalue())
 
+    def test_paired_stage_timings_respect_each_job_window_and_carried_results(self):
+        ios, android = self.timed(self.job), self.timed(self.mobile())
+        args = ["--timings"]
+        normal = self.both([ios, android])
+        self.assertNotIn("image staging ·", normal)
+        paired = self.both([ios, android], *args)
+        self.assertIn("image staging · 0m 01s", paired)
+        self.assertIn("build and tests · 0m 01s", paired)
+        self.assertIn("simulator tests · 0m 01s", paired)
+        self.assertEqual(paired.count("creation to completion"), 2)
+        for job, other, label in ((android, ios, "image staging"), (ios, android, "simulator tests")):
+            copied = dict(job, created_at="2026-01-01T00:01:00Z")
+            report = self.both([copied, other], *args)
+            self.assertIn("predates", report)
+            self.assertNotIn(label + " ·", report)
+            self.assertEqual(report.count("creation to completion"), 1)
+            for change in (dict(created_at="2026-01-01T00:00:05Z"),
+                           dict(completed_at="2026-01-01T00:00:01Z"),
+                           dict(created_at="private")):
+                self.assertNotIn(label + " ·", self.both([dict(job, **change), other], *args))
+        failed = dict(android, conclusion="failure")
+        failed["steps"][0]["conclusion"] = "failure"
+        self.assertIn("image staging · 0m 01s", self.both([ios, failed], *args, code=1))
+        queued = dict(android, status="queued", completed_at=None, conclusion=None)
+        report = self.both([ios, queued], *args, code=3)
+        self.assertIn("since job creation", report)
+        self.assertNotIn("image staging ·", report)
+        running = dict(queued, status="in_progress", steps=[
+            dict(android["steps"][0], status="in_progress", conclusion=None, completed_at=None)])
+        report = self.both([ios, running], *args, code=3)
+        self.assertRegex(report, r"image staging · .+ elapsed")
+        self.assertIn("Android attempt 2 · image staging.", report)
+
     def test_timings_use_one_clock_and_only_named_steps_across_attempts(self):
         now = datetime(2026, 12, 28, 0, 2, 9, tzinfo=timezone.utc)
         self.job.update(status="in_progress", conclusion=None)

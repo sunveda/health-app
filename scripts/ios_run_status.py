@@ -164,10 +164,17 @@ def job_timing(job, now):
             + f"  {tail} · {duration(began, end)}\n")
 
 
-def gate_timings(steps, now, running):
+def gate_timings(job, now, gates):
     """Show only known stages. Timing metadata never determines the job verdict."""
+    steps = job["steps"]
+    running = job["status"] == "in_progress"
+    # A platform-only retry can carry its sibling's older step timestamps.
+    # If the job has a recorded creation time, enforce the full job window.
+    span = job_span(job, now)
+    if "created_at" in job and not span:
+        return ""
     lines = []
-    for name, label in GATES.items():
+    for name, label in gates.items():
         matches = [step for step in steps if step["name"] == name]
         if len(matches) != 1:
             continue
@@ -183,7 +190,7 @@ def gate_timings(steps, now, running):
             end = now if active else timestamp(step.get("completed_at"))
         except ValueError:
             continue
-        if end < start or end > now:
+        if end < start or end > now or (span and not span[0] <= start <= end <= span[1]):
             continue
         suffix = " elapsed" if active else ""
         lines.append(f"  {label} · {duration(start, end)}{suffix}\n")
@@ -311,7 +318,8 @@ def android_download_note(job):
         return unknown
 
 
-def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, history=False, download_note=False):
+def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, history=False, download_note=False,
+                   timing_at=None):
     sha, ios_id, attempt = identity(ios, run_id, None)
     matches = [j for j in jobs if j["name"] == "Android build and test"
                and j["run_attempt"] == attempt]
@@ -324,6 +332,12 @@ def android_status(jobs, run_id, ios, *, require_fresh=False, counts=False, hist
         raise ValueError("Invalid Android job")
     prefix = (f"https://github.com/sunveda/health-app/actions/runs/{run_id}/job/{job_id}\n"
               f"Android attempt {attempt} · ")
+    if timing_at is not None:
+        durations = job_timing(job, timing_at)
+        if status not in WAITING:
+            durations += gate_timings(job, timing_at, ANDROID_GATES)
+        if durations:
+            prefix += "timings\n" + durations + f"Android attempt {attempt} · "
     if status in WAITING and result is None:
         return 3, prefix + "waiting to start."
     if status == "in_progress" and result is None:
@@ -402,7 +416,7 @@ def summarize(data, run_id, head=None, *, timing_at=None, require_fresh=False):
     if status in WAITING:
         return 3, prefix + "Waiting for the iOS job to start."
     if timing_at is not None:
-        prefix += gate_timings(steps, timing_at, status == "in_progress")
+        prefix += gate_timings(job, timing_at, GATES)
     if status == "in_progress":
         return 3, prefix + f"In progress · {active_step(steps)}."
     if status != "completed":
@@ -549,7 +563,7 @@ def main(argv=None):
     parser.add_argument("--history", action="store_true",
                         help="Show recorded attempts in order and return the newest status")
     parser.add_argument("--timings", action="store_true",
-                        help="Show iOS timings, queue ages and active stage durations in the PR summary")
+                        help="Show job and stage timings, including Android with --both-platforms")
     parser.add_argument("--runner-note", action="store_true",
                         help="Check the newest iOS cancellation without steps for a runner assignment failure")
     parser.add_argument("--counts", action="store_true",
@@ -637,7 +651,7 @@ def check_run(args, *, pending=None, output=None, errors=None):
                 android_code, android_message = android_status(
                     jobs["jobs"], args.run_id, latest, require_fresh=args.require_fresh,
                     counts=args.android_counts, history=args.history,
-                    download_note=args.android_download_note)
+                    download_note=args.android_download_note, timing_at=timing_at)
             elif not args.history:
                 raise ValueError("Missing latest iOS attempt")
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
