@@ -383,8 +383,38 @@ class RunStatusTests(unittest.TestCase):
         run.side_effect = subprocess.TimeoutExpired("private", 30)
         self.both([dict(self.job, conclusion="failure"), jobs[1]], "--android-counts", code=1)
 
-    @patch("ios_run_status.android_counts", return_value="30 verified")
-    def test_carried_android_counts_require_one_matching_original_execution(self, counts):
+    @patch("ios_run_status.job_log")
+    def test_successful_staging_notes_share_the_inventory_log(self, log):
+        job = dict(self.timed(self.mobile()), started_at="2026-01-01T00:00:00Z")
+        flag = "--android-download-note"
+        marker = b"2026-01-01T00:00:01.12345Z Verified the mirrored API 35 image. Retrying staging."
+        delayed = b"2026-01-01T00:00:02Z Robolectric image request rate limited. Retrying in 90s."
+        inventory = self.log(b"Android debug tests passed 31 cases, including all 31 required cases.")
+        log.return_value = b"\n".join([b"private", marker, delayed, delayed, inventory])
+        jobs = [self.job, job]
+        self.both(jobs)
+        log.assert_not_called()
+        report = self.both(jobs, flag, "--android-counts")
+        self.assertIn("API 35 mirror verified and rate-limit backoff.", report)
+        self.assertIn("31 passed", report)
+        log.assert_called_once_with(57)
+        self.assertNotIn("mirror verified", self.both(jobs, "--android-counts"))
+        for other in [marker.replace(b"00:00:01", b"00:00:03"), marker + b" private",
+                      b"private " + marker, marker.replace(b"35", b"36")]:
+            log.return_value = other
+            self.assertNotIn("mirror verified", self.both(jobs, flag))
+        log.return_value = b"2026-01-01T00:00:01Z No verified mirror image available. Keeping normal backoff."
+        self.assertIn("mirror unavailable", self.both(jobs, flag))
+        log.return_value += b"\n" + marker
+        self.assertIn("Could not verify Android image recovery", self.both(jobs, flag))
+        log.side_effect = subprocess.TimeoutExpired("private", 30)
+        self.assertIn("Could not verify Android image recovery", self.both(jobs, flag))
+        self.both(jobs, flag, "--android-counts", code=2)
+
+    @patch("ios_run_status.job_log")
+    def test_carried_android_counts_require_one_matching_original_execution(self, log):
+        log.return_value = (b"2026-01-01T00:00:01Z Verified the mirrored API 35 image. Retrying staging.\n"
+                            + self.log(b"Android debug tests passed 30 cases, including all 30 required cases."))
         original = dict(self.timed(self.mobile()), run_attempt=1, id=51,
                         started_at="2026-01-01T00:00:01Z")
         retry = dict(original, run_attempt=2, id=57, created_at="2026-01-01T00:01:00Z")
@@ -398,14 +428,16 @@ class RunStatusTests(unittest.TestCase):
         for candidates in [[], [dict(original, steps=different)], [dict(original, conclusion="failure")],
                            [dict(original, started_at=None)], [original, dict(original, id=58)]]:
             self.both(jobs + old[:1] + candidates, flag, "--history", code=2)
-        counts.assert_not_called()
-        text = self.both(jobs + old, flag, "--history")
+        self.assertIn("Could not verify Android image recovery", self.both(jobs, "--android-download-note"))
+        log.assert_not_called()
+        text = self.both(jobs + old, flag, "--history", "--android-download-note")
         self.assertIn("Original Android attempt 1", text)
         self.assertIn("/job/51", text)
-        self.assertIn("30 verified", text)
-        counts.assert_called_once_with(51)
+        self.assertIn("30 passed", text)
+        self.assertIn("API 35 mirror verified", text)
+        log.assert_called_once_with(51)
 
-    @patch("ios_run_status.android_counts")
+    @patch("ios_run_status.job_log")
     def test_no_android_log_reads_until_verified(self, counts):
         for job, code in [(dict(self.mobile(), conclusion="failure"), 1),
                           (dict(self.mobile(), status="queued", conclusion=None), 3),

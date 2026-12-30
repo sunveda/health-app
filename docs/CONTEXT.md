@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#243](https://github.com/sunveda/health-app/pull/243), [S15 mobile status](development.md#check-a-hosted-ios-run) can report successful Robolectric staging after a mirror check or retry. Carried jobs require the original execution for this evidence.
+
 - After [#242](https://github.com/sunveda/health-app/pull/242), the [S15 runner check](development.md#check-a-hosted-ios-run) can request a single iOS rerun after a verified assignment failure. It defaults to read-only. [#240](https://github.com/sunveda/health-app/actions/runs/52695020222) and [#241](https://github.com/sunveda/health-app/actions/runs/52697364189) passed both platforms on attempt two.
 
 - After [#241](https://github.com/sunveda/health-app/pull/241) exhausted staging retries for an API 35 HTTP 429, [Android CI](development.md) can now check one mirror against a pinned digest. All build, inventory and release checks remain required. Hosted validation pending.
