@@ -90,6 +90,15 @@ class PortalNavigationTest {
         readToEnd("Health", ClinicalCopyPlaceholder.PIPELINE_NOT_CONFIGURED)
         visit("Expenses", "医療費サンプル")
         visit("Settings")
+        // Assert each service and its value in the same node, in screen order.
+        listOf(
+            "NFC", "Health data source", "Wellness sync",
+            "Clinical pipeline", "Report upload", "File validation", "Quarantine",
+            "Consent store", "Crash reporting", "Telemetry",
+        ).forEach { service ->
+            compose.onNodeWithText("$service: Not configured")
+                .performScrollTo().assertIsDisplayed()
+        }
         readToEnd("Settings", PrivacyCopyPlaceholder.LEGAL_REVIEW_TODO)
         visit("Home")
     }
