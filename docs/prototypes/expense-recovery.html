@@ -144,7 +144,7 @@
   const version = $('version');
   const rules = $('rules').textContent;
   const receiptScenarios = ['accepted', 'wrong-year', 'wrong-desk', 'wrong-version', 'wrong-request', 'wrong-rules'];
-  let attempts, lookups, receipt, desk, taxYear, retry, revision;
+  let attempts, lookups, replies, receipt, desk, taxYear, retry, revision;
   function selectVersion(value) {
     revision = value;
     version.querySelector('[value="' + revision + '"]').checked = true;
@@ -199,18 +199,20 @@
     rejected: ['受け付けられませんでした', '受付先が今回の依頼を断りました。内容を確認してから再送できます。', ['明細に戻る', 'review']],
     done: ['受付済みです', '受付番号（見本） DEMO-001。再送は不要です。'],
   };
-  function lookup(reviewedYear, reviewedDesk, reviewedVersion) {
-    if (lookups === 1) return 'offline';
+  function lookup(reviewedYear, reviewedDesk, reviewedVersion, simulateOutage) {
+    if (lookups === 1 || simulateOutage) return 'offline';
+    // A failed lookup never consumes the fixture's next reply.
+    replies++;
     // Only the missing-request fixture confirms absence. A different receipt proves neither outcome.
     if (!receipt) return 'absent';
     const reply = { ...receipt };
-    if (lookups === 2 && receipt.scenario === 'wrong-year') reply.year = receipt.year === '2024' ? '2025' : '2024';
-    if (lookups === 2 && receipt.scenario === 'wrong-desk') reply.desk = receipt.desk === 'A' ? 'B' : 'A';
-    if (lookups === 2 && receipt.scenario === 'wrong-version') {
+    if (replies === 1 && receipt.scenario === 'wrong-year') reply.year = receipt.year === '2024' ? '2025' : '2024';
+    if (replies === 1 && receipt.scenario === 'wrong-desk') reply.desk = receipt.desk === 'A' ? 'B' : 'A';
+    if (replies === 1 && receipt.scenario === 'wrong-version') {
       reply.version = receipt.version === 'original' ? 'corrected' : 'original';
     }
-    if (lookups === 2 && receipt.scenario === 'wrong-request') reply.request = receipt.request + 1;
-    if (lookups === 2 && receipt.scenario === 'wrong-rules') reply.rules = 'synthetic-expenses-v2';
+    if (replies === 1 && receipt.scenario === 'wrong-request') reply.request = receipt.request + 1;
+    if (replies === 1 && receipt.scenario === 'wrong-rules') reply.rules = 'synthetic-expenses-v2';
     // Attempt numbers identify sends only within this exercise. Lookups never advance them.
     return reply.request === attempts && reply.rules === rules &&
       reply.year === reviewedYear && reply.desk === reviewedDesk && reply.version === reviewedVersion
@@ -255,6 +257,15 @@
     }
     panel.setAttribute('aria-describedby', comparison.hidden ? 'message' : 'message retry');
     $('actions').replaceChildren();
+    let outage;
+    if (state === 'offline' || state === 'mismatch') {
+      const label = document.createElement('label');
+      outage = document.createElement('input');
+      outage.type = 'checkbox';
+      outage.autocomplete = 'off';
+      label.append(outage, '次の照会で通信エラーを試す（見本）');
+      $('actions').append(label);
+    }
     buttons.forEach(([label, next], index) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -282,7 +293,7 @@
           record('送信', attempts, reviewedDesk, result);
         } else if (next === 'lookup') {
           lookups++;
-          record('照会', lookups, reviewedDesk, lookup(reviewedYear, reviewedDesk, reviewedVersion));
+          record('照会', lookups, reviewedDesk, lookup(reviewedYear, reviewedDesk, reviewedVersion, outage?.checked));
         } else show(next);
       };
       $('actions').append(button);
@@ -294,7 +305,7 @@
     $('events').replaceChildren();
     $('history').open = false;
     $('history').hidden = true;
-    attempts = lookups = 0;
+    attempts = lookups = replies = 0;
     receipt = retry = null;
     selectVersion('original');
     selectYear('2024');

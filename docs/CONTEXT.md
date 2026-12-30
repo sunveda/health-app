@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-31)
 
+- After [#284](https://github.com/sunveda/health-app/pull/284), the [offline receipt exercise](expense-preview.md#repeat-an-unavailable-lookup) can repeat a simulated outage without consuming the next reply. Pausing clears the one-use choice. S9 remains a draft.
+
 - After [#283](https://github.com/sunveda/health-app/pull/283), use `--history --prior-simulator-note` to inspect an earlier failed iOS suite during a retry. [#281](https://github.com/sunveda/health-app/pull/281) had an accessibility startup failure followed by a separate runner assignment cancellation.
 
 - [#281’s first simulator run](https://github.com/sunveda/health-app/actions/runs/52781461967/job/163371419081) timed out waiting for an accessibility notification before UI cases ran. The local and CI summaries now recognize both XCTest startup messages. The [run checker](development.md) preserves the failed status and leaves the inventory unverified.

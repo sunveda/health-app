@@ -780,3 +780,56 @@ test("same desk and year cannot resolve a corrected bill using its original rece
 		320,
 	);
 });
+
+for (const scenario of ["accepted", "missing", "wrong-desk"]) {
+	test(`repeated lookup outages preserve the next reply for ${scenario}`, async ({
+		page,
+	}) => {
+		await page.locator(`input[value="${scenario}"]`).check();
+		const outage = page.getByRole("checkbox", {
+			name: "次の照会で通信エラーを試す（見本）",
+		});
+		await send(page);
+		await expect(outage).toHaveCount(0);
+		await button(page, "受付状況を照会").press("Enter");
+		for (let count = 2; count <= 3; count++) {
+			await expect(outage).not.toBeChecked();
+			await outage.press("Space");
+			await expect(outage).toBeChecked();
+			if (count === 2) {
+				await page.keyboard.press("Escape");
+				await button(page, "見本を再開する").press("Enter");
+				await expect(outage).not.toBeChecked();
+				await expect(page.locator("#events li")).toHaveCount(2);
+				await outage.check();
+			}
+			await button(page, "もう一度照会").press("Enter");
+			await expect(panel(page)).toBeFocused();
+			await expect(panel(page)).toHaveAccessibleName("照会できませんでした");
+			await expect(panel(page).getByRole("button")).toHaveCount(1);
+			await expect(page.locator("#counts")).toHaveText(
+				`送信操作 1回　照会 ${count}回`,
+			);
+			await expect(page.locator("#events li").last()).toContainText(
+				"照会できませんでした",
+			);
+		}
+		await button(page, "もう一度照会").press("Enter");
+		if (scenario === "wrong-desk") {
+			await expect(panel(page)).toHaveAccessibleName("受付記録が一致しません");
+			await outage.check();
+			await button(page, "もう一度照会").click();
+			await expect(panel(page)).toHaveAccessibleName("照会できませんでした");
+			await button(page, "もう一度照会").click();
+		}
+		await expect(panel(page)).toHaveAccessibleName(
+			scenario === "missing" ? "受付記録はありません" : "受付済みです",
+		);
+		await expect(outage).toHaveCount(0);
+		await expect(page.locator("#counts")).toHaveText(
+			`送信操作 1回　照会 ${scenario === "wrong-desk" ? 6 : 4}回`,
+		);
+		await button(page, "見本をリセット").click();
+		await expect(page.locator("#events li")).toHaveCount(0);
+	});
+}
