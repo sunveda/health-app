@@ -213,13 +213,15 @@ def pending_reference(number, latest, attempt, timing_at):
     reference = f"#{number}"
     if timing_at is None or latest is None or latest["run_attempt"] != attempt:
         return reference
+    android = latest["name"] == "Android build and test"
+    gates = ANDROID_GATES if android else GATES
     span = job_span(latest, timing_at)
     if latest["status"] in WAITING:
         detail = f", age {duration(*span)}" if span else ""
     elif latest["status"] == "in_progress" and span:
         # A job can spend time waiting before the test stage actually starts.
         active = [step for step in latest["steps"] if step["status"] == "in_progress"]
-        if len(active) != 1 or active[0]["name"] not in GATES:
+        if len(active) != 1 or active[0]["name"] not in gates:
             return reference
         step = active[0]
         if (step.get("completed_at") is not None or step.get("conclusion") is not None
@@ -234,7 +236,8 @@ def pending_reference(number, latest, attempt, timing_at):
         detail = f", stage elapsed {duration(start, timing_at)}"
     else:
         return reference
-    return f"{reference} (attempt {attempt}, {runner_label(latest)}{detail})"
+    runner = "" if android else ", " + runner_label(latest)
+    return f"{reference} (attempt {attempt}{runner}{detail})"
 
 
 def pending_stage(jobs, attempt):
@@ -688,11 +691,22 @@ def check_run(args, *, pending=None, output=None, errors=None):
             report_error("Cannot confirm the same PR head and Native CI attempt. Check again.")
             return 2
         if pending is not None and 3 in (ios_code, android_code):
-            stage = pending_stage(jobs["jobs"], attempt) if ios_code == 3 else "waiting for Android"
-            if android_code == ios_code == 3:
-                stage += " and Android"
-            reference = pending_reference(args.pr, latest, attempt, timing_at)
-            pending.setdefault(stage, []).append(reference)
+            if ios_code == 3:
+                stage = pending_stage(jobs["jobs"], attempt)
+                if android_code == 3 and timing_at is None:
+                    stage += " and Android"
+                reference = pending_reference(args.pr, latest, attempt, timing_at)
+                pending.setdefault(stage, []).append(reference)
+            if android_code == 3 and timing_at is not None:
+                # android_status has validated one matching job and the PR was rechecked.
+                android, = [job for job in jobs["jobs"] if job["name"] == "Android build and test"
+                            and job["run_attempt"] == attempt]
+                stage = ("waiting for Android to start" if android["status"] in WAITING
+                         else "Android " + active_step(android["steps"], ANDROID_GATES))
+                reference = pending_reference(args.pr, android, attempt, timing_at)
+                pending.setdefault(stage, []).append(reference)
+            elif android_code == 3 and ios_code != 3:
+                pending.setdefault("waiting for Android", []).append(f"#{args.pr}")
         print(f"Health App PR #{args.pr}", file=output)
     print(message, file=output)
     return code

@@ -77,6 +77,42 @@ class RunStatusTests(unittest.TestCase):
             read.return_value = dict(total_count=3, jobs=[ios, dict(old, created_at=None), self.mobile()])
             self.assertEqual(main(["42", "--history", "--require-fresh"]), 0)
 
+    @patch("ios_run_status.resolve_pr", return_value=(42, "a" * 40, 2))
+    @patch("ios_run_status.read_jobs")
+    def test_joint_waits_use_independent_platform_clocks_and_one_verdict(self, read, resolve):
+        ios = dict(self.job, status="queued", conclusion=None, steps=[], created_at="2026-12-28T00:00:00Z")
+        step = dict(name="Build and test Android app", status="in_progress", started_at="2026-12-28T00:03:00Z")
+        android = dict(self.mobile(), labels=["private"], status="in_progress", conclusion=None,
+                       steps=[step], created_at="2026-12-28T00:02:00Z")
+        old = dict(android, run_attempt=1, id=10, status="queued", steps=[])
+        first = dict(self.job, run_attempt=1, id=11, conclusion="cancelled", steps=[])
+        read.side_effect = [
+            dict(total_count=4, jobs=[first, old, ios, android]),
+            dict(total_count=4, jobs=[first, old, dict(self.job, conclusion="failure"),
+                                      dict(android, status="queued", steps=[])]),
+        ]
+        with patch("ios_run_status.datetime", wraps=datetime) as clock, redirect_stdout(io.StringIO()) as out:
+            clock.now.return_value = datetime(2026, 12, 28, 0, 4, 9, tzinfo=timezone.utc)
+            self.assertEqual(main(["--pr","1","--pr","2","--both-platforms","--timings","--history"]),1)
+        self.assertEqual(out.getvalue().split("Health App mobile summary\n")[-1].splitlines(), [
+            "Failed · #2",
+            "  waiting for Android to start · #2 (attempt 2, age 2m 09s)",
+            "In progress · #1",
+            "  waiting for iOS to start · #1 (attempt 2, macos-15-intel, age 4m 09s)",
+            "  Android build and tests · #1 (attempt 2, stage elapsed 1m 09s)",
+        ])
+        self.assertNotIn("private", out.getvalue())
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual(resolve.call_count, 4)
+
+    def test_android_wait_does_not_borrow_ios_gates_or_ambiguous_times(self):
+        now = datetime(2026, 12, 28, 0, 4, 9, tzinfo=timezone.utc)
+        step = dict(name="Stage Robolectric test images", status="in_progress", started_at="2026-12-28T00:03:00Z")
+        job = dict(self.mobile(), status="in_progress", conclusion=None, created_at="2026-12-28T00:02:00Z")
+        for steps in [[dict(step, name="Run iOS simulator tests")], [step, step],
+                      [dict(step, started_at="2026-12-28T00:01:00Z")], [dict(step, conclusion="success")]]:
+            self.assertEqual(pending_reference(3, dict(job, steps=steps), 2, now), "#3")
+
     def test_android_requires_the_same_attempt_head_run_and_unique_gates(self):
         android = self.mobile()
         self.assertIn("APK/App Bundle", self.both([self.job, android]))
