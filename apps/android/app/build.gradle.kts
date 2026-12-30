@@ -1,3 +1,7 @@
+import java.io.OutputStream
+import java.security.DigestOutputStream
+import java.security.MessageDigest
+import java.util.HexFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -70,7 +74,12 @@ run {
     }
 
     // Resolve each version separately so conflict resolution keeps both on JDK 21+.
-    val testImage = androidImage("15-robolectric-13954326-i7")
+    val sdkVersion = "15-robolectric-13954326-i7"
+    val mirror = providers.environmentVariable("RUNNER_TEMP").orNull
+        ?.takeIf { providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" }
+        ?.let { file("$it/verified-robolectric/android-all-instrumented-$sdkVersion.jar") }
+        ?.takeIf { it.isFile }
+    val testImage: FileCollection = if (mirror == null) androidImage(sdkVersion) else files(mirror)
     val compileImage = if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
         androidImage("16-robolectric-13921718-i7")
     } else null
@@ -88,6 +97,17 @@ run {
         // Only the SDK images belong in Robolectric's offline directory.
         inputs.files(nativeRuntime).withPropertyName("robolectricNativeRuntime")
             .withPathSensitivity(PathSensitivity.NAME_ONLY)
+        if (mirror != null) {
+            doFirst {
+                val digest = MessageDigest.getInstance("SHA-256")
+                mirror.inputStream().use { input ->
+                    input.transferTo(DigestOutputStream(OutputStream.nullOutputStream(), digest))
+                }
+                check(HexFormat.of().formatHex(digest.digest()) ==
+                    "06c4c8602d6db7486266a982bc55834ed6dfebd62a0b88daca204139ecf142cb"
+                ) { "Unexpected mirrored Robolectric image" }
+            }
+        }
         from(testImage)
         compileImage?.let { from(it) }
         into(imageDirectory)
