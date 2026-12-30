@@ -13,6 +13,27 @@ final class WellnessSampleTests: XCTestCase {
         app.tapRow(row, towardTop: towardTop, file: file, line: line)
     }
 
+    private func choosePeriod(_ day: String, in app: XCUIApplication,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        // The previous screen's controls can still be present during the pop.
+        // Wait for the sample list before scrolling or tapping the period button.
+        let list = app.navigationBars["健康データ（見本）"]
+        XCTAssertTrue(list.waitForExistence(timeout: 5), file: file, line: line)
+        let period = app.buttons["wellness-sample-period"]
+        app.reveal(period, coordinateTap: true, file: file, line: line)
+        let ready = NSPredicate { _, _ in
+            list.exists && !app.buttons["閉じる"].exists && period.isHittable
+        }
+        let check = XCTNSPredicateExpectation(predicate: ready, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [check], timeout: 5), .completed,
+                       "Period picker is not ready", file: file, line: line)
+        period.tap()
+        let choice = app.buttons[day]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "Missing date choice " + day,
+                      file: file, line: line)
+        choice.tap()
+    }
+
     func testRelaunchClearsSampleScenarioPeriodAndEmptyRefresh() {
         let app = XCUIApplication()
         let empty = app.staticTexts["この期間に表示できるデータはありません"]
@@ -34,8 +55,7 @@ final class WellnessSampleTests: XCTestCase {
 
         launchSample()
         tapRow("一部の期間のみ", in: app)
-        tapRow("wellness-sample-period", in: app)
-        app.buttons["11月2日"].tap()
+        choosePeriod("11月2日", in: app)
         tapRow("wellness-purpose-歩数", in: app)
         app.tapRow(read)
         XCTAssertTrue(zero.waitForExistence(timeout: 5))
@@ -138,8 +158,7 @@ final class WellnessSampleTests: XCTestCase {
         tapRow("一部の期間のみ", in: app)
 
         func readSteps(for period: String) {
-            tapRow("wellness-sample-period", in: app)
-            app.buttons[period].tap()
+            choosePeriod(period, in: app)
             tapRow("wellness-purpose-歩数", in: app)
             app.tapRow(app.buttons["架空の歩数を表示"])
         }
@@ -176,8 +195,7 @@ final class WellnessSampleTests: XCTestCase {
         app.buttons["wellness-sample-entry"].tap()
         let limited = "一部の期間のみ"
         tapRow(limited, in: app)
-        tapRow("wellness-sample-period", in: app)
-        app.buttons["11月2日"].tap()
+        choosePeriod("11月2日", in: app)
 
         let zero = app.staticTexts["11月2日：0歩"]
         let later = app.staticTexts["11月3日：600歩"]
@@ -221,10 +239,7 @@ final class WellnessSampleTests: XCTestCase {
         let empty = app.staticTexts["この期間に表示できるデータはありません"]
         let zero = app.staticTexts["11月2日：0歩"]
         for (day, metric, hasZero) in [("11月1日", "歩数", false), ("11月2日", "歩数", true), ("11月2日", "心拍数", false)] {
-            tapRow("wellness-sample-period", in: app)
-            let choice = app.buttons[day]
-            XCTAssertTrue(choice.waitForExistence(timeout: 5))
-            choice.tap()
+            choosePeriod(day, in: app)
             XCTAssertFalse(zero.exists)
             tapRow("wellness-purpose-" + metric, in: app)
             let read = app.buttons["架空の" + metric + "を表示"]
