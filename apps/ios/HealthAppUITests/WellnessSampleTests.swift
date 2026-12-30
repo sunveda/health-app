@@ -344,6 +344,61 @@ final class WellnessSampleTests: XCTestCase {
         XCTAssertFalse(steps.exists)
     }
 
+    func testHeartRateRetryKeepsWithheldSharingAndNoRecordsIndistinguishable() {
+        let app = XCUIApplication()
+        app.launch()
+        app.buttons.matching(identifier: "Health").firstMatch.tap()
+        app.buttons["wellness-sample-entry"].tap()
+        tapRow("一部の期間のみ", in: app)
+        choosePeriod("11月3日", in: app)
+
+        let read = app.buttons["架空の心拍数を表示"]
+        let pulse = app.staticTexts["11月3日：72回/分"]
+        let empty = app.staticTexts["この期間に表示できるデータはありません"]
+        let retry = app.buttons["もう一度読み取る（見本）"]
+        let retried = app.staticTexts["再読み取り済み"]
+        let refresh = app.buttons["空の読み取り結果で更新する（見本）"]
+        let close = app.buttons["閉じる"]
+
+        func readHeartRate() {
+            tapRow("wellness-purpose-心拍数", in: app)
+            app.reveal(read)
+            XCTAssertFalse(pulse.exists)
+            XCTAssertFalse(empty.exists)
+            XCTAssertFalse(retried.exists)
+            XCTAssertFalse(retry.exists)
+            app.tapRow(read)
+        }
+
+        // Begin with a nonempty synthetic result so a stale result is observable.
+        readHeartRate()
+        XCTAssertTrue(pulse.waitForExistence(timeout: 5))
+        app.tapRow(close)
+
+        for scenario in ["読み取り共有なし", "記録なし"] {
+            tapRow(scenario, in: app, towardTop: true)
+            readHeartRate()
+            func checkEmpty() {
+                XCTAssertTrue(empty.waitForExistence(timeout: 5))
+                XCTAssertFalse(pulse.exists)
+                XCTAssertFalse(refresh.exists)
+                XCTAssertFalse(app.staticTexts[scenario].exists)
+            }
+            checkEmpty()
+            XCTAssertFalse(retried.exists)
+            app.tapRow(retry)
+            XCTAssertTrue(retried.waitForExistence(timeout: 5))
+            checkEmpty()
+            app.tapRow(close)
+        }
+
+        tapRow("一部の期間のみ", in: app, towardTop: true)
+        readHeartRate()
+        XCTAssertTrue(pulse.waitForExistence(timeout: 5))
+        XCTAssertFalse(empty.exists)
+        XCTAssertFalse(retried.exists)
+    }
+
     func testChangingDayRequiresANewReadAndDistinguishesZero() {
         let app = XCUIApplication()
         app.launch()

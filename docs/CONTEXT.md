@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#265](https://github.com/sunveda/health-app/pull/265), [S15 iOS checks](development.md#ios-macos) cover heart rate retries with sharing withheld and with no records. Both scenarios must keep the previous synthetic pulse hidden and show the same empty result. The suite requires 19 unit and 17 UI cases.
+
 - After [#264](https://github.com/sunveda/health-app/pull/264), [local iOS checks](development.md) also identify the known XCTest Accessibility startup timeout on the failed-build path. The summary and test tree can supply the diagnosis independently. The original build status is preserved.
 
 - After [#263](https://github.com/sunveda/health-app/pull/263), the [S15 checker](development.md#check-a-hosted-ios-run) identifies the structured XCTest Accessibility startup timeout observed on [#260 attempt 2](https://github.com/sunveda/health-app/actions/runs/52733989543/job/163218887035). That job passed 19 unit tests and verified no UI passes. The job remains failed.
