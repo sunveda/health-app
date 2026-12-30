@@ -503,12 +503,12 @@ def runner_note(jobs):
                and j["status"] == "completed" and j["conclusion"] == "cancelled"
                and j["steps"] == []), key=lambda j: j["run_attempt"], default=None)
     if job is None:
-        return ""
+        return "", None
     prefix = f"\niOS attempt {job['run_attempt']} · "
     path = f"repos/sunveda/health-app/check-runs/{job['id']}"
     unknown = prefix + "Runner assignment failure could not be verified."
     if job.get("check_run_url") != "https://api.github.com/" + path:
-        return unknown
+        return unknown, None
     try:
         result = subprocess.run(
             ["gh", "api", "--method", "GET", "--hostname", "github.com",
@@ -517,15 +517,15 @@ def runner_note(jobs):
         )
         annotations = json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
-        return unknown
+        return unknown, None
     # A general capacity notice alone does not explain cancellation.
     failure = "The job was not acquired by Runner of type hosted even after multiple attempts"
     if isinstance(annotations, list) and any(
         isinstance(row, dict) and row.get("annotation_level") == "failure"
         and row.get("message") == failure for row in annotations
     ):
-        return prefix + "GitHub could not assign a hosted runner. No iOS steps ran."
-    return unknown
+        return prefix + "GitHub could not assign a hosted runner. No iOS steps ran.", job
+    return unknown, None
 
 
 def job_log(job_id):
@@ -687,8 +687,10 @@ def check_run(args, *, details=None, output=None, errors=None):
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
         report_error("Cannot verify iOS status. Check gh access, the Native CI run and expected head.")
         return 2
+    unassigned = None
     if args.runner_note:
-        message += runner_note(jobs["jobs"])
+        note, unassigned = runner_note(jobs["jobs"])
+        message += note
     if args.counts and code == 0:
         # summarize_history has already verified every attempt and its newest verdict.
         try:
@@ -718,8 +720,16 @@ def check_run(args, *, details=None, output=None, errors=None):
             report_error("Cannot confirm the same PR head and Native CI attempt. Check again.")
             return 2
         if details is not None:
-            # Never carry a failed step from an older attempt into the summary.
-            if ios_code == 1:
+            # Keep a prior assignment problem separate from the latest test verdict.
+            if unassigned:
+                number = unassigned["run_attempt"]
+                label = ("iOS hosted runner unavailable" if number == attempt
+                         else "Earlier iOS attempt without a hosted runner")
+                span = job_span(unassigned, timing_at) if timing_at else None
+                delay = f", cancelled after {duration(*span)}" if span else ""
+                ref = f"#{args.pr} (attempt {number}, {runner_label(unassigned)}{delay})"
+                details.setdefault(label, []).append(ref)
+            if ios_code == 1 and not (unassigned and unassigned["run_attempt"] == attempt):
                 if latest and latest["run_attempt"] == attempt:
                     label = failure_label(latest, "iOS", GATES)
                     if latest["conclusion"] == "skipped" and any(

@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#231](https://github.com/sunveda/health-app/pull/231), the [S15 mobile summary](development.md#check-a-hosted-ios-run) separates verified hosted runner cancellations from later iOS retry results. CI scheduling is unchanged.
+
 - After [#230](https://github.com/sunveda/health-app/pull/230), the [offline S9 exercise](expense-preview.md#correct-the-sample-without-changing-the-total) distinguishes two versions of a bill with the same net amount. No app export, storage or transmission.
 
 - After [#229](https://github.com/sunveda/health-app/pull/229), the [S22 screen check](web-screens.md) covers all four tabs and the synthetic clinical sample. Nested documents now use the existing portal response policy. No new capabilities or uploads.

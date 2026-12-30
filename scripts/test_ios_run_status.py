@@ -795,6 +795,40 @@ class RunStatusTests(unittest.TestCase):
 
     @patch("ios_run_status.subprocess.run")
     @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    def test_assignment_summary_separates_history_from_current_failures(self, resolve, read, run):
+        base = "https://api.github.com/repos/sunveda/health-app/check-runs/"
+        first = self.timed(dict(self.job, run_attempt=1, id=55, conclusion="cancelled",
+                                steps=[], labels=["macos-15"], check_run_url=base + "55"))
+        second = dict(first, run_attempt=2, id=56, check_run_url=base + "56",
+                      labels=["private"], completed_at="invalid")
+        pending = dict(self.job, status="queued", steps=[], conclusion=None)
+        head = (42, "a"*40, 2)
+        resolve.side_effect = [head]*9 + [(42, "a"*40, 3)]
+        read.side_effect = [dict(total_count=2, jobs=[job, first])
+                            for job in (self.job, pending, second, second, second)]
+        failure = "The job was not acquired by Runner of type hosted even after multiple attempts"
+        def response(level):
+            return subprocess.CompletedProcess([], 0, json.dumps([dict(annotation_level=level, message=failure)]))
+        run.side_effect = [response(level) for level in ("failure",)*3 + ("notice", "failure")]
+        args = [arg for n in range(20, 25) for arg in ("--pr", str(n))]
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            self.assertEqual(main([*args, "--history", "--runner-note", "--timings"]), 1)
+        summary = out.getvalue().split("Health App iOS summary")[-1]
+        self.assertIn("Passed · #20", summary)
+        self.assertIn("In progress · #21", summary)
+        for pr in (20, 21):
+            self.assertIn(f"Earlier iOS attempt without a hosted runner · #{pr} "
+                          "(attempt 1, macos-15, cancelled after 0m 10s)", summary)
+        self.assertIn("iOS hosted runner unavailable · #22 (attempt 2, unrecognized runner label)", summary)
+        self.assertIn("iOS cancelled without recorded steps · #23", summary)
+        self.assertIn("Unverified · #24", summary)
+        self.assertEqual(summary.count("#24"), 1)
+        self.assertNotIn("private", out.getvalue())
+        self.assertEqual(run.call_count, 5)
+
+    @patch("ios_run_status.subprocess.run")
+    @patch("ios_run_status.read_jobs")
     def test_runner_note_is_pinned_to_newest_step_free_cancellation(self, read, run):
         base = "https://api.github.com/repos/sunveda/health-app/check-runs/"
         previous = dict(self.job, run_attempt=1, id=55, conclusion="cancelled", steps=[],
