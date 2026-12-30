@@ -29,6 +29,7 @@ REQUIRED = {
     "features.ExpenseReviewStepTest#previewRequiresSeparateAcknowledgementAndContainsOnlyContributors",
     "features.ExpenseReviewStepTest#provisionalEmptyAndUnknownCasesCannotOpenPreview",
     "features.ExpenseSampleScreenTest#leavingExpensesClearsBothAcknowledgementAndPreview",
+    "features.ExpenseSampleScreenTest#androidBackFromPreviewResetsConfirmationBeforeReturningToTheSelectedYear",
     "features.ExpenseSampleScreenTest#equalTotalsRequireSeparateConfirmationAndShowOnlyTheirOwnLines",
     "features.ExpenseSampleScreenTest#mixedSampleCanShowOnlyUnresolvedLinesWithoutChangingItsSubtotal",
     "features.ExpenseSampleScreenTest#yearFilterSurvivesReturningFromASampleAndCanShowAllYearsAgain",

@@ -65,6 +65,49 @@ class ExpenseSampleScreenTest {
     }
 
     @Test
+    fun androidBackFromPreviewResetsConfirmationBeforeReturningToTheSelectedYear() {
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        fun back() = compose.runOnIdle { dispatcher.onBackPressed() }
+        val sample = "処方薬と歯科治療の記録"
+        fun expectFilteredList() {
+            compose.onNodeWithText("医療費サンプル").assertExists()
+            compose.onNodeWithText("対象年：2025年").assertExists()
+            compose.onNodeWithText(sample).assertExists()
+            compose.onNodeWithText("記録のある診察費").assertDoesNotExist()
+            compose.onNodeWithText("SYNTH-LINE-012").assertDoesNotExist()
+            compose.onNodeWithText("出力プレビュー（見本）").assertDoesNotExist()
+        }
+
+        visit("Expenses")
+        press("対象年：すべての年")
+        compose.onNodeWithText("2025年").performClick()
+        expectFilteredList()
+        press(sample)
+        checkFreshReview()
+        press("注意事項を理解しました")
+        press("出力プレビューを表示")
+        compose.onNodeWithText("出力プレビュー（見本）").assertExists()
+        compose.onNodeWithText("SYNTH-LINE-012").assertExists()
+        compose.onNodeWithText("SYNTH-LINE-013").assertExists()
+
+        back()
+        checkFreshReview()
+        compose.onNodeWithText("2025年 ｜ プレビューを確認できます").assertExists()
+        compose.onNodeWithText("集計額　12,000円").assertExists()
+        back()
+        expectFilteredList()
+
+        press(sample)
+        checkFreshReview()
+        press("注意事項を理解しました")
+        compose.onNodeWithText("出力プレビューを表示").assertExists()
+        back()
+        expectFilteredList()
+        press(sample)
+        checkFreshReview()
+    }
+
+    @Test
     fun equalTotalsRequireSeparateConfirmationAndShowOnlyTheirOwnLines() {
         visit("Expenses")
         press("記録のある診察費")
