@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>設定の文言レビュー｜情報の利用目的</title>
+<style>
+  :root { font: 100%/1.65 system-ui,sans-serif; background: #f1f5f4; color: #183832; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { margin: auto; max-width: 52rem; padding: clamp(1rem,4vw,2.5rem); overflow-wrap: anywhere; }
+  header strong { color: #176451; }
+  h1 { font-size: 1.55rem; line-height: 1.4; margin: .5rem 0; }
+  h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
+  p { margin: 0 0 .65rem; }
+  aside { border-left: .3rem solid #946316; padding: .8rem 1rem; background: #fff7df; }
+  details { border: 1px solid #bed2cb; border-radius: .8rem; background: white; margin: .6rem 0; }
+  summary { cursor: pointer; padding: .95rem 1rem; font-weight: bold; color: #125944; }
+  summary:focus-visible { outline: 3px solid #125bbc; outline-offset: 3px; border-radius: .8rem; }
+  details[open] summary { border-bottom: 1px solid #bed2cb; }
+  dl { margin: 0; padding: 1rem; }
+  dt { font-weight: 600; }
+  dd { margin: .25rem 0 .75rem; }
+  dd:last-child { color: #46675f; margin-bottom: 0; }
+  code { font-size: 1em; }
+  @media (max-width: 30rem) {
+    main, aside, summary, dl { padding-inline: 12px; }
+  }
+</style>
+<main>
+  <header>
+    <strong>設定の見本　／　検討中の文言</strong>
+    <h1>情報の利用目的</h1>
+    <p>どの情報を何のために使う予定か、項目ごとに確認できます。正式なプライバシー通知は準備中です。</p>
+  </header>
+  <aside aria-label="同意の状態"><strong>同意の記録機能は未設定です。</strong><br>
+    項目を開いても同意にはなりません。この見本では情報を入力、保存、送信できません。</aside>
+  <h2>情報の種類</h2>
+  <p>項目を選ぶと説明が開きます。もう一度選ぶと閉じます。</p>
+  <details name="purpose">
+    <summary>本人確認後のログイン</summary>
+    <dl>
+      <dt>検討中の利用目的</dt>
+      <dd>本人確認を終えた後、このアプリ専用の識別子でログイン状態を管理します。</dd>
+      <dt>現在の状態</dt>
+      <dd>本人確認機能はまだ利用できません。</dd>
+      <dt>確認用の項目コード</dt>
+      <dd><code lang="en">purpose.identity.pairwise-session</code></dd>
+    </dl>
+  </details>
+  <details name="purpose">
+    <summary>マイナンバー（個人番号）</summary>
+    <dl>
+      <dt>検討中の利用目的</dt>
+      <dd>個人番号の利用目的は審査中です。普段のログインや利用者の識別には使いません。</dd>
+      <dt>現在の状態</dt>
+      <dd>この画面で個人番号の入力を求めることはありません。</dd>
+      <dt>確認用の項目コード</dt>
+      <dd><code lang="en">purpose.identity.individual-number-review</code></dd>
+    </dl>
+  </details>
+  <details name="purpose">
+    <summary>歩数や心拍数</summary>
+    <dl>
+      <dt>検討中の利用目的</dt>
+      <dd>端末で読み取りを許可した項目だけを健康画面に表示します。</dd>
+      <dt>現在の状態</dt>
+      <dd>見本の数値だけを表示します。端末の健康データは読み取りません。</dd>
+      <dt>確認用の項目コード</dt>
+      <dd><code lang="en">purpose.health.measurements-display</code></dd>
+    </dl>
+  </details>
+  <details name="purpose">
+    <summary>診療に関する書類</summary>
+    <dl>
+      <dt>検討中の利用目的</dt>
+      <dd>書類を送る前に、端末上で内容を確認できるようにします。</dd>
+      <dt>現在の状態</dt>
+      <dd>書類の選択と送信は利用できません。</dd>
+      <dt>確認用の項目コード</dt>
+      <dd><code lang="en">purpose.clinical.document-review</code></dd>
+    </dl>
+  </details>
+  <details name="purpose">
+    <summary>医療費の集計</summary>
+    <dl>
+      <dt>検討中の利用目的</dt>
+      <dd>出力を確定する前に、医療費の合計を確認できるようにします。</dd>
+      <dt>現在の状態</dt>
+      <dd>見本の集計だけを確認できます。ファイルの出力はできません。</dd>
+      <dt>確認用の項目コード</dt>
+      <dd><code lang="en">purpose.expenses.export-preview</code></dd>
+    </dl>
+  </details>
+  <details name="purpose">
+    <summary>アプリの不具合情報</summary>
+    <dl>
+      <dt>検討中の利用目的</dt>
+      <dd>個人を特定できる情報を含めずに、不具合の原因を調べるための利用を検討しています。</dd>
+      <dt>現在の状態</dt>
+      <dd>不具合の自動報告と利用状況の送信は無効です。</dd>
+      <dt>確認用の項目コード</dt>
+      <dd><code lang="en">purpose.telemetry.non-pii-diagnostics</code></dd>
+    </dl>
+  </details>
+</main>
+<script>
+  function collapse() {
+    for (const item of document.querySelectorAll('details[open]')) item.open = false;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) collapse(); });
+  window.addEventListener('pagehide', collapse);
+  window.addEventListener('pageshow', event => { if (event.persisted) collapse(); });
+</script>
+</html>

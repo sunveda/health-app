@@ -64,6 +64,12 @@ Allowed in logs: coarse, non-identifying event names (for example `consent.recor
 
 `TelemetryPolicy` returns `false` for every data category while not configured. There is no analytics SDK.
 
+## Review the Japanese purpose list offline
+
+Open the [Settings copy example](prototypes/privacy-purposes.html) directly from the checkout. The six summaries use the engineering IDs in both native registries. Each one separates a proposed purpose from the current adapter state. The code identifies a purpose only. The example cannot record a decision or activate a service.
+
+Check that readers can distinguish the application identifier from the individual number, the synthetic measurement from a device read, and an expense preview from a file export. Opening a description must never imply consent. The clinical and diagnostic sections must make the unavailable actions clear. Record wording issues separately from product and legal review. This is draft copy and supplies no lawful basis.
+
 ## Consent / purpose scaffolding
 
 Each data category needs:

@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-31)
 
+- After [#286](https://github.com/sunveda/health-app/pull/286), the [Settings purpose review](privacy-baseline.md#review-the-japanese-purpose-list-offline) covers all six native registry IDs. Draft copy only. The consent store remains unconfigured.
+
 - After [#285](https://github.com/sunveda/health-app/pull/285), the [Japanese Settings copy review](identity-provider-evidence.md#review-the-proposed-settings-copy-offline) covers unavailable identity, interrupted attempts, app accounts and sign-out. S6 stays blocked. No provider or sign-in code runs.
 
 - After [#284](https://github.com/sunveda/health-app/pull/284), the [offline receipt exercise](expense-preview.md#repeat-an-unavailable-lookup) can repeat a simulated outage without consuming the next reply. Pausing clears the one-use choice. S9 remains a draft.
