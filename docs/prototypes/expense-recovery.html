@@ -57,6 +57,8 @@
     <label><input type="radio" name="scenario" value="wrong-year" autocomplete="off"><span>別の対象年の受付記録が返る</span></label>
     <label><input type="radio" name="scenario" value="wrong-desk" autocomplete="off"><span>別の送信先の受付記録が返る</span></label>
     <label><input type="radio" name="scenario" value="wrong-version" autocomplete="off"><span>別の版の受付記録が返る</span></label>
+    <label><input type="radio" name="scenario" value="wrong-request" autocomplete="off"><span>別の送信の受付記録が返る</span></label>
+    <label><input type="radio" name="scenario" value="wrong-rules" autocomplete="off"><span>別の計算ルールの受付記録が返る</span></label>
   </fieldset>
   <fieldset id="year">
     <legend>対象年（見本）</legend>
@@ -99,7 +101,7 @@
       <label><input type="radio" name="desk" value="B" autocomplete="off"><span>テスト用の受付窓口 B</span></label>
     </fieldset>
     <p>対象年、明細の版、送信先を変更した場合は、もう一度明細を確認してください。</p>
-    <div>計算ルール　synthetic-expenses-v1</div>
+    <div>計算ルール　<span id="rules">synthetic-expenses-v1</span></div>
   </article>
   <section tabindex="-1" aria-labelledby="heading" aria-describedby="message">
     <h2 id="heading"></h2>
@@ -121,6 +123,8 @@
   const destination = $('destination');
   const year = $('year');
   const version = $('version');
+  const rules = $('rules').textContent;
+  const receiptScenarios = ['accepted', 'wrong-year', 'wrong-desk', 'wrong-version', 'wrong-request', 'wrong-rules'];
   let attempts, lookups, receipt, desk, taxYear, retry, revision;
   function selectVersion(value) {
     revision = value;
@@ -186,7 +190,11 @@
     if (lookups === 2 && receipt.scenario === 'wrong-version') {
       reply.version = receipt.version === 'original' ? 'corrected' : 'original';
     }
-    return reply.year === reviewedYear && reply.desk === reviewedDesk && reply.version === reviewedVersion
+    if (lookups === 2 && receipt.scenario === 'wrong-request') reply.request = receipt.request + 1;
+    if (lookups === 2 && receipt.scenario === 'wrong-rules') reply.rules = 'synthetic-expenses-v2';
+    // Attempt numbers identify sends only within this exercise. Lookups never advance them.
+    return reply.request === attempts && reply.rules === rules &&
+      reply.year === reviewedYear && reply.desk === reviewedDesk && reply.version === reviewedVersion
       ? 'done' : 'mismatch';
   }
   function record(operation, number, reviewedDesk, state) {
@@ -248,8 +256,8 @@
           attempts++;
           const first = attempts === 1;
           const scenario = $('scenario').querySelector(':checked').value;
-          if (!first || ['accepted', 'wrong-year', 'wrong-desk', 'wrong-version'].includes(scenario)) {
-            receipt = { desk: reviewedDesk, year: reviewedYear, version: reviewedVersion, scenario };
+          if (!first || receiptScenarios.includes(scenario)) {
+            receipt = { request: attempts, rules, desk: reviewedDesk, year: reviewedYear, version: reviewedVersion, scenario };
           }
           const result = first ? (scenario === 'rejected' ? 'rejected' : 'unknown') : 'done';
           record('送信', attempts, reviewedDesk, result);
