@@ -1,6 +1,6 @@
 # S14 · Japanese localization and accessibility
 
-**Draft for owner review.** A Japanese-speaking resident should be able to check what is connected, understand why a feature is unavailable and leave a review screen without sharing data. This draft covers Home, Health, Expenses and Settings. The current native builds use synthetic and disabled adapters. The web checks apply when the web shell is available. [MVP screen inventory](mvp-screens.md)
+**Draft for owner review.** A Japanese-speaking resident should be able to check what is connected, understand why a feature is unavailable and leave a review screen without sharing data. This draft covers Home, Health, Expenses and Settings. The current native builds use synthetic and disabled adapters. The web checks apply when the web shell is available. [MVP screen inventory](mvp-screens.md) · [Review the identity messages](identity-provider-evidence.md#review-the-proposed-settings-copy-offline)
 
 ## Copy and state
 

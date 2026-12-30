@@ -14,6 +14,17 @@
 
 The repository reserves the names `HEALTH_APP_OIDC_ISSUER`, `HEALTH_APP_OIDC_CLIENT_ID` and `HEALTH_APP_OIDC_REDIRECT_URI`. Each value must come from the approved environment. Web sessions belong to the BFF. The accepted web decision tree also considers passkeys and email OTP. An app-account session from either fallback leaves My Number verification pending and cannot open features requiring that assurance. [Configuration template](../.env.example) · [Identity decision](adr/0004-identity-blocked.md) · [Web authentication decision](adr/0010-web-auth-strategy.md)
 
+## Review the proposed Settings copy offline
+
+Open the [Japanese identity status examples](prototypes/identity-status.html) directly from the checkout. This is a copy review for S6 and S14. Only the unavailable screen represents the current product. The other cards illustrate proposed outcomes for discussion. There is no provider flow, session, account lookup or verified state.
+
+1. Start on **現在の設定**. Check the unavailable message against the [Japanese copy baseline](accessibility-localization.md). There must be no request for card or account details.
+2. Compare cancellation, expiry and a reply to another attempt. Each case should remain signed out and explain why. The sample cannot authorize access.
+3. Compare the two hypothetical app-account methods in [ADR-0010](adr/0010-web-auth-strategy.md). Confirm the method is named and My Number verification remains pending. Try **再表示した場合**. The example must still deny access to features requiring verification.
+4. Choose **サインアウト後の表示**. All details of the prior method should disappear. Reset the examples with the keyboard. Hiding or reloading the page also returns to the unavailable example.
+
+Check focus, status announcements and wrapping at 320 CSS pixels with double text size. Obtain Japanese copy review before release. Passing this exercise supplies no evidence of registration or assurance.
+
 ## Acceptance scenarios
 
 | Scenario | Expected outcome | How to verify |
