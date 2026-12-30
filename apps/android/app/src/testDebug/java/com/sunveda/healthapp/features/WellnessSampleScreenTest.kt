@@ -1,9 +1,12 @@
 package com.sunveda.healthapp.features
 
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +23,72 @@ import org.robolectric.annotation.Config
 class WellnessSampleScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun visitTab(label: String) {
+        val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        compose.onNode(tab and hasText(label)).performClick().assertIsSelected()
+    }
+
+    private fun expectFreshSample() {
+        compose.onNodeWithText("開始時のシナリオ：歩数のみ許可").assertExists()
+        compose.onNodeWithText("現在の読み取り許可（見本）：歩数").assertExists()
+        compose.onNodeWithText("対象期間：2026年11月1日〜3日").assertExists()
+        compose.onNodeWithText("11月2日：0歩").assertDoesNotExist()
+        compose.onNodeWithText("11月3日：72回/分").assertDoesNotExist()
+    }
+
+    @Test
+    fun androidBackDropsTheResultBeforeClosingAndResettingTheSample() {
+        fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        fun back() = compose.runOnIdle { dispatcher.onBackPressed() }
+        visitTab("Health")
+        go("健康データの読み取り（見本）")
+        go("両方を許可")
+        go("対象期間：2026年11月1日〜3日")
+        compose.onNodeWithText("11月2日").performClick()
+        go("歩数の利用目的")
+        compose.onNodeWithText("架空の歩数を表示").performClick()
+        compose.onNodeWithText("11月2日：0歩").assertExists()
+
+        back()
+        compose.onNodeWithText("11月2日：0歩").assertDoesNotExist()
+        compose.onNodeWithText("対象期間：2026年11月2日").assertExists()
+        compose.onNodeWithText("現在の読み取り許可（見本）：歩数・心拍数").assertExists()
+        back()
+        compose.onNodeWithText("対象期間：2026年11月2日").assertDoesNotExist()
+        go("健康データの読み取り（見本）")
+        expectFreshSample()
+    }
+
+    @Test
+    fun leavingHealthDropsTheSimulatedGrantAndHeartRateReading() {
+        fun go(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun tap(label: String) = compose.onNodeWithText(label).performClick()
+        fun requestRead() {
+            go("心拍数の利用目的")
+            tap("架空の心拍数を表示")
+            compose.onNodeWithText("心拍数を読み取るには、この項目の読み取り権限が必要です。").assertExists()
+        }
+        visitTab("Health")
+        go("健康データの読み取り（見本）")
+        go("対象期間：2026年11月1日〜3日")
+        tap("11月3日")
+        requestRead()
+        go("心拍数の読み取り許可を試す")
+        tap("心拍数だけ許可する")
+        go("架空の心拍数を表示")
+        compose.onNodeWithText("11月3日：72回/分").assertExists()
+
+        visitTab("Settings")
+        compose.onNodeWithText("11月3日：72回/分").assertDoesNotExist()
+        visitTab("Health")
+        compose.onNodeWithText("11月3日：72回/分").assertDoesNotExist()
+        go("健康データの読み取り（見本）")
+        expectFreshSample()
+        requestRead()
+        compose.onNodeWithText("11月3日：72回/分").assertDoesNotExist()
+    }
 
     @Test
     fun readAccessChangesFromTheHealthTab() {
