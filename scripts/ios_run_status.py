@@ -40,6 +40,29 @@ def read_metadata(path):
     return json.loads(result.stdout)
 
 
+def recent_open(limit):
+    """Return an ordered snapshot of the newest open Health App PRs, including drafts."""
+    try:
+        rows = read_metadata(f"pulls?state=open&sort=created&direction=desc&per_page={limit}")
+        if not isinstance(rows, list) or not 1 <= len(rows) <= limit:
+            return None
+        heads = {}
+        previous = None
+        for row in rows:
+            number, sha = row["number"], row["head"]["sha"]
+            created = timestamp(row["created_at"])
+            if (type(number) is not int or number < 1 or number in heads
+                    or row["state"] != "open" or row["base"]["repo"]["full_name"] != "sunveda/health-app"
+                    or not re.fullmatch("[a-f0-9]{40}", sha)
+                    or (previous is not None and created > previous)):
+                return None
+            heads[number] = sha
+            previous = created
+        return heads
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return None
+
+
 def resolve_pr(number, expected_head):
     """Require one Native CI run linked to this PR at the current head."""
     pull = read_metadata(f"pulls/{number}")
@@ -607,6 +630,8 @@ def main(argv=None):
     target.add_argument("run_id", type=int, nargs="?")
     target.add_argument("--pr", type=int, action="append", metavar="NUMBER",
                         help="Check a Health App pull request. Repeat to check several in order.")
+    target.add_argument("--recent-open", type=int, choices=range(1, 11), metavar="COUNT",
+                        help="Check up to 10 newest open Health App PRs, including drafts")
     parser.add_argument("--parallel", action="store_true",
                         help="Check up to three PRs concurrently and report in argument order")
     parser.add_argument("--both-platforms", action="store_true",
@@ -631,10 +656,19 @@ def main(argv=None):
         parser.error("Use --android-download-note with --both-platforms.")
     if args.android_counts and not args.both_platforms:
         parser.error("Use --android-counts with --both-platforms.")
+    selected = None
+    if args.recent_open:
+        if args.head is not None:
+            parser.error("Use --pr to pin a specific head.")
+        selected = recent_open(args.recent_open)
+        if not selected:
+            print("Cannot verify recent open Health App PRs.", file=sys.stderr)
+            return 2
+        args.pr = list(selected)
     targets = args.pr or [args.run_id]
     if min(targets) <= 0 or (args.head is not None and not re.fullmatch("[a-f0-9]{40}", args.head)):
         parser.error("Provide a positive run ID or PR number and a full commit SHA when pinning the head.")
-    if len(targets) == 1:
+    if len(targets) == 1 and not selected:
         if args.parallel:
             parser.error("Use --parallel with at least two distinct PR numbers.")
         args.pr = targets[0] if args.pr else None
@@ -649,6 +683,8 @@ def main(argv=None):
     def inspect(number):
         current = argparse.Namespace(**vars(args))
         current.pr = number
+        if selected:
+            current.head = selected[number]
         stages = {}
         output, errors = io.StringIO(), io.StringIO()
         status = check_run(current, details=stages, output=output, errors=errors)
@@ -662,11 +698,23 @@ def main(argv=None):
             for stage, prs in stages.items():
                 details[status].setdefault(stage, []).extend(prs)
 
-    if args.parallel:
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            display(pool.map(inspect, targets))
+    def collect():
+        if args.parallel:
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                yield from pool.map(inspect, targets)
+        else:
+            yield from map(inspect, targets)
+
+    if selected:
+        # Do not print even the first result until the selection is confirmed.
+        reports = list(collect())
+        latest = recent_open(args.recent_open)
+        if not latest or list(latest.items()) != list(selected.items()):
+            print("Cannot confirm the same open PRs and heads. Check again.", file=sys.stderr)
+            return 2
+        display(reports)
     else:
-        display(map(inspect, targets))
+        display(collect())
     print("Health App mobile summary" if args.both_platforms else "Health App iOS summary")
     for code, label in groups.items():
         if results[code]:

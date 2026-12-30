@@ -1142,3 +1142,64 @@ class RunStatusTests(unittest.TestCase):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main(["--pr", "17", *args])
         check.assert_not_called()
+
+    @staticmethod
+    def opened(number=235, sha="a", second=35):
+        return dict(number=number, state="open", draft=True, head=dict(sha=sha * 40),
+                    base=dict(repo=dict(full_name="sunveda/health-app")),
+                    created_at=f"2026-12-30T04:12:{second:02d}Z")
+
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr")
+    @patch("ios_run_status.read_metadata")
+    def test_recent_open_pins_heads_and_orders_results_with_parallel_reads(self, listing, resolve, jobs):
+        listing.return_value = [self.opened(), self.opened(234, "b", 32)]
+        resolve.side_effect = lambda n, sha: (n, sha, 2)
+        def read(n, history):
+            self.assertTrue(history)
+            sha = ("a" if n == 235 else "b") * 40
+            return dict(total_count=2, jobs=[dict(row, run_id=n, head_sha=sha)
+                                             for row in (self.job, self.mobile())])
+        jobs.side_effect = read
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["--recent-open", "5", "--parallel", "--history", "--both-platforms"]), 0)
+        self.assertEqual(listing.call_count, 2)
+        listing.assert_called_with("pulls?state=open&sort=created&direction=desc&per_page=5")
+        self.assertLess(out.getvalue().index("Health App PR #235"), out.getvalue().index("Health App PR #234"))
+        self.assertIn("Passed · #235, #234", out.getvalue())
+        self.assertEqual(sorted(c.args for c in resolve.call_args_list),
+                         [(234, "b" * 40)] * 2 + [(235, "a" * 40)] * 2)
+
+    @patch("ios_run_status.read_metadata")
+    @patch("ios_run_status.check_run")
+    def test_recent_open_discards_early_output_on_head_change_or_listing_failure(self, check, listing):
+        def inspect(args, *, details, output, errors):
+            print("stale result", file=output)
+            print("stale error", file=errors)
+            return 0
+        check.side_effect = inspect
+        for latest in ([self.opened(236)], [self.opened(sha="b")], [], OSError("private")):
+            listing.side_effect = [[self.opened()], latest]
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main(["--recent-open", "1"]), 2)
+            self.assertEqual(out.getvalue(), "")
+            self.assertEqual(err.getvalue(), "Cannot confirm the same open PRs and heads. Check again.\n")
+
+    @patch("ios_run_status.check_run")
+    @patch("ios_run_status.read_metadata")
+    def test_recent_open_rejects_invalid_selection_before_job_access(self, listing, check):
+        row = self.opened()
+        for invalid in ([], {}, [row, row], [dict(row, number=True)], [dict(row, state="closed")],
+                        [dict(row, base=dict(repo=dict(full_name="example/other")))],
+                        [dict(row, created_at="private")], [row, self.opened(236, "b", 39)],
+                        [dict(row, head=dict(sha="bad"))], [row, self.opened(2), self.opened(1)]):
+            listing.return_value = invalid
+            with redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main(["--recent-open", "2"]), 2)
+            self.assertNotIn("private", err.getvalue())
+        listing.reset_mock()
+        for args in (["0"], ["11"], ["1", "--head", "a" * 40], ["2", "--pr", "235"], ["2", "42"]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["--recent-open", *args])
+        listing.assert_not_called()
+        check.assert_not_called()
