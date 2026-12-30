@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-31)
 
+- After [#281](https://github.com/sunveda/health-app/pull/281), readers can clear a [paused receipt exercise](expense-preview.md#resume-the-receipt-exercise) without reopening its details. The confirmation concerns only the in-memory sample.
+
 - After [#280](https://github.com/sunveda/health-app/pull/280), the [offline receipt example](expense-preview.md#resume-the-receipt-exercise) lets a reader hide the sample with a button or Escape. Resuming a confirmation requires fresh review. No real sends or persistence.
 
 - After [#279](https://github.com/sunveda/health-app/pull/279), [iOS history](development.md#check-a-hosted-ios-run) compares first-attempt setup with recovery from an unassigned runner. The elapsed time includes any gap before a retry. It does not determine the test verdict.

@@ -170,7 +170,10 @@ test("manual pause hides the exercise and discards an unsubmitted confirmation",
 	const resume = button(page, "見本を再開する");
 	await expect(resume).toBeFocused();
 	await expect(page.locator("#exercise")).toBeHidden();
-	await expect(page.getByRole("button")).toHaveCount(1);
+	await expect(page.getByRole("button")).toHaveText([
+		"見本を再開する",
+		"練習を消去",
+	]);
 	await expect(page.locator("body")).not.toHaveText(/12,000円/, {
 		useInnerText: true,
 	});
@@ -206,6 +209,69 @@ test("Escape hides a pending or recovered receipt without replaying a lookup", a
 		if (count === 1) await button(page, "もう一度照会").press("Enter");
 	}
 	await expect(panel(page)).toContainText("DEMO-001");
+});
+
+test("discard while paused clears the exercise without revealing old details or starting another send", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 800 });
+	await page.evaluate(() => {
+		document.documentElement.style.fontSize = "200%";
+	});
+	for (const value of ["wrong-desk", "2025", "corrected", "B"])
+		await page.locator(`input[value="${value}"]`).check();
+	await send(page);
+	await button(page, "受付状況を照会").click();
+	await page.keyboard.press("Escape");
+	await button(page, "練習を消去").press("Enter");
+	await expect(button(page, "消去しない")).toBeFocused();
+	await expect(page.locator("#exercise")).toBeHidden();
+	await button(page, "消去する").press("Space");
+	await expect(button(page, "新しい練習を始める")).toBeFocused();
+	await expect(page.locator("#exercise")).toBeHidden();
+	await expect(page.locator("#events")).toBeEmpty();
+	await expect(page.locator("body")).not.toContainText(
+		/SYNTH-|2025|窓口|送信操作|DEMO-/,
+		{ useInnerText: true },
+	);
+	await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+	await button(page, "新しい練習を始める").press("Enter");
+	await expect(panel(page)).toBeFocused();
+	for (const value of ["accepted", "2024", "original", "A"])
+		await expect(page.locator(`input[value="${value}"]`)).toBeChecked();
+	await expect(page.locator("#counts")).toHaveText("送信操作 0回　照会 0回");
+	await expect(page.locator("#history")).toBeHidden();
+	await expect(button(page, "内容を確認しました")).toBeVisible();
+	await expect
+		.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+		.toBe(320);
+});
+
+test("discard while paused can be cancelled and pagehide invalidates confirmation", async ({
+	page,
+}) => {
+	await send(page);
+	await page.keyboard.press("Escape");
+	const clear = button(page, "練習を消去");
+	for (const action of ["cancel", "escape", "leave"]) {
+		await clear.press("Enter");
+		if (action === "cancel") await button(page, "消去しない").press("Enter");
+		else if (action === "escape") await page.keyboard.press("Escape");
+		else
+			await page.evaluate(() => {
+				window.dispatchEvent(new Event("pagehide"));
+				document.getElementById("discard-confirm")?.click();
+			});
+		await expect(page.locator("#exercise")).toBeHidden();
+		await expect(button(page, "消去する")).toHaveCount(0);
+		await expect(
+			action === "leave" ? button(page, "見本を再開する") : clear,
+		).toBeFocused();
+	}
+	await button(page, "見本を再開する").click();
+	await expect(page.locator("#counts")).toHaveText("送信操作 1回　照会 0回");
+	await expect(button(page, "受付状況を照会")).toBeVisible();
+	await expect(page.locator("#events li")).toHaveCount(1);
 });
 
 test("leaving a confirmation requires fresh review and ignores a delayed send", async ({
@@ -253,7 +319,10 @@ for (const scenario of ["accepted", "missing"]) {
 				/SYNTH-|12,000|DEMO-001|送信操作/,
 				{ useInnerText: true },
 			);
-			await expect(page.getByRole("button")).toHaveCount(1);
+			await expect(page.getByRole("button")).toHaveText([
+				"見本を再開する",
+				"練習を消去",
+			]);
 			expect(
 				await page.evaluate(() => document.documentElement.scrollWidth),
 			).toBe(320);
