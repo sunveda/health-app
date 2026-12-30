@@ -19,6 +19,8 @@ The normal browser suite runs these checks without saving images. With capture e
 
 At 320 × 640 with the root font size set to 200%, use the keyboard to reach the skip link followed by ホーム, 健康, 医療費 and 設定. Check the full focus outline on each link and confirm the page needs no horizontal scrolling. On 健康 and 設定, scroll to the final status. The optional `large-` screenshots show the focused Settings link on each screen.
 
+On 医療費, change both the payment and reimbursement by the same amount. Open **元のサンプルからの変更** with Enter. The original and current values should be visible even if the total is unchanged. Check that undoing a removal restores any earlier edits to that line. Switching samples or years clears the comparison. The comparison only describes applied edits and cannot acknowledge or open the preview.
+
 The expense cache restoration check uses the synthetic mixed case. It simulates persisted page transitions while an amount editor, a removal undo or a preview is active. Each return must restore the saved example lines, clear edits and require a new acknowledgement. This exercises the event handler independently of a browser’s decision to cache a page. The separate Back checks cover real history navigation.
 
 When switching tabs with Enter, focus moves to the new page’s main content. The home screen’s expense link does the same. Tab reaches the next control in the new content where available. Changing the sample keeps focus on the selector. Direct visits keep the skip link first in the keyboard order.

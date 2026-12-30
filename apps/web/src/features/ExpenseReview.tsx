@@ -8,7 +8,12 @@ import {
 } from "@health-app/expense-domain/synthetic-expense-preview";
 import type { NamedExpenseCase } from "@health-app/expense-domain/synthetic-expense-cases";
 import labels from "@health-app/expense-domain/synthetic-labels-ja.json";
-import { wholeYen, updateReview, type ReviewAction } from "./review-model.mts";
+import {
+  changedLines,
+  wholeYen,
+  updateReview,
+  type ReviewAction,
+} from "./review-model.mts";
 
 const yen = new Intl.NumberFormat("ja-JP", {
   style: "currency",
@@ -233,6 +238,72 @@ export function ExpenseReview({
   );
 }
 
+function SampleChanges({
+  changes,
+}: {
+  changes: ReturnType<typeof changedLines>;
+}) {
+  if (!changes.length) return null;
+  const categoryName = (key: string) =>
+    Object.hasOwn(labels.category, key)
+      ? labels.category[key as keyof typeof labels.category]
+      : labels.category.unspecified_fixture_bucket;
+  return (
+    <details className="card sample-changes">
+      <summary>元のサンプルからの変更（{changes.length}件）</summary>
+      <p>
+        元の内容から現在の内容への変更を示します。集計額が変わらない場合も表示します。
+      </p>
+      <ul>
+        {changes.map(({ id, before, after }) => {
+          const fields = [
+            [
+              "支払額",
+              before && formatYen(before.amountJpy),
+              after && formatYen(after.amountJpy),
+            ],
+            [
+              "補填額",
+              before && formatYen(before.reimbursedJpy),
+              after && formatYen(after.reimbursedJpy),
+            ],
+            [
+              "区分",
+              before && categoryName(before.category),
+              after && categoryName(after.category),
+            ],
+            [
+              "記録",
+              before && (before.documented ? "あり" : "なし"),
+              after && (after.documented ? "あり" : "なし"),
+            ],
+          ];
+          return (
+            <li key={id}>
+              <strong>
+                {!before ? "追加" : !after ? "削除" : "変更"} · {id}
+              </strong>
+              <dl className="values">
+                {fields.map(
+                  ([label, from, to]) =>
+                    from !== to && (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>
+                          {from && to ? `${from} から ${to} へ` : (from ?? to)}
+                        </dd>
+                      </div>
+                    ),
+                )}
+              </dl>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
 function CaseReview({ original }: { original: NamedExpenseCase }) {
   const [state, dispatch] = useReducer(updateReview, {
     scenario: original,
@@ -322,6 +393,9 @@ function CaseReview({ original }: { original: NamedExpenseCase }) {
           </ul>
         )}
       </section>
+      <SampleChanges
+        changes={changedLines(original.lines, state.scenario.lines)}
+      />
       <section className="card">
         <h2>明細</h2>
         {preview.lines.length === 0 && (

@@ -29,6 +29,30 @@ export type ReviewAction =
   | { type: "applyAmounts"; paid: string; reimbursed: string }
   | { type: "acknowledge" | "open" | "cancel" };
 
+// Compare committed inputs, not derived amounts. A payment and reimbursement
+// can both change without moving the eligible subtotal.
+export function changedLines(
+  original: SyntheticExpenseCase["lines"],
+  current: SyntheticExpenseCase["lines"],
+) {
+  const beforeById = new Map(original.map((line) => [line.id, line]));
+  const afterById = new Map(current.map((line) => [line.id, line]));
+  const ids = new Set([...beforeById.keys(), ...afterById.keys()]);
+  return Array.from(ids, (id) => ({
+    id,
+    before: beforeById.get(id),
+    after: afterById.get(id),
+  })).filter(
+    ({ before, after }) =>
+      !before ||
+      !after ||
+      before.category !== after.category ||
+      before.amountJpy !== after.amountJpy ||
+      before.reimbursedJpy !== after.reimbursedJpy ||
+      before.documented !== after.documented,
+  );
+}
+
 export function wholeYen(input: string) {
   const digits = input
     .trim()
