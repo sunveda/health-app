@@ -21,6 +21,14 @@ CENTRAL_429 = (f"Could not GET 'https://repo.maven.apache.org/maven2/{SDK_PATH}'
 MIRROR_URL = f"https://maven-central.storage-download.googleapis.com/maven2/{SDK_PATH}"
 SDK_SHA256 = "06c4c8602d6db7486266a982bc55834ed6dfebd62a0b88daca204139ecf142cb"
 SDK_SIZE = 200643142
+NATIVE_VERSION = "1.0.18"
+NATIVE_NAME = f"nativeruntime-dist-compat-{NATIVE_VERSION}.jar"
+NATIVE_PATH = f"org/robolectric/nativeruntime-dist-compat/{NATIVE_VERSION}/{NATIVE_NAME}"
+NATIVE_429 = (f"Could not GET 'https://repo.maven.apache.org/maven2/{NATIVE_PATH}'. "
+              "Received status code 429 from server:")
+NATIVE_URL = f"https://maven-central.storage-download.googleapis.com/maven2/{NATIVE_PATH}"
+NATIVE_SHA256 = "a6c34d92c990754e5aee076032a36f8e38fcacb5eb878ebe0a324509f3864eef"
+NATIVE_SIZE = 159128857
 MIRROR_TIMEOUT = 90
 # The workflow limits this step to ten minutes. Avoid waiting for a retry
 # that would start with less than 90 seconds left to resolve the image.
@@ -38,27 +46,33 @@ def image_rate_limited(output):
     return staging_failure and THROTTLED.search(output) is not None
 
 
-def stage_mirror(root):
+def stage_mirror(root, *, native=False):
     # Neither the download URL nor the expected digest comes from a job diagnostic.
     try:
         target = Path(root) / "verified-robolectric"
-        target.mkdir(exist_ok=True)
+        if native:
+            target = target / Path(NATIVE_PATH).parent
+        name, url, size, expected = (
+            (NATIVE_NAME, NATIVE_URL, NATIVE_SIZE, NATIVE_SHA256) if native
+            else (SDK_NAME, MIRROR_URL, SDK_SIZE, SDK_SHA256)
+        )
+        target.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=target) as scratch:
-            image = Path(scratch) / SDK_NAME
+            image = Path(scratch) / name
             result = subprocess.run([
                 "curl", "--disable", "--fail", "--silent", "--proto", "=https",
-                "--max-time", str(MIRROR_TIMEOUT), "--max-filesize", str(SDK_SIZE),
-                "--output", str(image), MIRROR_URL,
+                "--max-time", str(MIRROR_TIMEOUT), "--max-filesize", str(size),
+                "--output", str(image), url,
             ])
-            if result.returncode or image.stat().st_size != SDK_SIZE:
+            if result.returncode or image.stat().st_size != size:
                 return False
             digest = hashlib.sha256()
             with image.open("rb") as stream:
                 for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                     digest.update(chunk)
-            if digest.hexdigest() != SDK_SHA256:
+            if digest.hexdigest() != expected:
                 return False
-            image.replace(target / SDK_NAME)
+            image.replace(target / name)
             return True
     except OSError:
         return False
@@ -81,6 +95,7 @@ def finish(code, attempts, outcome):
 def main():
     started = time.monotonic()
     mirror_root = os.getenv("RUNNER_TEMP") if os.getenv("GITHUB_ACTIONS") == "true" else None
+    tried = set()
     for attempts, delay in enumerate((*BACKOFF, None), start=1):
         result = subprocess.run(
             ["./gradlew", "--no-daemon", "--console=plain", TASK],
@@ -94,16 +109,20 @@ def main():
             return finish(1, attempts, "Image staging failed or was interrupted.")
         if delay is None:
             return finish(1, attempts, "Image download remained rate limited (HTTP 429).")
-        if (mirror_root and CENTRAL_429 in result.stdout and
+        request = next((key for key in (CENTRAL_429, NATIVE_429)
+                        if key not in tried and key in result.stdout), None)
+        if (mirror_root and request and
                 time.monotonic() - started + MIRROR_TIMEOUT <= LATEST_RETRY_START):
-            verified = stage_mirror(mirror_root)
-            mirror_root = None
+            tried.add(request)
+            native = request == NATIVE_429
+            verified = stage_mirror(mirror_root, native=native)
             if verified:
-                print("Verified the mirrored API 35 image. Retrying staging.", flush=True)
+                label = "native runtime" if native else "API 35 image"
+                print(f"Verified the mirrored {label}. Retrying staging.", flush=True)
                 if time.monotonic() - started > LATEST_RETRY_START:
                     break
                 continue
-            print("No verified mirror image available. Keeping normal backoff.", flush=True)
+            print("No verified mirror artifact available. Keeping normal backoff.", flush=True)
         if time.monotonic() - started + delay > LATEST_RETRY_START:
             break
         print(f"Robolectric image request rate limited. Retrying in {delay}s.", flush=True)
