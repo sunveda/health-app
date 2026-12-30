@@ -316,20 +316,23 @@ final class ExpenseWalkthroughTests: XCTestCase {
         app.tapRow(app.buttons["確認を取り消す"])
         XCTAssertFalse(open.exists)
 
-        func returnFromSettings(file: StaticString = #filePath, line: UInt = #line) {
+        func returnFromSettings() {
             let settings = app.buttons.matching(identifier: "Settings").firstMatch
-            XCTAssertTrue(settings.waitForExistence(timeout: 5), file: file, line: line)
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
             settings.tap()
-            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), file: file, line: line)
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
             app.buttons.matching(identifier: "Expenses").firstMatch.tap()
-            XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5), file: file, line: line)
-            XCTAssertTrue(app.staticTexts["集計額　20,000円"].exists, file: file, line: line)
+            XCTAssertTrue(app.navigationBars["明細の確認"].waitForExistence(timeout: 5))
+            // A compact device can retain the old scroll offset when the tab returns.
+            let amount = app.staticTexts["集計額　20,000円"]
+            if !amount.exists { app.reveal(amount, towardTop: true) }
+            XCTAssertTrue(amount.exists)
             app.reveal(acknowledge)
-            XCTAssertTrue(acknowledge.isHittable, file: file, line: line)
-            XCTAssertFalse(app.buttons["確認を取り消す"].exists, file: file, line: line)
-            XCTAssertFalse(open.exists, file: file, line: line)
-            XCTAssertFalse(app.navigationBars["出力プレビュー（見本）"].exists, file: file, line: line)
-            XCTAssertFalse(app.buttons["プレビューを閉じる"].exists, file: file, line: line)
+            XCTAssertTrue(acknowledge.isHittable)
+            XCTAssertFalse(app.buttons["確認を取り消す"].exists)
+            XCTAssertFalse(open.exists)
+            XCTAssertFalse(app.navigationBars["出力プレビュー（見本）"].exists)
+            XCTAssertFalse(app.buttons["プレビューを閉じる"].exists)
         }
 
         app.tapRow(acknowledge)
