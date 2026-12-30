@@ -156,6 +156,29 @@ def job_span(job, now):
     return start, end
 
 
+def setup_start(job, start, end):
+    complete = job["status"] == "completed"
+    if job["status"] in WAITING:
+        return None
+    first = [step for step in job["steps"] if step.get("number") == 1]
+    if len(first) != 1 or first[0].get("name") != "Set up job":
+        return None
+    setup = first[0]
+    if setup.get("status") == "in_progress":
+        if complete or setup.get("completed_at") is not None or setup.get("conclusion") is not None:
+            return None
+    elif setup.get("status") != "completed" or setup.get("conclusion") not in ("success", "failure"):
+        return None
+    try:
+        began = timestamp(setup.get("started_at"))
+        finished = timestamp(setup.get("completed_at")) if setup.get("status") == "completed" else began
+    except ValueError:
+        return None
+    if not start <= began <= finished <= end:
+        return None
+    return began
+
+
 def job_timing(job, now):
     span = job_span(job, now)
     if not span:
@@ -164,23 +187,8 @@ def job_timing(job, now):
     complete = job["status"] == "completed"
     label = "creation to completion" if complete else "since job creation"
     total = f"  {label} · {duration(start, end)}\n"
-    if job["status"] in WAITING:
-        return total
-    first = [step for step in job["steps"] if step.get("number") == 1]
-    if len(first) != 1 or first[0].get("name") != "Set up job":
-        return total
-    setup = first[0]
-    if setup.get("status") == "in_progress":
-        if complete or setup.get("completed_at") is not None or setup.get("conclusion") is not None:
-            return total
-    elif setup.get("status") != "completed" or setup.get("conclusion") == "skipped":
-        return total
-    try:
-        began = timestamp(setup.get("started_at"))
-        finished = timestamp(setup["completed_at"]) if setup.get("completed_at") is not None else began
-    except ValueError:
-        return total
-    if not start <= began <= finished <= end:
+    began = setup_start(job, start, end)
+    if began is None:
         return total
     tail = "setup to completion" if complete else "since setup began"
     return (total + f"  creation to setup · {duration(start, began)}\n"
@@ -543,18 +551,11 @@ def summarize_history(data, run_id, head=None, *, timing_at=None, require_fresh=
     return code, "\n\n".join(reports)
 
 
-def runner_note(jobs):
-    """Check only the newest step-free iOS cancellation in verified job metadata."""
-    job = max((j for j in jobs if j["name"] == "iOS build and test"
-               and j["status"] == "completed" and j["conclusion"] == "cancelled"
-               and j["steps"] == []), key=lambda j: j["run_attempt"], default=None)
-    if job is None:
-        return "", None
-    prefix = f"\niOS attempt {job['run_attempt']} · "
+def runner_annotations(job):
+    """Only query the verified job's own check run. Never print raw annotations."""
     path = f"repos/sunveda/health-app/check-runs/{job['id']}"
-    unknown = prefix + "Runner assignment failure could not be verified."
     if job.get("check_run_url") != "https://api.github.com/" + path:
-        return unknown, None
+        return []
     try:
         result = subprocess.run(
             ["gh", "api", "--method", "GET", "--hostname", "github.com",
@@ -563,11 +564,41 @@ def runner_note(jobs):
         )
         annotations = json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
-        return unknown, None
+        return []
+    return [row for row in annotations if isinstance(row, dict)] if isinstance(annotations, list) else []
+
+
+def capacity_delay(job, now):
+    """Pair a general notice with measured pre-setup time, without inferring a cause."""
+    if not job or not now or runner_label(job) != "macos-15":
+        return None
+    span = job_span(job, now)
+    if not span:
+        return None
+    began = setup_start(job, *span)
+    if began is None:
+        return None
+    notice = "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+    if any(row.get("annotation_level") == "notice" and row.get("message") == notice
+           for row in runner_annotations(job)):
+        return duration(span[0], began)
+    return None
+
+
+def runner_note(jobs):
+    """Check only the newest step-free iOS cancellation in verified job metadata."""
+    job = max((j for j in jobs if j["name"] == "iOS build and test"
+               and j["status"] == "completed" and j["conclusion"] == "cancelled"
+               and j["steps"] == []), key=lambda j: j["run_attempt"], default=None)
+    if job is None:
+        return "", None
+    prefix = f"\niOS attempt {job['run_attempt']} · "
+    unknown = prefix + "Runner assignment failure could not be verified."
+    annotations = runner_annotations(job)
     # A general capacity notice alone does not explain cancellation.
     failure = "The job was not acquired by Runner of type hosted even after multiple attempts"
-    if isinstance(annotations, list) and any(
-        isinstance(row, dict) and row.get("annotation_level") == "failure"
+    if any(
+        row.get("annotation_level") == "failure"
         and row.get("message") == failure for row in annotations
     ):
         return prefix + "GitHub could not assign a hosted runner. No iOS steps ran.", job
@@ -643,7 +674,7 @@ def main(argv=None):
     parser.add_argument("--timings", action="store_true",
                         help="Show job and stage timings, including Android with --both-platforms")
     parser.add_argument("--runner-note", action="store_true",
-                        help="Check the newest iOS cancellation without steps for a runner assignment failure")
+                        help="Check step-free iOS cancellation and, with --timings, current macOS capacity notices")
     parser.add_argument("--counts", action="store_true",
                         help="Read the verified simulator log for the latest successful iOS result")
     parser.add_argument("--android-download-note", action="store_true",
@@ -758,10 +789,17 @@ def check_run(args, *, details=None, output=None, errors=None):
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, RecursionError):
         report_error("Cannot verify iOS status. Check gh access, the Native CI run and expected head.")
         return 2
-    unassigned = None
+    unassigned = delay_before_setup = None
     if args.runner_note:
         note, unassigned = runner_note(jobs["jobs"])
         message += note
+        if timing_at and latest and (
+            not args.history or latest["run_attempt"] == max(j["run_attempt"] for j in jobs["jobs"])
+        ):
+            delay_before_setup = capacity_delay(latest, timing_at)
+            if delay_before_setup:
+                message += (f"\niOS attempt {latest['run_attempt']} · GitHub posted a macOS arm64 capacity "
+                            f"notice. {delay_before_setup} before setup. Cause of the wait unverified.")
     if args.counts and code == 0:
         # summarize_history has already verified every attempt and its newest verdict.
         try:
@@ -791,6 +829,9 @@ def check_run(args, *, details=None, output=None, errors=None):
             report_error("Cannot confirm the same PR head and Native CI attempt. Check again.")
             return 2
         if details is not None:
+            if delay_before_setup:
+                reference = f"#{args.pr} (attempt {attempt}, {delay_before_setup} before setup)"
+                details.setdefault("iOS macOS arm64 capacity notice", []).append(reference)
             # Keep a prior assignment problem separate from the latest test verdict.
             if unassigned:
                 number = unassigned["run_attempt"]

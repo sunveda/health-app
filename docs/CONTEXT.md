@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#237](https://github.com/sunveda/health-app/pull/237), the [S15 run checker](development.md#check-a-hosted-ios-run) distinguishes macOS capacity notices from confirmed runner assignment failures. The first #237 run passed all 32 iOS and 30 Android tests. Of 22m 06s for iOS, 5m 09s elapsed before setup.
+
 - After [#236](https://github.com/sunveda/health-app/pull/236), [S15 checks](development.md#3-ci-jobs) use pinned Node 24 actions for Native CI and Web CI. The app still uses JDK 17 and Node 22. Checkout credentials are not retained.
 
 - After [#235](https://github.com/sunveda/health-app/pull/235), the [S15 mobile checker](development.md#check-a-hosted-ios-run) can select recent open requests and withhold results if their heads or membership change. No change to CI triggers or platform permissions.
