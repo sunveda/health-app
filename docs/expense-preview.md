@@ -109,6 +109,12 @@ In the [offline exercise](prototypes/expense-recovery.html), use **受付先か�
 
 An uncertain result offers lookup only. The comparison appears only after a rejection or a confirmed absence and disappears on the next simulated send. Pausing hides it. Reset, scenario changes and reload clear it. The comparison uses existing page state and makes no request.
 
+### Repeat an unavailable lookup
+
+After the first unavailable lookup or an unrelated receipt, select **次の照会で通信エラーを試す（見本）** and choose **もう一度照会**. Each simulated outage adds one lookup to the history. The year, desk and bill stay locked. The checkbox clears after that lookup or a pause. Leave it unchecked to continue with the next reply.
+
+Try two extra outages in the wrong-desk scenario. The fourth lookup should still show the mismatch. Add one more outage. Only the sixth lookup returns the matching receipt. Check that the history shows one send throughout. No requests leave the page.
+
 ### Resume the receipt exercise
 
 Choose **見本を一時停止** or press **Escape** to hide the sample without switching tabs. The pause screen offers **見本を再開する** and **練習を消去** without displaying the sample. Resume to continue at the previous step. If you paused before sending, review the details again. The history stays closed until you open it. No send, lookup or new entry occurs on pause or resume. This hides the practice screen on the device. Anyone with access to the tab can resume it.
