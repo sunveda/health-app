@@ -233,6 +233,14 @@ For a pull request, use `python3 scripts/ios_run_status.py --pr 184 --timings --
 
 From a checkout with GitHub CLI access, use the run ID from the Native CI URL, for example `python3 scripts/ios_run_status.py 52214190234 --head 3b10123261b589c62e6591238e7a003ed3d6456e`. The optional full commit SHA prevents a result for an older head from passing. This read-only check reports the latest iOS job for that run, including its own attempt, requested runner label, phase and job link. By default it reads job metadata only. Open the linked job for failure logs.
 
+To recheck one required regression on a fresh simulator run, use the exact case identifier from `scripts/verify_ios_results.sh`.
+
+~~~sh
+python3 scripts/ios_run_status.py --pr 247 --require-case 'WellnessSampleTests/testChangingDayRequiresANewReadAndDistinguishesZero()'
+~~~
+
+This implies `--counts` and requires a fresh iOS result. A successful result must match the current checked-in unit and UI case lists, bundle totals, simulator configuration and inventory step timestamps. An older suite, missing case, carried iOS result or ambiguous log returns 2, unless another platform failed. Pending jobs remain pending. The checker only prints a pass for a checked-in case. Use ordinary `--counts` for historical suites with a different case list.
+
 When both simulator execution and inventory fail, `--counts` also checks the latest attempt for a complete failure summary. It reports only required case identifiers from the local verification script. It requires a fresh execution, ordered gates, a verified simulator, no skips and a full match between individual results and bundle totals. A changed inventory, a missing log or conflicting evidence leaves case details unverified. A failed job still exits with status 1. No log lines or assertion messages are printed.
 
 Add `--counts` for a test breakdown after a successful run. For example, run `python3 scripts/ios_run_status.py 52224139040 --counts --head 0fa7ec6b7ed1659b8866946b2cd5191f5e84a34a`. Once all required stages pass with verifiable execution times, this option reads the corresponding iOS job log in memory and displays only unit, UI and total counts from the simulator verifier. It requires positive counts, matching totals and zero failures and skips. Missing, expired or ambiguous log evidence returns 2 even when the stage checks passed. If the latest iOS result predates the retry, add `--history`. The checker links the original job and reads its counts only when exactly one earlier successful execution matches the job interval and every required stage interval on the same run and head. Use `--require-fresh` to reject reused results before any log read. A running or failed attempt never borrows earlier results.

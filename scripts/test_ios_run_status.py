@@ -19,6 +19,69 @@ class RunStatusTests(unittest.TestCase):
                         status="completed", conclusion="success", steps=self.steps)
         self.data = dict(total_count=2, jobs=[dict(name="Android build and test"), self.job])
 
+    @staticmethod
+    def passed_log():
+        from ios_run_status import required_simulator_cases
+        required = required_simulator_cases()
+        unit = sum(bundle == b"HealthAppTests" for bundle, _ in required)
+        return RunStatusTests.log(
+            f"iOS simulator tests: {len(required)} passed, 0 failed, 0 skipped.".encode(),
+            b"Verified the selected iOS simulator and test configuration.",
+            f"HealthAppTests: {unit} passed.".encode(),
+            f"HealthAppUITests: {len(required)-unit} passed.".encode(),
+            *(bundle + b" / " + name + b": passed." for bundle, name in required),
+            b"private diagnostic", second=5)
+
+    @patch("ios_run_status.job_log")
+    def test_require_case_verifies_unit_and_ui_in_one_inventory_read(self, log):
+        from ios_run_status import required_simulator_cases
+        log.return_value = self.passed_log()
+        for index in (0, -1):
+            case = required_simulator_cases()[index][1].decode()
+            out = self.both([self.timed(self.job), self.mobile()], "--require-case", case, "--counts")
+            self.assertIn("Required simulator case passed · " + case, out)
+            log.assert_called_once_with(56)
+            log.reset_mock()
+
+    @patch("ios_run_status.job_log")
+    def test_require_case_rejects_incomplete_or_mixed_suites_even_with_passing_totals(self, log):
+        from ios_run_status import required_simulator_cases
+        good = self.passed_log()
+        case = required_simulator_cases()[0][1]
+        for bad in (good.replace(case, b"private"), good.replace(b": passed.", b": did not pass.", 1),
+                    good.replace(b"Verified", b"Missing"), good + self.log(b"Simulator test tree contains a failure.", second=5),
+                    good + self.log(b"HealthAppTests / " + case + b": passed.", second=5),
+                    good.replace(b"05.1234567Z HealthAppTests / ", b"07.1234567Z HealthAppTests / ", 1)):
+            log.return_value = bad
+            out = self.both([self.timed(self.job), self.mobile()], "--require-case", case.decode(), code=2)
+            self.assertNotIn("Required simulator case passed", out)
+            self.assertIn("Cannot verify a fresh passing inventory", out)
+
+    @patch("ios_run_status.job_log")
+    def test_require_case_never_confirms_carried_pending_or_failed_tests(self, log):
+        from ios_run_status import required_simulator_cases
+        flags = ["--require-case", required_simulator_cases()[-1][1].decode()]
+        original = dict(self.timed(self.job), id=50, run_attempt=1, started_at="2026-01-01T00:00:01Z")
+        retry = dict(original, id=56, run_attempt=2, created_at="2026-01-01T00:01:00Z")
+        self.both([retry, self.mobile(), original], "--history", *flags, code=2)
+        self.both([dict(self.job, status="queued", conclusion=None, steps=[]), self.mobile()], *flags, code=3)
+        log.assert_not_called()
+        log.return_value = self.failed_log()
+        out = self.both([self.failed_execution(), self.mobile()], *flags, code=1)
+        self.assertIn("Required cases without a pass", out)
+        self.assertNotIn("Required simulator case passed", out)
+
+    @patch("ios_run_status.read_jobs")
+    def test_require_case_rejects_unrecognized_and_repeated_cases_before_lookup(self, read):
+        from ios_run_status import required_simulator_cases
+        flag = ["--require-case", required_simulator_cases()[0][1].decode()]
+        for args in (["--require-case", "private"], flag + flag):
+            err = io.StringIO()
+            with redirect_stderr(err), self.assertRaises(SystemExit):
+                main(["42", *args])
+            self.assertNotIn("private", err.getvalue())
+        read.assert_not_called()
+
     def failed_execution(self):
         job = self.timed(self.job)
         job.update(conclusion="failure")
