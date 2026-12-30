@@ -28,7 +28,7 @@ class AndroidReports(unittest.TestCase):
         ET.ElementTree(suite).write(self.directory / f"TEST-{suite.get('name')}.xml")
 
     def test_counts_passes_without_echoing_test_output(self):
-        self.assertEqual(len(REQUIRED), 33)
+        self.assertEqual(len(REQUIRED), 35)
         properties = ET.SubElement(self.suite, "properties")
         ET.SubElement(properties, "property", name="example", value="fixture")
         ET.SubElement(self.suite[0], "system-err").text = "private fixture"

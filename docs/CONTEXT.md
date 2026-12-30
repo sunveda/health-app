@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#254](https://github.com/sunveda/health-app/pull/254), [S15 Android checks](development.md) cover Back and tab changes during a synthetic wellness read. [#254 Android](https://github.com/sunveda/health-app/actions/runs/52721227195/job/163167453812) passed 33 required cases, including both expense confirmation checks.
+
 - After [#253](https://github.com/sunveda/health-app/pull/253), [S15 Android checks](development.md) cover fresh expense confirmation after a tab change and across two synthetic years with equal totals. [#250](https://github.com/sunveda/health-app/actions/runs/52714555943/job/163157327905) passed all 31 original Android cases on retry.
 
 - After [#252](https://github.com/sunveda/health-app/pull/252), a single [S15 hosted simulator check](development.md#check-a-hosted-ios-run) can verify several named regressions in the same fresh inventory, including the expense and wellness cases.

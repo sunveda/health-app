@@ -32,6 +32,8 @@ REQUIRED = {
     "features.ExpenseSampleScreenTest#equalTotalsRequireSeparateConfirmationAndShowOnlyTheirOwnLines",
     "features.ExpenseSampleScreenTest#mixedSampleCanShowOnlyUnresolvedLinesWithoutChangingItsSubtotal",
     "features.ExpenseSampleScreenTest#yearFilterSurvivesReturningFromASampleAndCanShowAllYearsAgain",
+    "features.WellnessSampleScreenTest#androidBackDropsTheResultBeforeClosingAndResettingTheSample",
+    "features.WellnessSampleScreenTest#leavingHealthDropsTheSimulatedGrantAndHeartRateReading",
     "features.WellnessSampleScreenTest#readAccessChangesFromTheHealthTab",
     "features.WellnessSampleScreenTest#scenarioShowsCurrentGrantsAfterReturningAndResetsWhenReopened",
     "features.WellnessSampleScreenTest#restoringInterruptedStepsNeedsAnotherReadAndKeepsTheSelectedDay",
