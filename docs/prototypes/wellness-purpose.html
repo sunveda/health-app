@@ -15,9 +15,12 @@
   fieldset { min-inline-size: 0; border: none; margin: 0 0 1.25rem; padding: 0; }
   legend { padding: 0; margin-bottom: .4rem; font-weight: 700; max-width: 100%; }
   label { display: flex; gap: .6rem; align-items: center; min-height: 2.75rem; padding: .35rem .5rem; border-radius: .45rem; cursor: pointer; }
-  label:has(:checked) { background: #e3f3e9; box-shadow: inset 0 0 0 2px #245c47; }
+  label:has(input:checked), #return-access label:has(option:checked:not([value="keep"])) { background: #e3f3e9; box-shadow: inset 0 0 0 2px #245c47; }
   input { flex: none; accent-color: #245c47; width: 1.1rem; height: 1.1rem; margin: 0; }
   main, dialog, label span { overflow-wrap: anywhere; }
+  #return-access label { display: grid; gap: .3rem; padding: .6rem; margin: .6rem 0; }
+  #return-access label:focus-within { outline: 3px solid #874800; outline-offset: 3px; }
+  #return-access select { min-width: 0; width: 100%; font: inherit; color: inherit; background: white; border: 1px solid #578277; border-radius: .4rem; min-height: 2.75rem; padding: .25rem; }
   .coverage { background: #e3f3e9; border-inline-start: .25rem solid #245c47; padding: .65rem .85rem; }
   .coverage strong, .coverage span { display: block; }
   #read-actions:not(:empty) { display: grid; gap: .75rem; margin-bottom: .75rem; }
@@ -32,10 +35,22 @@
   <div id="paused" hidden>
     <p>表示を一時停止しました。記録を確認するには、再開して項目を選び直してください。</p>
     <fieldset id="return-access" hidden>
-      <legend>再開時に読み取り許可を取り消す項目（Android の見本）</legend>
-      <p>選んだ項目だけ、見本の中で許可を取り消します。端末の設定は変わりません。</p>
-      <label><input type="checkbox" value="steps" autocomplete="off"><span>歩数</span></label>
-      <label><input type="checkbox" value="heart-rate" autocomplete="off"><span>心拍数</span></label>
+      <legend>再開時の読み取り許可（Android の見本）</legend>
+      <p>見本を再開すると、選択した変更を反映します。端末の設定は変わりません。記録は自動で読み取りません。</p>
+      <label><span>歩数</span>
+        <select data-metric="steps" autocomplete="off">
+          <option value="keep">変更なし</option>
+          <option value="allow">許可する</option>
+          <option value="revoke">取り消す</option>
+        </select>
+      </label>
+      <label><span>心拍数</span>
+        <select data-metric="heart-rate" autocomplete="off">
+          <option value="keep">変更なし</option>
+          <option value="allow">許可する</option>
+          <option value="revoke">取り消す</option>
+        </select>
+      </label>
     </fieldset>
     <button type="button" id="resume">見本を再開する</button>
   </div>
@@ -132,7 +147,7 @@
   const resume = document.getElementById('resume');
 
   const returnAccess = document.getElementById('return-access');
-  const changes = returnAccess.querySelectorAll('input');
+  const changes = returnAccess.querySelectorAll('select');
 
   const delayed = document.getElementById('delayed');
   const deliver = document.getElementById('deliver');
@@ -191,7 +206,7 @@
   function pause() {
     discardPending();
     // Never reveal the prior grants or retain an unconfirmed choice across a tab switch.
-    for (const input of changes) input.checked = false;
+    for (const change of changes) change.value = 'keep';
     returnAccess.hidden = !choice(fixture).value.startsWith('android-');
     exercise.hidden = true;
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -213,9 +228,11 @@
   resume.addEventListener('click', () => {
     if (document.hidden || paused.hidden) return;
     if (!returnAccess.hidden && choice(fixture).value.startsWith('android-')) {
-      for (const input of changes) {
-        if (input.checked) grants.delete(input.value);
-        input.checked = false;
+      for (const change of changes) {
+        const metric = change.dataset.metric;
+        if (change.value === 'allow') grants.add(metric);
+        if (change.value === 'revoke') grants.delete(metric);
+        change.value = 'keep';
       }
       showCurrentGrants();
     }
