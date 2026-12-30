@@ -787,13 +787,75 @@ class RunStatusTests(unittest.TestCase):
         self.assertIn("since setup began · 0m 02s", text)
         self.assertNotIn("creation to setup", summarize_history(data, 42)[1])
 
+    def capacity_job(self):
+        setup = dict(name="Set up job", number=1, status="completed", conclusion="success",
+                     started_at="2026-01-01T00:00:06Z", completed_at="2026-01-01T00:00:07Z")
+        job = self.timed(self.job)
+        return dict(job, labels=["macos-15"], steps=[setup, *job["steps"]],
+                    check_run_url="https://api.github.com/repos/sunveda/health-app/check-runs/56")
+
+    @patch("ios_run_status.subprocess.run")
+    @patch("ios_run_status.read_jobs")
+    @patch("ios_run_status.resolve_pr", return_value=(42, "a"*40, 2))
+    def test_capacity_notice_is_separate_from_failures_and_has_a_measured_time(self, resolve, read, run):
+        job = self.capacity_job()
+        pending = dict(job, status="in_progress", conclusion=None, completed_at=None, steps=job["steps"][:1])
+        read.side_effect = [dict(total_count=1, jobs=[j]) for j in (job, pending)]
+        notice = "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        run.return_value.stdout = json.dumps([dict(annotation_level="notice", message=notice),
+                                             dict(annotation_level="failure", message="private")])
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main(["--pr", "20", "--pr", "21", "--runner-note", "--timings"]), 3)
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args.args[0][-1], "repos/sunveda/health-app/check-runs/56/annotations?per_page=100")
+        report = out.getvalue()
+        self.assertIn("Passed · #20", report)
+        self.assertIn("In progress · #21", report)
+        for pr in (20, 21):
+            self.assertIn(f"capacity notice · #{pr} (attempt 2, 0m 06s before setup)", report)
+        self.assertNotIn("private", report)
+        self.assertNotIn("hosted runner unavailable", report)
+        self.assertNotIn(notice, report)
+
+    @patch("ios_run_status.subprocess.run")
+    @patch("ios_run_status.read_jobs")
+    def test_capacity_notice_requires_exact_match_and_never_changes_pass(self, read, run):
+        read.return_value = dict(total_count=1, jobs=[self.capacity_job()])
+        notice = "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        for payload in ("private", "{}", json.dumps([None, dict(annotation_level="warning", message=notice),
+                                                     dict(annotation_level="notice", message=notice+"private")]), None):
+            run.return_value.stdout = payload
+            run.side_effect = None if payload else subprocess.TimeoutExpired("private", 20)
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(main(["42", "--timings", "--runner-note"]), 0)
+            self.assertNotIn("capacity", out.getvalue())
+            self.assertNotIn("private", out.getvalue())
+
+    @patch("ios_run_status.subprocess.run")
+    @patch("ios_run_status.read_jobs")
+    def test_capacity_skips_unpinned_carried_or_unmeasurable_jobs(self, read, run):
+        job = self.capacity_job()
+        for patch_job in (dict(check_run_url="https://example.invalid"), dict(labels=["macos-15-intel"]),
+                          dict(created_at="2026-01-01T00:00:11Z", started_at="2026-01-01T00:00:00Z"),
+                          dict(steps=self.steps)):
+            read.return_value = dict(total_count=1, jobs=[dict(job, **patch_job)])
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["42", "--timings", "--runner-note"]), 0)
+        read.return_value = dict(total_count=1, jobs=[job])
+        for flag in ("--timings", "--runner-note"):
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["42", flag]), 0)
+        run.assert_not_called()
+
     def test_unusable_setup_keeps_total_and_verdict(self):
         now = datetime(2026, 12, 28, 0, 3, tzinfo=timezone.utc)
         self.job.update(created_at="2026-12-28T00:00:00Z", completed_at="2026-12-28T00:02:00Z")
         baseline = summarize(self.data, 42, timing_at=now)
         setup = dict(name="Set up job", number=1, status="completed", conclusion="success",
                      started_at="2026-12-28T00:01:00Z")
-        for extra in ([setup, setup], [dict(setup, number=2)], [dict(setup, name="private")],
+        for extra in ([setup], [dict(setup, completed_at=None)],
+                      [dict(setup, conclusion=None, completed_at="2026-12-28T00:01:02Z")],
+                      [setup, setup], [dict(setup, number=2)], [dict(setup, name="private")],
                       [dict(setup, status="in_progress")], [dict(setup, conclusion="skipped")],
                       [dict(setup, started_at="private")], [dict(setup, started_at="2026-12-27T23:59:59Z")],
                       [dict(setup, completed_at="2026-12-28T00:00:59Z")],
