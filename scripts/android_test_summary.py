@@ -25,6 +25,7 @@ REQUIRED = {
     "platform.ClinicalBaselineTest#presentationAndSurfaceLabels",
     "platform.ClinicalBaselineTest#notConfiguredAdaptersRejectPipelineWork",
     "platform.ClinicalBaselineTest#copyDoesNotClaimUploadOrCompletedStages",
+    "features.ExpenseCatalogTest#bundledExpenseCasesAgreeOnContributorsAndPreviewAccess",
     "features.ExpenseReviewStepTest#previewRequiresSeparateAcknowledgementAndContainsOnlyContributors",
     "features.ExpenseReviewStepTest#provisionalEmptyAndUnknownCasesCannotOpenPreview",
     "features.ExpenseSampleScreenTest#mixedSampleCanShowOnlyUnresolvedLinesWithoutChangingItsSubtotal",
