@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#219](https://github.com/sunveda/health-app/pull/219), [S15 mobile status](development.md#check-a-hosted-ios-run) can identify a Maven Central rate limit during a failed Android staging or build step. Opt in with `--android-download-note`. No log text is printed.
+
 - [#218 Android](https://github.com/sunveda/health-app/actions/runs/52642617100/job/162908097308) stopped on a Maven Central 429 for Robolectric's native runtime before tests ran. [S15 staging](development.md) now includes this JAR in the bounded download retry step. No test reruns or skipped gates.
 
 - After [#217](https://github.com/sunveda/health-app/pull/217), the [S8 offline transfer exercise](clinical-baseline.md#rehearse-a-delayed-cleanup-result) discards a delayed cleanup reply after a newer check or session change. No upload or storage service.

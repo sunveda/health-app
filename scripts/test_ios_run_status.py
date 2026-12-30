@@ -146,6 +146,51 @@ class RunStatusTests(unittest.TestCase):
             self.assertEqual(main(["--both-platforms", "--pr", "1"]), 2)
         self.assertEqual(out.getvalue(), "")
 
+    @patch("ios_run_status.subprocess.run")
+    def test_android_download_diagnostics_are_optional_scoped_and_redacted(self, run):
+        flag = "--android-download-note"
+        job = dict(self.timed(self.mobile()), conclusion="failure", started_at="2026-01-01T00:00:00Z")
+        job["steps"][1]["conclusion"] = "failure"
+        job["steps"][2]["conclusion"] = "failure"
+        jobs = [self.job, job]
+        self.both(jobs, code=1)
+        self.both([self.job, self.mobile()], flag)
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["42", flag])
+        run.assert_not_called()
+        line = (b"2026-01-01T00:00:03.2309115Z             > Could not GET "
+                b"'https://repo.maven.apache.org/maven2/org/robolectric/nativeruntime-dist-compat/"
+                b"1.0.18/nativeruntime-dist-compat-1.0.18.jar'. Received status code 429 from server: Too Many Requests")
+        sdk = line.replace(b"nativeruntime-dist-compat", b"android-all-instrumented").replace(b"1.0.18", b"15-robolectric-13954326-i7")
+        run.return_value.stdout = b"\n".join([b"private", line, line, sdk])
+        report = self.both(jobs, flag, code=1)
+        self.assertIn("HTTP 429 recorded for the Robolectric SDK image and native runtime during build and tests", report)
+        self.assertIn("failure", report)
+        self.assertNotIn("1.0.18", report)
+        self.assertNotIn("repo.maven", report)
+        self.assertTrue(run.call_args.args[0][-1].endswith("/57/logs"))
+        for different in (line.replace(b"00:00:03", b"00:00:04"), line.replace(b"429", b"403"),
+                          line.replace(b"repo.maven", b"private"), line + b" private",
+                          line.replace(b"1.0.18.jar", b"2.0.18.jar"), line.replace(b".jar", b".pom")):
+            run.return_value.stdout = different
+            self.assertIn("No matching", self.both(jobs, flag, code=1))
+        run.reset_mock()
+        for changed in (dict(created_at="2026-01-02T00:00:00Z"),
+                        dict(steps=job["steps"] + [job["steps"][1]])):
+            self.assertIn("Could not verify", self.both([self.job, dict(job, **changed)], flag, code=1))
+        run.assert_not_called()
+        run.side_effect = subprocess.TimeoutExpired("private", 30)
+        self.assertIn("Could not verify", self.both(jobs, flag, code=1))
+
+    @patch("ios_run_status.job_log")
+    def test_android_staging_download_limit_keeps_failed_exit_status(self, log):
+        job = dict(self.timed(self.mobile()), conclusion="failure", started_at="2026-01-01T00:00:00Z")
+        job["steps"][0]["conclusion"] = "failure"
+        log.return_value = (b"2026-01-01T00:00:01Z > Could not GET 'https://repo.maven.apache.org/maven2/"
+                            b"org/robolectric/android-all-instrumented/15-i7/android-all-instrumented-15-i7.jar'. "
+                            b"Received status code 429 from server: Too Many Requests")
+        self.assertIn("SDK image during image staging", self.both([self.job, job], "--android-download-note", code=1))
+
     @staticmethod
     def log(*lines):
         return b"".join(b"2026-12-28T04:42:44.000Z " + line + b"\r\n" for line in lines)
