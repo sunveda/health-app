@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#263](https://github.com/sunveda/health-app/pull/263), the [S15 checker](development.md#check-a-hosted-ios-run) identifies the structured XCTest Accessibility startup timeout observed on [#260 attempt 2](https://github.com/sunveda/health-app/actions/runs/52733989543/job/163218887035). That job passed 19 unit tests and verified no UI passes. The job remains failed.
+
 - After [#262](https://github.com/sunveda/health-app/pull/262), the [S15 mobile checker](development.md#check-a-hosted-ios-run) rechecks a newly queued iOS retry once if the matching Android entry is missing. This occurred on [#261](https://github.com/sunveda/health-app/pull/261). Android passed all 38 required cases on [#262](https://github.com/sunveda/health-app/actions/runs/52737567935/job/163222594768).
 
 - After [#261](https://github.com/sunveda/health-app/pull/261), [S15 Android checks](development.md#android) require 38 debug cases. Interrupting a synthetic heart rate read keeps steps available on the same day. Restoring access requires a new read before the value returns.

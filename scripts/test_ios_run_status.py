@@ -202,6 +202,49 @@ class RunStatusTests(unittest.TestCase):
         lines += [b"Simulator test tree contains a failure.", b"private stack trace"]
         return b"".join(b"2026-01-01T00:00:05.100Z " + line + b"\n" for line in lines)
 
+    @staticmethod
+    def startup_log():
+        from ios_run_status import required_simulator_cases
+        required = required_simulator_cases()
+        unit = sum(bundle == b"HealthAppTests" for bundle, _ in required)
+        return RunStatusTests.log(
+            f"iOS simulator tests: {unit} passed, 1 failed, 0 skipped.".encode(),
+            b"XCTest UI runner timed out loading Accessibility during startup.",
+            b"Verified the selected iOS simulator and test configuration.",
+            f"HealthAppTests: {unit} passed.".encode(),
+            b"HealthAppUITests: 0 passed.",
+            *(bundle + b" / " + name + (b": passed." if bundle == b"HealthAppTests"
+                                        else b": did not pass.") for bundle, name in required),
+            b"private stack trace", b"Simulator test tree contains a failure.", second=5)
+
+    @patch("ios_run_status.job_log")
+    def test_ui_runner_startup_timeout_keeps_failure_without_naming_ui_assertions(self, log):
+        log.return_value = self.startup_log()
+        out = self.both([self.failed_execution(), self.mobile()], "--counts", code=1)
+        log.assert_called_once_with(56)
+        self.assertIn("iOS failure · simulator tests, test inventory.", out)
+        self.assertIn("XCTest timed out loading Accessibility during UI runner startup.", out)
+        self.assertIn("Could not verify the failed simulator inventory.", out)
+        self.assertNotIn("Required cases without", out)
+        self.assertNotIn("Failed simulator run", out)
+
+    @patch("ios_run_status.job_log")
+    def test_startup_diagnostic_requires_one_exact_marker_and_the_full_expected_suite(self, log):
+        data = self.startup_log()
+        marker = data.splitlines(keepends=True)[1]
+        for altered in (data.replace(marker, b""), data.replace(marker, marker * 2),
+                        data.replace(marker, marker.replace(b":05.", b":04.")),
+                        data.replace(b"startup.", b"startup. private"),
+                        data.replace(b"1 failed", b"2 failed"), data.replace(b"0 skipped", b"1 skipped"),
+                        data.replace(b"Verified", b"Missing"), data.replace(b"HealthAppTests /", b"Other /", 1),
+                        data.replace(b": did not pass.", b": passed.", 1),
+                        data.replace(b"HealthAppUITests: 0", b"HealthAppUITests: 1"),
+                        data.replace(b"Simulator test tree", b"Other")):
+            log.return_value = altered
+            out = self.both([self.failed_execution(), self.mobile()], "--counts", code=1)
+            self.assertNotIn("Accessibility", out)
+            self.assertIn("Could not verify the failed simulator inventory.", out)
+
     @patch("ios_run_status.job_log")
     def test_failed_inventory_preserves_failure_and_prints_only_required_names(self, log):
         from ios_run_status import required_simulator_cases

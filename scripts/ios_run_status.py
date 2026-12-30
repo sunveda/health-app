@@ -804,6 +804,24 @@ def parse_cases(script):
     return cases
 
 
+def ui_startup_timeout(lines, required):
+    """A single runner failure can leave every UI case without a result."""
+    units = sum(bundle == b"HealthAppTests" for bundle, _ in required)
+    if not 0 < units < len(required):
+        return False
+    expected = [
+        f"iOS simulator tests: {units} passed, 1 failed, 0 skipped.".encode(),
+        b"XCTest UI runner timed out loading Accessibility during startup.",
+        SIMULATOR_SELECTION,
+        f"HealthAppTests: {units} passed.".encode(),
+        b"HealthAppUITests: 0 passed.",
+    ]
+    for bundle, name in required:
+        status = b"passed." if bundle == b"HealthAppTests" else b"did not pass."
+        expected.append(bundle + b" / " + name + b": " + status)
+    return lines == [*expected, b"Simulator test tree contains a failure."]
+
+
 def failed_simulator_inventory(job, suite_head=None):
     """Report required cases without a pass only for a complete, fresh failed inventory."""
     unknown = "\nCould not verify the failed simulator inventory."
@@ -823,7 +841,10 @@ def failed_simulator_inventory(job, suite_head=None):
             previous = timestamp(step["completed_at"])
         required = required_simulator_cases(suite_head)
         failure = b"Simulator test tree contains a failure."
-        lines = inventory_lines(job_log(job["id"]), SIMULATOR_PREFIXES, job, "Verify simulator test results")
+        prefixes = SIMULATOR_PREFIXES + (b"XCTest UI runner",)
+        lines = inventory_lines(job_log(job["id"]), prefixes, job, "Verify simulator test results")
+        if ui_startup_timeout(lines, required):
+            return "\nXCTest timed out loading Accessibility during UI runner startup." + unknown
         if len(lines) != len(required) + 5 or lines[1] != SIMULATOR_SELECTION or lines[-1] != failure:
             return unknown
         total = re.fullmatch(rb"iOS simulator tests: (\d{1,7}) passed, ([1-9]\d{0,6}) failed, 0 skipped\.", lines[0])
