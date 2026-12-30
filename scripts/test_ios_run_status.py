@@ -475,6 +475,51 @@ class RunStatusTests(unittest.TestCase):
         self.assertIn("Could not verify XcodeGen", self.both(jobs, *flags))
         log.assert_not_called()
 
+    @patch("ios_run_status.job_log")
+    def test_prior_simulator_note_keeps_retry_status_and_separates_old_evidence(self, log):
+        old = dict(self.failed_execution(), run_attempt=1, id=17)
+        log.return_value = self.startup_log()
+        for job, code in [(self.job, 0), (dict(self.job, status="queued", conclusion=None, steps=[]), 3)]:
+            log.reset_mock()
+            out = self.both([job, old, self.mobile()], "--history", "--prior-simulator-note", code=code)
+            self.assertIn("Earlier iOS attempt 1 · XCTest timed out loading Accessibility", out)
+            self.assertIn("Earlier iOS attempt 1 · Could not verify the failed simulator inventory.", out)
+            self.assertNotIn("Required cases without a pass", out)
+            log.assert_called_once_with(17)
+
+    @patch("ios_run_status.job_log")
+    def test_prior_simulator_note_uses_last_failed_suite_across_a_cancelled_attempt(self, log):
+        jobs = [
+            dict(self.failed_execution(), run_attempt=1, id=16),
+            dict(self.failed_execution(), run_attempt=2, id=17),
+            dict(self.job, run_attempt=3, id=18, conclusion="cancelled", steps=[]),
+            dict(self.job, run_attempt=4), dict(self.mobile(), run_attempt=4),
+        ]
+        log.return_value = self.failed_log()
+        out = self.both(jobs, "--history", "--prior-simulator-note")
+        log.assert_called_once_with(17)
+        self.assertIn("Earlier iOS attempt 2 · Failed simulator run", out)
+        self.assertIn("Earlier iOS attempt 2 · Required cases without a pass", out)
+        self.assertNotIn("Earlier iOS attempt 1", out)
+        log.side_effect = OSError("private")
+        out = self.both(jobs, "--history", "--prior-simulator-note")
+        self.assertIn("Earlier iOS attempt 2 · Could not verify", out)
+        self.assertNotIn("Earlier iOS attempt 1", out)
+
+    @patch("ios_run_status.job_log")
+    def test_prior_simulator_reads_require_opt_in_and_never_relabel_current_failure(self, log):
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            main(["42", "--prior-simulator-note"])
+        old = dict(self.failed_execution(), run_attempt=1, id=17)
+        self.both([old, self.job, self.mobile()], "--history")
+        self.both([self.failed_execution(), self.mobile()], "--history", "--prior-simulator-note", code=1)
+        log.assert_not_called()
+        log.return_value = self.failed_log()
+        out = self.both([self.failed_execution(), self.mobile()], "--history", "--counts",
+                        "--prior-simulator-note", code=1)
+        self.assertNotIn("Earlier iOS attempt", out)
+        log.assert_called_once_with(56)
+
     def mobile(self):
         steps = [dict(name=name, status="completed", conclusion="success") for name in ANDROID_GATES]
         return dict(self.job, id=57, name="Android build and test", steps=steps)
