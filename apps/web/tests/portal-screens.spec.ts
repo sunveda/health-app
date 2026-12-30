@@ -126,6 +126,65 @@ test("each portal document opens locally with the expected tab and response poli
 	expect(unexpected).toEqual([]);
 });
 
+test("keyboard links stay visible on all five screens at double text size", async ({
+	page,
+}, info) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	const nextKey = await navigationKey(page);
+	for (const [path, heading, , name] of screens) {
+		await test.step(path, async () => {
+			await page.goto(path);
+			await page.evaluate(() => {
+				document.documentElement.style.fontSize = "200%";
+			});
+			await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBeLessThanOrEqual(320);
+			const nav = page.getByRole("navigation");
+			const links = [
+				page.getByRole("link", { name: "本文へ移動" }),
+				...["ホーム", "健康", "医療費", "設定"].map((label) =>
+					nav.getByRole("link", { name: label, exact: true }),
+				),
+			];
+			for (const link of links) {
+				await page.keyboard.press(nextKey);
+				await expect(link).toBeFocused();
+				await expect(link).toBeInViewport({ ratio: 1 });
+				expect(
+					await link.evaluate((node) => {
+						const box = node.getBoundingClientRect();
+						const style = getComputedStyle(node);
+						const ring =
+							Number.parseFloat(style.outlineWidth) +
+							Number.parseFloat(style.outlineOffset);
+						return (
+							style.outlineStyle !== "none" &&
+							box.left >= ring &&
+							box.top >= ring &&
+							box.right + ring <= innerWidth &&
+							box.bottom + ring <= innerHeight
+						);
+					}),
+				).toBe(true);
+			}
+			if (process.env.PORTAL_CAPTURE === "1") {
+				await page.screenshot({
+					path: info.outputPath(`large-${name}.png`),
+					fullPage: true,
+					animations: "disabled",
+				});
+			}
+			if (name === "health" || name === "settings") {
+				const last = page.locator("dd").last();
+				await last.scrollIntoViewIfNeeded();
+				await expect(last).toBeInViewport({ ratio: 1 });
+			}
+		});
+	}
+});
+
 test("client navigation places focus in the destination without refocusing on local edits", async ({
 	page,
 }) => {
