@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#270](https://github.com/sunveda/health-app/pull/270), the [iOS generator installer](development.md#ios-macos) can recover from [the download timeout on #269](https://github.com/sunveda/health-app/actions/runs/52753349052/job/163284153901) by fetching the same pinned archive once via GitHub’s release API.
+
 - After [#269](https://github.com/sunveda/health-app/pull/269), the [web expense example](web-screens.md) shows applied edits, additions and removals against the original synthetic lines, including edits that leave the total unchanged. No history is stored.
 
 - After [#268](https://github.com/sunveda/health-app/pull/268), the [S15 mobile checker](development.md#check-a-hosted-ios-run) can compare the Android required count with each pinned commit's manifest. The required count moved from 38 to 39. Android job summaries provide totals only. No device or permission behavior changed.
