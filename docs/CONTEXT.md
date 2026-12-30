@@ -35,6 +35,8 @@ Repo: https://github.com/sunveda/health-app
 
 ## Current status (2026-12-30)
 
+- After [#261](https://github.com/sunveda/health-app/pull/261), [S15 Android checks](development.md#android) require 38 debug cases. Interrupting a synthetic heart rate read keeps steps available on the same day. Restoring access requires a new read before the value returns.
+
 - After [#260](https://github.com/sunveda/health-app/pull/260), [S15 timings](development.md) distinguish GitHub cleanup from completed native checks. [#257 iOS](https://github.com/sunveda/health-app/actions/runs/52727794520/job/163197953040) passed 34 tests and spent 47 seconds in the final GitHub step.
 
 - After [#259](https://github.com/sunveda/health-app/pull/259), [S15 iOS checks](development.md) cover separate reads for two metrics on November 3. They use synthetic values only. [#259 Android](https://github.com/sunveda/health-app/actions/runs/52731557737/job/163202312918) passed all 37 required tests.
